@@ -49,6 +49,17 @@ describe("the catalog", () => {
     expect(wallets.map(({ id }) => id).toSorted()).toEqual(Object.keys(EXPECTED).toSorted());
   });
 
+  test("brings every wallet's own icon along, so that showing one asks nobody for it", () => {
+    for (const { id, icon = "" } of wallets) {
+      expect(icon, id).toMatch(/^data:image\/(svg\+xml|webp)[;,]/);
+      const addresses = icon.match(/https?:[^'"\s)]+/g) ?? [];
+      expect(new Set(addresses), id).toEqual(
+        new Set(icon.startsWith("data:image/svg") ? ["http://www.w3.org/2000/svg"] : []),
+      );
+    }
+    expect(new Set(wallets.map(({ icon }) => icon)).size).toBe(wallets.length);
+  });
+
   test("links to a desktop app only where there is one", () => {
     const linked = wallets.filter((wallet) => buildDeepLinkHref(wallet, URI, "desktop"));
     expect(linked.map(({ id }) => id).toSorted()).toEqual(["ledger", "safe"]);

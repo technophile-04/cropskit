@@ -59,7 +59,9 @@ export function MobileWallets({ uri, platform, onMissing }: Props) {
 }
 ```
 
-Add any other wallet with `defineDeepLinkWallet({ id, name, link })`, where `link` is what comes before `?uri=`.
+Each entry has the wallet's official `icon` as a data URI. Import the wallets you show by name: all of them together are about 7 kB, and bundlers drop the rest.
+
+Add any other wallet with `defineDeepLinkWallet({ id, name, link, icon })`, where `link` is what comes before `?uri=`.
 
 Both functions return `undefined` when a wallet has nothing for that platform. Leave that wallet out.
 

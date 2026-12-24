@@ -72,6 +72,14 @@ test("gives an entry point its own limit where one is set", () => {
   expect(checkSize({ core: { "pairing.js": moduleOf(4_500) } }).ok).toBe(false);
 });
 
+test("lets the whole catalog weigh more, because apps import single wallets from it", () => {
+  const { ok, output } = checkSize({ walletconnect: { "catalog.js": moduleOf(8_000) } });
+  expect(output).toMatch(/✓ @cropskit\/walletconnect\/catalog 8\.\d+ kB gzip \(budget 10 kB\)/);
+  expect(ok).toBe(true);
+  expect(checkSize({ walletconnect: { "catalog.js": moduleOf(10_500) } }).ok).toBe(false);
+  expect(checkSize({ walletconnect: { "index.js": moduleOf(3_500) } }).ok).toBe(false);
+});
+
 test("counts code that entry points share towards each of them", () => {
   const { output } = checkSize({
     core: {

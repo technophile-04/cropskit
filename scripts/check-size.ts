@@ -13,7 +13,11 @@ const BUDGETS_KB = { core: 5, react: 4, ui: 10, walletconnect: 3 };
 /** What any other entry of those packages may weigh, such as `/config`. */
 const SUBPATH_BUDGET_KB = 3;
 /** Entries that do more than a usual subpath, with a limit of their own. */
-const ENTRY_BUDGETS_KB: Partial<Record<string, number>> = { "@cropskit/core/pairing": 4 };
+const ENTRY_BUDGETS_KB: Partial<Record<string, number>> = {
+  "@cropskit/core/pairing": 4,
+  // All 15 icons at once. An app pays only for the wallets it imports.
+  "@cropskit/walletconnect/catalog": 10,
+};
 
 type Manifest = { publishConfig: { exports: Record<string, string | { default: string }> } };
 
