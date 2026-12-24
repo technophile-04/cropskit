@@ -19,7 +19,7 @@ const TINY_AMOUNT = "0.0001";
 const MESSAGE = "Hello from the cropskit playground! Signing this is free and moves nothing.";
 
 type Props = {
-  /** The user's name, if the app has looked it up already. */
+  /** What the account is called, in a simulation that knows. Never for a wallet of the user's own. */
   ensName: string | undefined;
   /** Whether the app may ask the chain things before its user does anything. */
   isSimulated: boolean;
@@ -64,7 +64,7 @@ export function DemoApp({ ensName, isSimulated }: Props): ReactNode {
     setIsChecked(true);
     const wrong = problems.recipient ? "recipient" : problems.amount && "amount";
     if (wrong) event.currentTarget.querySelector<HTMLInputElement>(`[name=${wrong}]`)?.focus();
-    else if (recipient.address) {
+    else if (recipient.status === "found") {
       setIsChecked(false);
       send(recipient.address, parseEther(draft.amount.trim()));
     }
@@ -76,7 +76,7 @@ export function DemoApp({ ensName, isSimulated }: Props): ReactNode {
         <ConnectButton
           mobileWallets={PHONE_WALLETS}
           ensName={ensName}
-          resolveEns={asks}
+          resolveEns={isSimulated || address !== undefined}
           showBalance
         />
       </header>

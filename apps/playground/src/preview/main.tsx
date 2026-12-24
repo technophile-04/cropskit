@@ -15,8 +15,6 @@ import { type Memory, realWallets, walletsFor } from "./wallets.ts";
 const query = new URLSearchParams(location.search);
 const asked = query.get("scenario");
 const scenario = isScenario(asked) ? asked : "form";
-/** With an id, codes go through WalletConnect's own relay and any phone can scan them. */
-const projectId = query.get("projectId") ?? undefined;
 /**
  * Only the user's own wallets, nothing simulated. The lab opens it as a page of its own, because
  * many extensions, such as Rainbow and Phantom, stay out of frames.
@@ -26,7 +24,7 @@ const scheme = query.get("theme") === "dark" ? "dark" : "light";
 // In the lab's frame, the lab does this.
 if (isReal) document.documentElement.className = scheme;
 
-if (projectId === undefined && !isReal) {
+if (!isReal) {
   await import("../../../../packages/walletconnect/test/relay.ts");
   // The SDK also asks WalletConnect about this website. A simulation has no business there.
   const policy = document.createElement("meta");
@@ -46,7 +44,10 @@ const run = query.get("run") ?? "";
 const isBack = sessionStorage.getItem("bug-lab-run") === run;
 const isConnected = !sessionStorage.getItem("bug-lab.store")?.includes('"current":null');
 const memory: Memory = isBack ? (isConnected ? "approved" : "revoked") : undefined;
-const wallets = isReal ? realWallets(projectId) : walletsFor(scenario, projectId, memory);
+// A simulation has no use for a project of WalletConnect: a real phone must never pair with it.
+const wallets = isReal
+  ? realWallets(query.get("projectId") ?? undefined)
+  : walletsFor(scenario, memory);
 if (!isBack) {
   sessionStorage.setItem("bug-lab-run", run);
   for (const key of Object.keys(sessionStorage))
@@ -75,7 +76,7 @@ createRoot(root).render(
       <QueryClientProvider client={queryClient}>
         {isReal && <RealWalletsBar scheme={scheme} />}
         <DemoApp
-          ensName={["account", "receive"].includes(scenario) ? "atg.eth" : undefined}
+          ensName={!isReal && ["account", "receive"].includes(scenario) ? "atg.eth" : undefined}
           isSimulated={!isReal}
         />
       </QueryClientProvider>
@@ -83,5 +84,5 @@ createRoot(root).render(
   </StrictMode>,
 );
 if (!isReal) installLabControls(config);
-report(config);
+report(config, { isReturning: isBack && isConnected });
 for (const slot of isReal || isBack ? [] : SCENARIOS[scenario].clicks) await click(slot);

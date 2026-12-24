@@ -400,8 +400,12 @@ body {
     color: var(--accent);
     font-weight: 550;
   }
-  & output {
-    color: var(--ink);
-    font-weight: 700;
+  & strong {
+    color: var(--bad);
+  }
+  & p {
+    flex-basis: 100%;
+    min-height: 1.25rem;
+    margin: 0;
   }
 }

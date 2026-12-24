@@ -1,6 +1,6 @@
 import type { Config } from "wagmi";
 import type { Report } from "../scenarios.ts";
-import { requestsBeforeIntent } from "./traffic.ts";
+import { onTraffic, traffic } from "./traffic.ts";
 
 const find = (slot: string): HTMLElement | null =>
   document.querySelector(`[data-slot="${slot}"]:not(:disabled)`);
@@ -16,12 +16,13 @@ export async function click(slot: string): Promise<void> {
 }
 
 /** Tells the lab around this page what a user sees here, read from the DOM contract alone. */
-export function report(config: Config): void {
+export function report(config: Config, { isReturning }: { isReturning: boolean }): void {
   let last = "";
   const send = (): void => {
     const surface = document.querySelector<HTMLElement>("[data-cropskit][data-view]");
     const current: Report = {
-      requests: requestsBeforeIntent(),
+      ...traffic(),
+      isReturning,
       sessions: config.state.connections.size,
       state: find("connect-button")?.dataset["state"] ?? "loading",
       view: surface?.dataset["view"] ?? "form",
@@ -37,6 +38,7 @@ export function report(config: Config): void {
     attributes: true,
   });
   config.subscribe((state) => state.connections, send);
+  onTraffic(send);
   send();
 }
 

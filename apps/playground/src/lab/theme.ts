@@ -10,17 +10,24 @@ export const JADE: Record<Scheme, Theme> = {
   dark: { primary: "#73e1bf", foreground: "#092d27", radius: "4px" },
 };
 
+const variablesOf = (theme: Theme | undefined): Record<string, string | undefined> => ({
+  "--cropskit-primary": theme?.primary,
+  "--cropskit-primary-foreground": theme?.foreground,
+  "--cropskit-radius": theme?.radius,
+});
+
+/** What to put into a stylesheet for this theme. */
+export function cssOf(theme: Theme): string {
+  const lines = Object.entries(variablesOf(theme)).map(([name, value]) => `  ${name}: ${value};`);
+  return [":root {", ...lines, "}"].join("\n");
+}
+
 /** Restyles the demo while it runs, the way an app would: with three properties and a class. */
 export function applyTheme(page: Document, scheme: Scheme, theme: Theme | undefined): void {
   const { classList, style } = page.documentElement;
   classList.toggle("dark", scheme === "dark");
   classList.toggle("light", scheme === "light");
-  const values = {
-    "--cropskit-primary": theme?.primary,
-    "--cropskit-primary-foreground": theme?.foreground,
-    "--cropskit-radius": theme?.radius,
-  };
-  for (const [name, value] of Object.entries(values))
+  for (const [name, value] of Object.entries(variablesOf(theme)))
     if (value === undefined) style.removeProperty(name);
     else style.setProperty(name, value);
 }

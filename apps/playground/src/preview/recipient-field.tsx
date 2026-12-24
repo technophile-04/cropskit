@@ -5,8 +5,10 @@ import type { Recipient } from "./use-recipient.ts";
 
 const shorten = (address: string): string => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
-function describe({ status, address, name }: Recipient): string {
-  if (status === "found") return name && address ? `${name} is ${address}` : "Valid address";
+function describe(recipient: Recipient): string {
+  const { status } = recipient;
+  if (status === "found")
+    return recipient.name ? `${recipient.name} is ${recipient.address}` : "Valid address";
   return status === "looking" ? "Looking up the name…" : "An ENS name or an address";
 }
 
@@ -24,10 +26,10 @@ type Props = {
 /** Takes a name or an address, and shows the other one with it. */
 export function RecipientField({ value, onChange, recipient, problem, me }: Props): ReactNode {
   const id = useId();
-  const { status, address, name, avatar } = recipient;
+  const found = recipient.status === "found" ? recipient : undefined;
   const isTypedAddress = isAddress(value.trim());
   /** Whichever of the two the user did not type. */
-  const other = isTypedAddress ? name : address && shorten(address);
+  const other = isTypedAddress ? found?.name : found && shorten(found.address);
   return (
     <div className="field">
       <div className="field-head">
@@ -40,10 +42,10 @@ export function RecipientField({ value, onChange, recipient, problem, me }: Prop
       </div>
       <div className="input" data-invalid={problem !== undefined} data-long={isTypedAddress}>
         <span className="face" aria-hidden="true">
-          {avatar ? (
-            <img src={avatar} alt="" />
-          ) : address ? (
-            <Blockie address={address} />
+          {found?.avatar ? (
+            <img src={found.avatar} alt="" />
+          ) : found ? (
+            <Blockie address={found.address} />
           ) : (
             <svg viewBox="0 0 24 24">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" />
@@ -63,7 +65,7 @@ export function RecipientField({ value, onChange, recipient, problem, me }: Prop
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        {status === "found" && (
+        {found && (
           <span key={other} className="pill" data-hex={!isTypedAddress}>
             {other}
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -75,7 +77,7 @@ export function RecipientField({ value, onChange, recipient, problem, me }: Prop
       {/* For the eyes, where the field is too short for it. The status says it too. */}
       {isTypedAddress && (
         <p className="typed" aria-hidden="true">
-          {address}
+          {value.trim()}
         </p>
       )}
       <p id={`${id}-status`} role="status" data-problem={problem !== undefined}>

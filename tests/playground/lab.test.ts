@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import type { Named } from "../../apps/playground/src/preview/ens.ts";
+import { answerCall } from "../../apps/playground/test/mainnet.ts";
 import { installExtension } from "./extension.ts";
 
 type Server = Awaited<ReturnType<typeof createServer>>;
@@ -28,6 +30,15 @@ afterAll(async () => {
 const ATG = "0x34aA3F359A9D614239015126635CE7732c18fDF3";
 const METAMASK = { name: "MetaMask", rdns: "io.metamask", allFrames: true };
 const RAINBOW = { name: "Rainbow", rdns: "me.rainbow", allFrames: false };
+
+/** The account in the fake extensions, and what it is called on mainnet. */
+const ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const NAMED: Named = {
+  address: ACCOUNT,
+  names: ["someone.eth"],
+  avatar:
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+};
 
 type LabOptions = {
   /** What is installed in this browser. */
@@ -56,13 +67,13 @@ async function openLab(
     },
   );
   for (const extension of extensions) await context.addInitScript(installExtension, extension);
-  await page.goto(url);
+  await page.goto(`${url}?lab`);
   const demo: FrameLocator = page.frameLocator("iframe");
   const press = (name: string): Promise<void> =>
     page.getByRole("button", { name, exact: true }).click();
   /** What the lab says about the demo, such as `connected / account`. */
   const says = (text: string): Promise<void> =>
-    page.locator(".stage footer").filter({ hasText: text }).waitFor();
+    page.locator("[data-debug]").filter({ hasText: text }).waitFor();
   return { page, demo, press, says };
 }
 
@@ -70,10 +81,14 @@ async function openLab(
 async function openRealWallets(
   onFinished: (cleanUp: () => Promise<void>) => void,
   extensions: (typeof METAMASK)[],
+  /** Anything that a link to this page may also ask for. */
+  query = "",
 ) {
   const { page } = await openLab(onFinished, { extensions });
   const context = page.context();
   const sockets: URL[] = [];
+  /** What the page asked the chain. */
+  const requests: string[] = [];
   await context.routeWebSocket(/relay\.walletconnect/, (socket) => {
     sockets.push(new URL(socket.url()));
   });
@@ -92,8 +107,15 @@ async function openRealWallets(
     ({ origin }) => origin !== new URL(url).origin,
     async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
-      const { id, method }: { id: number; method: string } = route.request().postDataJSON();
-      const result = answers[method];
+      const {
+        id,
+        method,
+        params,
+      }: { id: number; method: string; params: [{ data: `0x${string}` }] } = route
+        .request()
+        .postDataJSON();
+      requests.push(method);
+      const result = method === "eth_call" ? answerCall(params[0].data, NAMED) : answers[method];
       return route.fulfill({
         headers: { "access-control-allow-origin": "*" },
         json: {
@@ -104,9 +126,10 @@ async function openRealWallets(
       });
     },
   );
-  await page.getByRole("link", { name: "Use my wallets" }).click();
+  if (query) await page.goto(`${url}preview.html?real&${query}`);
+  else await page.getByRole("link", { name: "Try it with my own wallet" }).click();
   await page.locator('[data-slot="connect-button"][data-state="disconnected"]').waitFor();
-  return { page, sockets };
+  return { page, sockets, requests };
 }
 
 const slot = (demo: FrameLocator, name: string) => demo.locator(`[data-slot="${name}"]`);
@@ -118,40 +141,65 @@ const isCut = (element: Element): boolean =>
       tagName !== "INPUT" && clientWidth > 1 && scrollWidth > clientWidth + 1,
   );
 
-describe.concurrent("the Bug Lab", () => {
+describe.concurrent("the playground", () => {
+  test("says in plain words what it is, and names only problems that were reported", async ({
+    onTestFinished,
+  }) => {
+    const { page } = await openLab(onTestFinished);
+    await page.goto(url);
+    await page.getByText("Nothing has left this page.").waitFor();
+    const words = await page.locator("body").innerText();
+    expect(words).not.toMatch(/pre-intent|hostile|project id for|bug lab|egress|dedupe|…/i);
+    expect(await page.locator("input[name=projectId], [data-debug]").count()).toBe(0);
+    // Nobody can blame a kit without a link to where someone else did.
+    for (const card of await page.locator(".card").all()) {
+      const links = await card.getByRole("link").count();
+      expect((await card.innerText()).includes("Hand-rolled")).toBe(links === 0);
+    }
+    const numbers = page.getByRole("table");
+    for (const [row, values] of [
+      ["JavaScript the kit adds at page load", ["93 kB", "568 kB", "597 kB", "748 kB"]],
+      ["Requests in 10 idle seconds, before any click", ["0", "2", "45", "17"]],
+      ["License", ["MIT", "MIT", "BSD-2-Clause", "Proprietary (Reown Community License)"]],
+    ] as const)
+      expect(
+        await numbers.getByRole("row").filter({ hasText: row }).getByRole("cell").allInnerTexts(),
+      ).toEqual(values);
+  });
+
   test("restores one wallet out of three, and forgets it for good", async ({ onTestFinished }) => {
     const { page, demo, press, says } = await openLab(onTestFinished);
-    await press("Restore three wallets");
+    await press("Reload with three wallets");
     await page
-      .locator(".proof[data-ok=true]")
-      .filter({ hasText: "Pre-intent requests: 0" })
+      .locator(".counter[data-ok=true]")
+      .getByText("0 requests left this page before your first click.")
       .waitFor();
     await says("Sessions 1");
     await says("connected / account");
     await slot(demo, "disconnect").click();
     await says("Sessions 0");
-    await press("Reload demo");
+    await press("Reload the page");
     await demo.getByRole("button", { name: "Connect wallet" }).waitFor();
     await says("Sessions 0");
   });
 
   test("gives up on a wallet that never answers", async ({ onTestFinished }) => {
     const { demo, press } = await openLab(onTestFinished);
-    await press("Hang authorization");
+    await press("Freeze the wallet");
     await demo.getByRole("button", { name: "Restoring wallet" }).waitFor();
     await demo.getByRole("button", { name: "Connect wallet" }).waitFor({ timeout: 6_000 });
   });
 
   test("lists every wallet once", async ({ onTestFinished }) => {
     const { demo, press } = await openLab(onTestFinished);
-    await press("Duplicate discovery");
+    await press("Announce everything three times");
     await slot(demo, "wallet-option").first().waitFor();
     expect(await slot(demo, "wallet-name").allInnerTexts()).toEqual(["Fern", "Harbor"]);
   });
 
   test("keeps the wallets of this browser out of a simulation", async ({ onTestFinished }) => {
     const { page, demo, press } = await openLab(onTestFinished, { extensions: [METAMASK] });
-    await press("Duplicate discovery");
+    await press("Announce everything three times");
     await slot(demo, "wallet-option").first().waitFor();
     // Extensions may announce themselves again at any time.
     const frame = page.frames().find((each) => each !== page.mainFrame());
@@ -241,7 +289,7 @@ describe.concurrent("the Bug Lab", () => {
 
   test("lists every wallet of this browser, outside of any frame", async ({ onTestFinished }) => {
     const { page, sockets } = await openRealWallets(onTestFinished, [METAMASK, RAINBOW]);
-    await page.getByText("Pre-intent requests: 0").waitFor();
+    await page.getByText("Nothing has left this page.").waitFor();
     await page.locator('[data-slot="connect-button"]').click();
     const names = page.locator('[data-slot="wallet-name"]');
     await names.filter({ hasText: "Rainbow" }).first().waitFor();
@@ -251,6 +299,10 @@ describe.concurrent("the Bug Lab", () => {
     await page.locator('[data-slot="pairing-option"]').click();
     await expect.poll(() => sockets.length, { timeout: 10_000 }).toBeGreaterThan(0);
     expect(sockets[0]?.searchParams.get("projectId")).toBe("3a8170812b534d0ff9d794f19a901d64");
+    // The page owns up to it, and says that it was the user who asked.
+    await page
+      .getByText(/^0 requests left this page before your first click\. \d+ requests? since\.$/)
+      .waitFor();
   });
 
   test("opens the user's own wallet, and copes with every answer", async ({ onTestFinished }) => {
@@ -290,9 +342,47 @@ describe.concurrent("the Bug Lab", () => {
     });
   });
 
+  test("shows the name and picture of the user's own account, once there is one", async ({
+    onTestFinished,
+  }) => {
+    const { page, requests } = await openRealWallets(onTestFinished, [RAINBOW], "scenario=account");
+    await page.locator('[data-slot="connect-button"]').click();
+    await page.locator('[data-slot="wallet-option"]').waitFor();
+    expect(requests).toEqual([]);
+    await page.locator('[data-slot="wallet-option"]').click();
+    // Nobody touched the form, which used to be what started this.
+    const button = page.locator('[data-slot="connect-button"][data-state="connected"]');
+    await button.filter({ hasText: "someone.eth" }).waitFor();
+    await button.locator(`img[src="${NAMED.avatar}"]`).waitFor();
+  });
+
+  test("never puts anyone else's name in the user's own transfer", async ({ onTestFinished }) => {
+    // The simulated account of this view goes by `atg.eth`. Real ETH must not go there.
+    const { page } = await openRealWallets(onTestFinished, [RAINBOW], "scenario=account");
+    await page.locator('[data-slot="connect-button"]').click();
+    await page.locator('[data-slot="wallet-option"]').click();
+    await page.locator('[data-slot="connect-modal"]').waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Me", exact: true }).click();
+    expect(await page.getByLabel("Recipient").inputValue()).toBe(ACCOUNT);
+  });
+
+  test("pairs no real phone where it says that nothing will be sent", async ({
+    onTestFinished,
+  }) => {
+    const { page } = await openLab(onTestFinished);
+    const sockets: string[] = [];
+    await page.context().routeWebSocket(/relay\.walletconnect/, (socket) => {
+      sockets.push(socket.url());
+    });
+    await page.goto(`${url}preview.html?scenario=qr&projectId=${"a1".repeat(16)}`);
+    await page.locator('[data-slot="pairing-qr"]').waitFor();
+    await page.getByText("Simulation only. Nothing will be sent.").waitFor();
+    expect(sockets).toEqual([]);
+  });
+
   test("keeps a typed address readable at 320 px", async ({ onTestFinished }) => {
     const { demo, press } = await openLab(onTestFinished);
-    await press("320 px");
+    await press("Phone");
     const recipient = demo.getByLabel("Recipient");
     await recipient.fill(ATG);
     const pill = demo.locator(".pill");
@@ -313,11 +403,11 @@ describe.concurrent("the Bug Lab", () => {
     onTestFinished,
   }) => {
     const { demo, press, says } = await openLab(onTestFinished);
-    await press("Lock wallet");
+    await press("Lock the wallet");
     await says("/ pending");
     await slot(demo, "back").click();
     await says("/ picker");
-    await press("Decline connection");
+    await press("Someone clicks Reject");
     await says("/ error");
     await slot(demo, "retry").click();
     await says("Sessions 1");
@@ -325,7 +415,7 @@ describe.concurrent("the Bug Lab", () => {
 
   test("keeps the draft while a network switch fails, then works", async ({ onTestFinished }) => {
     const { demo, press, says } = await openLab(onTestFinished);
-    await press("Fail network switch");
+    await press("Break the switch");
     await demo.getByRole("alert").waitFor();
     const recipient = demo.getByLabel("Recipient");
     await recipient.fill("atg.eth");
@@ -369,7 +459,7 @@ describe.concurrent("the Bug Lab", () => {
 
   test("gets a user off a network that the app does not have", async ({ onTestFinished }) => {
     const { demo, press, says } = await openLab(onTestFinished);
-    await press("Unsupported network");
+    await press("A network the app doesn’t have");
     await says("unsupported-chain / form");
     await demo.getByRole("button", { name: "Switch network to send" }).waitFor();
     await demo.getByRole("button", { name: "Switch to Ethereum" }).click();
@@ -381,9 +471,9 @@ describe.concurrent("the Bug Lab", () => {
     onTestFinished,
   }) => {
     const { demo, press, says } = await openLab(onTestFinished);
-    await press("Pair QR");
+    await press("Show a pairing code");
     await slot(demo, "pairing-qr").waitFor();
-    await press("Scan with phone");
+    await press("Scan it for me");
     await says("Sessions 1");
     await demo.getByRole("button", { name: "0x7099…79C8 Ethereum" }).waitFor();
     // The phone also answers what the app asks for later.
@@ -404,7 +494,7 @@ describe.concurrent("the Bug Lab", () => {
   }) => {
     const { demo, press } = await openLab(onTestFinished);
     await demo.getByLabel("Recipient").fill("atg.eth");
-    for (const name of ["Try jade", "Dark", "320 px"]) await press(name);
+    for (const name of ["Try another theme", "Dark", "Phone"]) await press(name);
     // Everything fits, the resolved address included.
     await demo.locator(".pill").waitFor();
     expect(await demo.locator("form").evaluate(isCut)).toBe(false);

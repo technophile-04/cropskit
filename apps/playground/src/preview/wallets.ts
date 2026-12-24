@@ -107,17 +107,16 @@ export type Wallets = {
   discovers?: boolean;
 };
 
-/** The user's own: their extensions, and their phone over WalletConnect's relay. */
+/**
+ * The user's own: their extensions, and their phone over WalletConnect's relay. `?projectId=` in the
+ * address tries another project than the shared one.
+ */
 export const realWallets = (projectId = RELAY_PROJECT_ID): Wallets => ({
   connectors: [walletConnectWallet({ projectId })],
   discovers: true,
 });
 
-export function walletsFor(
-  scenario: ScenarioId,
-  projectId: string | undefined,
-  memory: Memory,
-): Wallets {
+export function walletsFor(scenario: ScenarioId, memory: Memory): Wallets {
   const installed = (options: MockWalletOptions): CreateConnectorFn => {
     const simulated = mockWallet(options);
     if (memory === "revoked") simulated.emitAccountsChanged([]);
@@ -126,7 +125,7 @@ export function walletsFor(
   };
   const others = [
     installed(HARBOR),
-    walletConnectWallet({ projectId: projectId ?? "in-memory" }),
+    walletConnectWallet({ projectId: "in-memory" }),
     wallet(
       mockWallet({
         id: "passkey",

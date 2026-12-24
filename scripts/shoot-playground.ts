@@ -1,5 +1,5 @@
 /**
- * Takes a picture of every view in the playground: desktop and phone, light and dark, plus the lab
+ * Takes a picture of every view in the playground: desktop and phone, light and dark, plus the page
  * around them. Fails when a page logs an error or asks another website for something.
  * Usage: node scripts/shoot-playground.ts [output directory]
  */
@@ -13,12 +13,13 @@ const ORIGIN = "http://127.0.0.1:5198";
 /** What to look at: a scenario, then slots to click once it is there. */
 const VIEWS: Record<string, readonly [scenario: string, ...clicks: string[]]> = {
   ...Object.fromEntries(
-    "form connect pending error qr account receive network unsupported empty three hung duplicate"
+    "form connect pending declined qr account receive network unsupported empty three hung duplicate"
       .split(" ")
       .map((scenario) => [scenario, [scenario]] as const),
   ),
   "unsupported-account": ["unsupported", "connect-button"],
   "networks-list": ["account", "network-button"],
+  "qr-skeleton": ["qr"],
   recipient: ["form"],
   "recipient-address": ["form"],
 };
@@ -27,6 +28,12 @@ const RECIPIENTS: Record<string, string> = {
   recipient: "atg.eth",
   "recipient-address": "0x34aA3F359A9D614239015126635CE7732c18fDF3",
 };
+/** In place of the relay inside the page: one that never picks up, so that no code arrives. */
+const SILENT_RELAY = `globalThis.WebSocket = class extends EventTarget {
+  readyState = 0;
+  send() {}
+  close() {}
+};`;
 const DEVICES = {
   desktop: { viewport: { width: 1024, height: 768 } },
   mobile: {
@@ -45,7 +52,11 @@ async function shoot(
   name: string,
   path: string,
   options: Parameters<Browser["newContext"]>[0],
-  prepare: (page: Page) => Promise<void> = async () => {},
+  {
+    prepare = async () => {},
+    isSilent = false,
+    fullPage = false,
+  }: { prepare?: (page: Page) => Promise<void>; isSilent?: boolean; fullPage?: boolean } = {},
 ): Promise<void> {
   const context = await browser.newContext({ deviceScaleFactor: 2, ...options });
   const page = await context.newPage();
@@ -62,10 +73,14 @@ async function shoot(
       await route.abort();
     },
   );
+  if (isSilent)
+    await context.route(/walletconnect\/test\/relay\.ts/, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: SILENT_RELAY }),
+    );
   await page.goto(`${ORIGIN}${path}`);
   await prepare(page);
   await page.waitForTimeout(1_500);
-  await page.screenshot({ path: resolve(output, `${name}.png`) });
+  await page.screenshot({ path: resolve(output, `${name}.png`), fullPage });
   await context.close();
 }
 
@@ -89,20 +104,33 @@ try {
           `${view}-${device}-${colorScheme}`,
           `/preview.html?scenario=${scenario}`,
           { ...options, colorScheme },
-          async (page) => {
-            // The lab normally does this.
-            await page.evaluate(`document.documentElement.className = "${colorScheme}"`);
-            for (const slot of clicks) await page.click(`[data-slot="${slot}"]:enabled`);
-            const recipient = RECIPIENTS[view];
-            if (recipient !== undefined) await page.fill("[name=recipient]", recipient);
+          {
+            isSilent: view === "qr-skeleton",
+            prepare: async (page) => {
+              // The page around it normally does this.
+              await page.evaluate(`document.documentElement.className = "${colorScheme}"`);
+              for (const slot of clicks) await page.click(`[data-slot="${slot}"]:enabled`);
+              const recipient = RECIPIENTS[view];
+              if (recipient !== undefined) await page.fill("[name=recipient]", recipient);
+            },
           },
         );
       }),
     ),
     () =>
-      shoot(browser, `lab-${colorScheme}`, `/?scenario=connect&theme=${colorScheme}`, {
-        viewport: { width: 1280, height: 1000 },
+      shoot(browser, `pitch-fold-${colorScheme}`, `/?theme=${colorScheme}`, {
+        viewport: { width: 1280, height: 900 },
       }),
+    ...([1280, 390] as const).map(
+      (width) => () =>
+        shoot(
+          browser,
+          `pitch-${width}-${colorScheme}`,
+          `/?scenario=qr&theme=${colorScheme}`,
+          { viewport: { width, height: 900 } },
+          { fullPage: true },
+        ),
+    ),
   ]);
   // A few at a time, or timers in the pages run late.
   await Promise.all(

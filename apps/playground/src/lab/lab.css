@@ -20,81 +20,74 @@ body {
     sans-serif;
 }
 .lab {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 18px;
   box-sizing: border-box;
   max-width: 1224px;
   margin: 0 auto;
-  padding: 18px 24px 32px;
+  padding: 18px 24px 40px;
 }
 .brand {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
 }
-.brand h1 {
+.brand p {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 10px;
-  font-size: 1.375rem;
-  line-height: 1.75rem;
-  letter-spacing: -0.03em;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 .brand svg {
-  width: 26px;
+  width: 24px;
   fill: var(--accent);
 }
-.brand span {
-  color: var(--dim);
-  font-weight: 400;
+/* The words on the left, and next to them the demo that they are about. */
+main {
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 5fr) minmax(0, 7fr);
+  gap: 40px 48px;
+  padding-block: 40px 64px;
 }
-.brand small {
-  font-size: 1.25rem;
-  font-weight: 500;
+.hero {
+  display: grid;
+  gap: 16px;
+  align-content: start;
 }
-/* The one claim of the kit that everything here puts to the test. */
-.proof {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px 0 8px;
-  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-radius: 99px;
-  background: color-mix(in srgb, currentColor 9%, transparent);
+.hero h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.hero p {
   color: var(--dim);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+.hero .facts {
+  font-size: 0.875rem;
   font-weight: 550;
 }
-.proof[data-ok="true"] {
-  color: light-dark(#126749, #73ddb4);
-}
-.proof[data-ok="false"] {
-  color: light-dark(#b4233e, #ff96a7);
-}
-.brand .proof svg {
-  width: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.proof output {
-  font: inherit;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.lab a:not(.outlined) {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }
 h1,
 h2,
+h3,
 p,
 ul {
   margin: 0;
   padding: 0;
 }
 h2 {
+  font-size: 1.5rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.025em;
+}
+h3 {
   font-size: 0.9375rem;
   letter-spacing: -0.01em;
 }
@@ -105,9 +98,7 @@ output {
     monospace;
 }
 button,
-a.outlined,
-select,
-.lab input:not([type="color"]) {
+select {
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid transparent;
@@ -124,12 +115,10 @@ select,
     color 120ms cubic-bezier(0.23, 1, 0.32, 1),
     transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-button:enabled:active,
-a.outlined:active {
+button:enabled:active {
   transform: scale(0.97);
 }
 /* As wide as their panel, where the same scale would move far more. */
-aside li button:enabled:active,
 nav button:enabled:active {
   transform: scale(0.985);
 }
@@ -142,19 +131,12 @@ button:disabled {
   cursor: not-allowed;
 }
 .outlined,
-select,
-.lab input:not([type="color"]) {
+select {
   border-color: var(--line);
 }
 .outlined[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
-}
-.lab input:not([type="color"]) {
-  box-sizing: border-box;
-  width: 100%;
-  border-color: light-dark(#7d8498, #7c859c);
-  cursor: text;
 }
 .choice {
   display: flex;
@@ -173,31 +155,39 @@ select,
   border-color: var(--line);
   background: var(--card);
 }
-.panel {
+.stage {
+  /* Stays in sight next to the cards that act on it. */
+  position: sticky;
+  inset-block-start: 18px;
+  grid-area: 1 / 2 / span 2;
+  overflow: hidden;
+  align-self: start;
+  scroll-margin: 18px;
   border: 1px solid var(--line);
   border-radius: 18px;
   background: var(--card);
-}
-.stage {
-  overflow: hidden;
-  align-self: start;
 }
 .bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   padding: 10px 18px;
 }
-.bar p {
-  color: var(--dim);
-}
 .bar output {
-  color: var(--ink);
   font-weight: 700;
 }
-.bar code {
-  margin-inline-start: auto;
+/* The one claim of the kit that everything here puts to the test. */
+.counter {
+  min-height: 1.25rem;
+  color: var(--dim);
+  font-weight: 550;
+}
+.counter[data-ok="true"] {
+  color: light-dark(#126749, #73ddb4);
+}
+.counter[data-ok="false"] {
+  color: light-dark(#b4233e, #ff96a7);
 }
 nav {
   display: flex;
@@ -237,68 +227,129 @@ nav [aria-pressed="true"] {
   border: 1px solid var(--line);
   border-radius: 20px;
 }
-aside {
+.breaks {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   align-content: start;
 }
-aside .panel {
-  display: grid;
-  gap: 10px;
-  padding: 18px;
-}
-aside p,
-aside label {
+.breaks > p {
   color: var(--dim);
-  font-size: 0.8125rem;
 }
-aside form,
-aside form label {
+.breaks ul {
   display: grid;
-  gap: 8px;
-}
-aside ul {
-  margin: 0 -10px;
+  gap: 12px;
   list-style: none;
 }
-aside li button {
-  width: 100%;
-  padding: 0 10px;
-  text-align: start;
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  transition: border-color 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-aside li [aria-pressed="true"] {
-  background: var(--soft);
-  color: var(--accent);
+.card[data-current="true"] {
+  border-color: var(--accent);
+}
+.card p {
+  color: var(--dim);
+}
+.card a {
+  white-space: nowrap;
+}
+.card strong {
+  color: var(--ink);
+}
+.days li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  color: var(--dim);
+}
+.days button {
+  padding-block: 8px;
+  color: var(--ink);
 }
 .row {
   display: flex;
   gap: 8px;
 }
-.row > * {
-  flex: 1;
-  padding: 0 8px;
+.row {
+  flex-wrap: wrap;
+  margin-block-start: 4px;
 }
-/* Leaves the lab, and looks like the button next to it. */
-a.outlined {
+.numbers,
+.theme {
+  padding-block: 40px;
+  border-block-start: 1px solid var(--line);
+}
+.numbers {
   display: grid;
-  box-sizing: border-box;
-  place-items: center;
-  text-decoration: none;
+  gap: 16px;
 }
-.title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.numbers p {
+  max-width: 76ch;
+  color: var(--dim);
+}
+.numbers strong {
+  color: var(--ink);
+}
+.table {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+tr > * {
+  padding: 12px 16px 12px 0;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+tbody th {
+  width: 30%;
+  color: var(--dim);
+  font-weight: 400;
+}
+tr > :nth-child(2) {
+  color: var(--accent);
+  font-weight: 700;
+}
+.theme {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px 48px;
+}
+.theme > div {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: start;
+}
+.theme p {
+  color: var(--dim);
+}
+pre {
+  box-sizing: border-box;
+  overflow-x: auto;
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--soft);
 }
 .token {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  width: 100%;
   gap: 10px;
   min-height: 44px;
-}
-.token > :first-child {
-  flex: 1;
-  color: var(--ink);
 }
 .token select {
   padding: 0 8px;
@@ -310,15 +361,12 @@ a.outlined {
   border: 0;
   background: none;
 }
-.fine-print {
-  grid-column: 1 / -1;
+footer {
   color: var(--dim);
   font-size: 0.8125rem;
 }
 @media (hover: hover) {
-  .outlined:enabled:hover,
-  a.outlined:hover,
-  aside li button:hover {
+  .outlined:enabled:hover {
     background: var(--soft);
   }
   .choice [aria-pressed="false"]:hover,
@@ -327,27 +375,30 @@ a.outlined {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:enabled:active,
-  a.outlined:active {
+  button:enabled:active {
     transform: none !important;
   }
 }
 @media (max-width: 896px) {
   .lab {
-    grid-template-columns: minmax(0, 1fr);
     padding-inline: 16px;
+  }
+  main {
+    grid-template: none / minmax(0, 1fr);
+    gap: 32px;
+    padding-block-start: 28px;
+  }
+  .stage {
+    position: static;
+    grid-area: auto;
+  }
+  .theme {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 636px) {
-  .brand {
-    flex-wrap: wrap;
-  }
-  .brand h1,
-  .proof {
-    flex-basis: 100%;
-  }
-  .proof {
-    justify-content: center;
+  .hero h1 {
+    font-size: 2rem;
   }
   .bar {
     flex-wrap: wrap;

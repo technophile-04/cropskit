@@ -24,26 +24,24 @@ function useSettled(value: string): string {
   return settled;
 }
 
-/** `typing` is neither a name nor an address, or not yet. `failed` is a lookup without an answer. */
-export type RecipientStatus = "empty" | "typing" | "looking" | "found" | "missing" | "failed";
+/** What an address is called. Not every one has a name, and not every name a picture. */
+type Named = { name: string | undefined; avatar: string | undefined };
 
-export type Recipient = {
-  address: Address | undefined;
-  name: string | undefined;
-  avatar: string | undefined;
-  status: RecipientStatus;
-};
-const NOBODY = { address: undefined, name: undefined, avatar: undefined };
+/** `typing` is neither a name nor an address, or not yet. `failed` is a lookup without an answer. */
+export type Recipient =
+  | ({ status: "found"; address: Address } & Named)
+  | { status: "empty" | "typing" | "looking" | "missing" | "failed" };
+export type RecipientStatus = Recipient["status"];
 
 /** Looks a recipient up both ways. A name for an address counts only if it points back at it. */
 export function useRecipient(value: string): Recipient {
   const typed = value.trim();
   const isAsked = useSettled(typed) === typed;
-  const byAddress = useNamed(isAddress(typed) ? typed : undefined);
+  const named = useNamed(isAddress(typed) ? typed : undefined);
   const byName = useNamedAddress(isAsked ? nameIn(typed) : undefined);
-  if (typed === "") return { ...NOBODY, status: "empty" };
-  if (isAddress(typed)) return byAddress;
-  return nameIn(typed) === undefined ? { ...NOBODY, status: "typing" } : byName;
+  if (typed === "") return { status: "empty" };
+  if (isAddress(typed)) return { status: "found", address: typed, ...named };
+  return nameIn(typed) === undefined ? { status: "typing" } : byName;
 }
 
 /** The address that a name belongs to. */
@@ -54,22 +52,22 @@ function useNamedAddress(name: string | undefined): Recipient {
     isError,
   } = useEnsAddress({ name, chainId: mainnet.id, query: { enabled: name !== undefined } });
   const avatar = useAvatar(address ? name : undefined);
-  if (address) return { address, name, avatar, status: "found" };
-  if (isError) return { ...NOBODY, status: "failed" };
-  return { ...NOBODY, status: isSuccess ? "missing" : "looking" };
+  if (address) return { status: "found", address, name, avatar };
+  if (isError) return { status: "failed" };
+  return { status: isSuccess ? "missing" : "looking" };
 }
 
 /** The name that an address goes by, which anyone can claim until the name agrees. */
-function useNamed(address: Address | undefined): Recipient {
+function useNamed(address: Address | undefined): Named {
   const { data: claimed } = useEnsName({
     address,
     chainId: mainnet.id,
     query: { enabled: address !== undefined },
   });
   const owner = useNamedAddress(claimed ?? undefined);
-  const isProven = address !== undefined && owner.address?.toLowerCase() === address.toLowerCase();
-  const { name, avatar } = isProven ? owner : NOBODY;
-  return { address, name, avatar, status: "found" };
+  return owner.status === "found" && owner.address.toLowerCase() === address?.toLowerCase()
+    ? { name: owner.name, avatar: owner.avatar }
+    : { name: undefined, avatar: undefined };
 }
 
 function useAvatar(name: string | undefined): string | undefined {
