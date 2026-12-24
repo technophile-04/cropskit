@@ -262,6 +262,53 @@ describe("the account", () => {
     await expectAccessible();
   });
 
+  test.each([
+    ["light", 1024],
+    ["dark", 1024],
+    ["light", 320],
+  ])(
+    "keeps the network's logo in place under the pointer, in %s at %i px",
+    async (scheme, width) => {
+      await page.viewport(width, 768);
+      document.documentElement.classList.add(scheme);
+      await connected(<ConnectButton />);
+      await trigger.click();
+      await settled();
+      const control = slot("network-button");
+      /** The logo and the chevron, from the middle of what the user presses. */
+      const layout = () => {
+        const { x, y, width: wide, height } = control.getBoundingClientRect();
+        return ['[data-slot="chain-logo"]', '[data-icon="down"]'].map((part) => {
+          const element = control.querySelector(part);
+          if (!element) throw new Error(`The network button has no ${part}`);
+          const box = element.getBoundingClientRect();
+          return {
+            left: box.left - (x + wide / 2),
+            right: box.right - (x + wide / 2),
+            offCenter: Math.abs(box.top + box.height / 2 - (y + height / 2)),
+            isShown: element.checkVisibility({ opacityProperty: true }),
+          };
+        });
+      };
+      const atRest = layout();
+      const [logo, chevron] = atRest;
+      if (!logo || !chevron) throw new Error("Nothing to measure");
+      for (const part of atRest) {
+        expect(part.isShown).toBe(true);
+        expect(part.offCenter).toBeLessThan(0.6);
+      }
+      // Side by side, with as much room on the left as on the right.
+      expect(chevron.left).toBeGreaterThanOrEqual(logo.right);
+      expect(Math.abs(logo.left + chevron.right)).toBeLessThan(2.1);
+
+      await userEvent.hover(control);
+      await settled();
+      expect(control.matches(":hover")).toBe(true);
+      expect(layout()).toEqual(atRest);
+      await expectAccessible();
+    },
+  );
+
   test("disconnects with one click, by keyboard too, and hands the focus back", async () => {
     const { connectedIds } = await connected(<ConnectButton />);
     await expect.element(trigger).toBeVisible();

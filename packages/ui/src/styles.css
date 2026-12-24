@@ -773,42 +773,32 @@
     :where([data-slot="portrait"] > [data-slot="avatar"]:not(:has(> img))) {
       border-radius: calc(1.4 * var(--_r));
     }
-    /* The mark is smaller than what a finger can hit around it. */
+    /* The pill is smaller than what a finger can hit around it. */
     :where([data-slot="network-button"]) {
       position: absolute;
-      inset: auto -18px -18px auto;
-      display: grid;
+      inset: auto -22px -18px auto;
+      isolation: isolate;
+      gap: 2px;
       padding: 0;
     }
-    :where([data-slot="network-button"] > *) {
-      grid-area: 1 / 1;
-      transition:
-        opacity 160ms var(--_out),
-        transform 160ms var(--_out);
-    }
     :where([data-slot="network-button"])::before {
-      grid-area: 1 / 1;
-      inline-size: 24px;
-      block-size: 24px;
-      border-radius: 50%;
+      position: absolute;
+      z-index: -1;
+      inset: 9px 1px;
+      border-radius: 99px;
       background: var(--_muted);
       box-shadow: 0 0 0 2px var(--_paper);
       content: "";
       transition: background-color 120ms var(--_out);
     }
-    :where([data-slot="network-button"] [data-slot="chain-badge"]) {
-      inline-size: 24px;
-      block-size: 24px;
-    }
-    :where([data-slot="network-button"] [data-slot="chain-logo"]) {
+    :where([data-slot="network-button"] :is([data-slot="chain-badge"], [data-slot="chain-logo"])) {
       inline-size: 16px;
       block-size: 16px;
     }
     :where([data-slot="network-button"] > [data-icon="down"]) {
       inline-size: 14px;
       block-size: 14px;
-      opacity: 0;
-      transform: scale(0.8);
+      color: var(--_dim);
     }
     :where([data-slot="switch-network"]) {
       gap: 0.3em;
@@ -997,14 +987,6 @@
     }
     :where([data-cropskit] [data-slot="network-button"]:hover)::before {
       background: var(--_tint);
-    }
-    :where([data-cropskit] [data-slot="network-button"]:hover > [data-slot="chain-badge"]) {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-    :where([data-cropskit] [data-slot="network-button"]:hover > [data-icon="down"]) {
-      opacity: 1;
-      transform: none;
     }
     :where([data-cropskit] :is([data-slot="onboarding"] a, [data-slot="switch-network"]):hover) {
       background: none;
