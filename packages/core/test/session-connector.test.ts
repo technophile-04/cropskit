@@ -289,9 +289,10 @@ describe("a vendor that never answers", () => {
   test("a hung login does not hold up the next one", async () => {
     const app = setup();
     app.session.login.mockImplementationOnce(never);
-    void app.page.login();
+    const hung = codeOf(app.page.login());
     await expect.poll(() => app.session.login.mock.calls.length).toBe(1);
     await followsTheVendor(app);
+    expect(await hung).toBe("E_USER_REJECTED");
   });
 
   test("a login in its own UI is followed after one of ours hung and was called off", async () => {

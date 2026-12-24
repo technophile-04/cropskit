@@ -124,9 +124,11 @@ describe("batches of calls (EIP-5792)", () => {
   test("take their id before anything is sent, so a second one with it cannot be sent too", async () => {
     const { request } = await app(node.url, { impersonateAddress: STRANGER });
     const calls = batch({ from: STRANGER, id: "0x02" });
-    await expect(
-      Promise.all([1, 2].map(() => codeOf(request("wallet_sendCalls", calls)))),
-    ).resolves.toEqual(["resolved", 5720]);
+    const outcomes = await Promise.all(
+      [1, 2].map(() => codeOf(request("wallet_sendCalls", calls))),
+    );
+    // Either of them can be the first to get through.
+    expect(new Set(outcomes)).toEqual(new Set(["resolved", 5720]));
     expect(node.calls.filter(({ method }) => method === "eth_sendTransaction")).toHaveLength(1);
   });
 
