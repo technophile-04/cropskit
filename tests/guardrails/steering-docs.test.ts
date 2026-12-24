@@ -14,14 +14,27 @@ function checkTypes(files: Record<string, string>): { output: string } {
     "tsconfig.json": JSON.stringify({
       extends: join(repo, "tsconfig.base.json"),
       // wagmi's own declarations have errors; `scripts/check-types.ts` keeps an eye on those.
-      compilerOptions: { skipLibCheck: true, declaration: false, isolatedDeclarations: false },
+      compilerOptions: {
+        skipLibCheck: true,
+        declaration: false,
+        isolatedDeclarations: false,
+        jsx: "react-jsx",
+      },
       include: ["."],
     }),
   });
   mkdirSync(join(dir, "node_modules"));
   symlinkSync(join(repo, "node_modules/@cropskit"), join(dir, "node_modules/@cropskit"));
-  for (const peer of ["@wagmi", "viem", "vitest"])
-    symlinkSync(join(repo, "packages/testing/node_modules", peer), join(dir, "node_modules", peer));
+  const peers = {
+    react: ["@tanstack", "@types", "react", "wagmi"],
+    testing: ["@wagmi", "viem", "vitest"],
+  };
+  for (const [name, dependencies] of Object.entries(peers))
+    for (const peer of dependencies)
+      symlinkSync(
+        join(repo, "packages", name, "node_modules", peer),
+        join(dir, "node_modules", peer),
+      );
   const { stdout, stderr } = spawnSync(join(repo, "node_modules/.bin/tsc"), ["-p", dir], {
     encoding: "utf8",
   });
@@ -48,10 +61,12 @@ test("every published package ships its AGENTS.md", () => {
 
 test("every TypeScript example in the package guides compiles", () => {
   const examples = packageGuides.flatMap((doc) =>
-    [...read(doc).matchAll(/```ts\n(.*?)```/gs)].map(([, source = ""], index) => [
-      `${doc.split("/")[1]}-${index}.ts`,
-      source,
-    ]),
+    [...read(doc).matchAll(/```(tsx?)\n(.*?)```/gs)].map(
+      ([, language = "", source = ""], index) => [
+        `${doc.split("/")[1]}-${index}.${language}`,
+        source,
+      ],
+    ),
   );
   expect(examples.length).toBeGreaterThan(0);
   const { output } = checkTypes(Object.fromEntries(examples));

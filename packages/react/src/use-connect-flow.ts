@@ -1,0 +1,169 @@
+import {
+  type ConnectAttempt,
+  type ConnectEvent,
+  CropsKitError,
+  normalizeError,
+  transition,
+} from "@cropskit/core";
+import { useMemo, useSyncExternalStore } from "react";
+import { type Config, type Connector, useConfig } from "wagmi";
+import { connect } from "wagmi/actions";
+
+export type ConnectFlowOptions = {
+  /** When to mark an attempt as `delayed`. Defaults to 4 seconds. */
+  delayedMs?: number | undefined;
+  /** When to give up on the wallet. Defaults to 5 minutes, as long as a pairing code lasts. */
+  timeoutMs?: number | undefined;
+};
+
+export type ConnectFlow = {
+  attempt: ConnectAttempt;
+  /** Asks this wallet, instead of any other. Does nothing if it is being asked, or is connected. */
+  connect: (connector: Connector) => void;
+  /** Stops waiting for the wallet. */
+  cancel: () => void;
+  /** Asks the same wallet again, after a failure or while it is slow. */
+  retry: () => void;
+  /** Dismisses a failure. */
+  reset: () => void;
+};
+
+type Answer = Awaited<ReturnType<Connector["connect"]>>;
+
+const IDLE: ConnectAttempt = { status: "idle" };
+
+/** Has `wagmi` connect a wallet that already said yes, without asking it a second time. */
+function admit(config: Config, connector: Connector, answer: Answer): Promise<unknown> {
+  const ask = connector.connect;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic over `withCapabilities`, which nobody passes.
+  connector.connect = (async () => answer) as typeof ask;
+  try {
+    // Calls `connector.connect` before its first `await`, so nobody else sees the stand-in.
+    return connect(config, { connector });
+  } finally {
+    connector.connect = ask;
+  }
+}
+
+function createFlow(config: Config) {
+  // oxlint-disable-next-line no-underscore-dangle, typescript/unbound-method -- `wagmi` only exposes the handler here, and `off` needs the very same function.
+  const { connect: connectFromWallet } = config._internal.events;
+  const listeners = new Set<() => void>();
+  /** The wallets that still owe us an answer, once for each time we asked. */
+  const asked: Connector[] = [];
+  let attempt = IDLE;
+  let attempts = 0;
+  let timers: ReturnType<typeof setTimeout>[] = [];
+
+  const stopTimers = (): void => {
+    for (const timer of timers) clearTimeout(timer);
+  };
+  const dispatch = (event: ConnectEvent): void => {
+    const next = transition(attempt, event);
+    if (next === attempt) return;
+    attempt = next;
+    if (next.status !== "pending") {
+      stopTimers();
+      if (config.state.status === "connecting")
+        config.setState((state) => ({
+          ...state,
+          status: state.current === null ? "disconnected" : "connected",
+        }));
+    }
+    for (const listener of listeners) listener();
+  };
+
+  const isConnected = ({ uid }: Connector): boolean => config.state.connections.has(uid);
+  /** Whether the user is still after this wallet, even if we already reported a failure. */
+  const isWanted = (connector: Connector): boolean =>
+    attempt.status !== "idle" && attempt.connector === connector;
+
+  const ask = async (attemptId: string, connector: Connector): Promise<void> => {
+    const { emitter } = connector;
+    const onMessage = ({ type, data }: { type: string; data?: unknown }): void => {
+      if (type === "display_uri" && typeof data === "string")
+        dispatch({ type: "uri", attemptId, uri: data });
+    };
+    emitter.on("message", onMessage);
+    // Extensions also announce an approval as an event, which `wagmi` would act on whether or not
+    // the user still wants this wallet.
+    emitter.off("connect", connectFromWallet);
+    asked.push(connector);
+    try {
+      const answer = await connector.connect({});
+      if (isWanted(connector)) {
+        await admit(config, connector, answer);
+        if (attempt.status === "pending")
+          dispatch({ type: "succeeded", attemptId: attempt.attemptId });
+        else dispatch({ type: "reset" });
+      } else if (!isConnected(connector)) await connector.disconnect();
+    } catch (error) {
+      dispatch({ type: "failed", attemptId, error: normalizeError(error) });
+    } finally {
+      asked.splice(asked.indexOf(connector), 1);
+      emitter.off("message", onMessage);
+      if (!isConnected(connector) && !asked.includes(connector))
+        emitter.on("connect", connectFromWallet);
+    }
+  };
+
+  const begin = (
+    event: { type: "start"; connector: Connector } | { type: "retry" },
+    { delayedMs = 4_000, timeoutMs = 5 * 60_000 }: ConnectFlowOptions,
+  ): void => {
+    attempts += 1;
+    const attemptId = String(attempts);
+    dispatch({ ...event, attemptId });
+    if (attempt.status !== "pending" || attempt.attemptId !== attemptId) return;
+
+    stopTimers();
+    timers = [
+      setTimeout(() => dispatch({ type: "delayed", attemptId }), delayedMs),
+      setTimeout(() => {
+        const error = new CropsKitError("E_CONNECT_TIMEOUT");
+        dispatch({ type: "failed", attemptId, error });
+      }, timeoutMs),
+    ];
+    // As `wagmi` does, so that its hooks know and a session being restored makes way.
+    config.setState((state) => ({ ...state, status: "connecting" }));
+    void ask(attemptId, attempt.connector);
+  };
+
+  return {
+    read: () => attempt,
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    connect: (connector: Connector, options: ConnectFlowOptions): void => {
+      const isAsking = attempt.status === "pending" && attempt.connector === connector;
+      if (isAsking || connector.uid === config.state.current) return;
+      begin({ type: "start", connector }, options);
+    },
+    retry: (options: ConnectFlowOptions) => begin({ type: "retry" }, options),
+    cancel: () => dispatch({ type: "cancel" }),
+    reset: () => dispatch({ type: "reset" }),
+  };
+}
+
+/**
+ * Connects a wallet and tracks the Connection Attempt: a hint when the wallet is slow, a deadline,
+ * the pairing URI to show, and why it failed. Each call to the hook tracks an attempt of its own.
+ *
+ * An approval that comes after the user cancelled or chose another wallet is turned down.
+ */
+export function useConnectFlow({ delayedMs, timeoutMs }: ConnectFlowOptions = {}): ConnectFlow {
+  const config = useConfig();
+  const flow = useMemo(() => createFlow(config), [config]);
+  const attempt = useSyncExternalStore(flow.subscribe, flow.read, () => IDLE);
+  const actions = useMemo(() => {
+    const options = { delayedMs, timeoutMs };
+    return {
+      connect: (connector: Connector) => flow.connect(connector, options),
+      retry: () => flow.retry(options),
+      cancel: flow.cancel,
+      reset: flow.reset,
+    };
+  }, [flow, delayedMs, timeoutMs]);
+  return { attempt, ...actions };
+}

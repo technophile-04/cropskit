@@ -33,7 +33,7 @@ export const config = createConfig({
 
 ## Restore and disconnect
 
-Use these instead of `wagmi`'s `reconnect` and `disconnect`. In React, also set `<WagmiProvider reconnectOnMount={false}>`, or `wagmi` restores every authorized wallet by itself.
+Use these instead of `wagmi`'s `reconnect` and `disconnect`. In React, use the hooks of `@cropskit/react`, which call these for you, and set up `wagmi` as its guide says.
 
 ```ts
 import { disconnectWallet, restoreSession } from "@cropskit/core";

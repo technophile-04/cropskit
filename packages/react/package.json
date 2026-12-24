@@ -1,16 +1,17 @@
 {
   "name": "@cropskit/react",
   "version": "0.0.0",
-  "private": true,
   "description": "Headless React hooks for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./config": "./src/config.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -19,14 +20,25 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "default": "./dist/config.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.3.0",
+    "react-dom": "^19.3.1"
   },
   "peerDependencies": {
+    "@cropskit/core": "workspace:^",
     "@tanstack/react-query": ">=5",
     "react": ">=19",
     "wagmi": ">=3"

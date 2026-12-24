@@ -33,7 +33,7 @@ export default defineConfig({
   },
   test: {
     projects: [
-      { test: { name: "unit", include: ["packages/*/test/**/*.test.ts"] } },
+      { test: { name: "unit", include: ["packages/*/test/**/*.test.{ts,tsx}"] } },
       {
         test: {
           name: "guardrails",
