@@ -256,6 +256,21 @@ export function encodeQr(text: string, options: { ecc?: QrErrorCorrection } = {}
 }
 
 /**
+ * The squares that cameras look for, as their corner and width. The small one tells them how the code
+ * is tilted, and is easy to miss once it falls apart into dots.
+ */
+const targetsOf = (count: number): [x: number, y: number, width: number][] => [
+  [0, 0, 7],
+  [count - 7, 0, 7],
+  [0, count - 7, 7],
+  ...(count > 21 ? [[count - 9, count - 9, 5] as [number, number, number]] : []),
+];
+
+/** A ring with a square in the middle, both with round corners. */
+const roundTarget = (x: number, y: number, width: number): string =>
+  `<rect x="${x + 0.5}" y="${y + 0.5}" width="${width - 1}" height="${width - 1}" rx="${width / 3.5}" fill="none" stroke="#000"/><rect x="${x + 2}" y="${y + 2}" width="${width - 4}" height="${width - 4}" rx="${width / 14}"/>`;
+
+/**
  * Draws a QR code as an SVG that scales to its container. It is always black on white with a light
  * border, in dark mode too, because many scanners cannot read an inverted code. Hide it from
  * assistive technology or label it yourself.
@@ -265,13 +280,44 @@ export function renderQrSvg(
   options: {
     /** Light border, in modules. Never narrower than the 4 that scanners need. */
     quietZone?: number;
+    /** Draws dots and round corners instead of squares. */
+    isRounded?: boolean;
+    /**
+     * Leaves the middle empty for a logo, a fifth of the code wide at most. That is about 4% of it,
+     * well within the 15% that a code at level `"M"` can lose.
+     */
+    hasHole?: boolean;
   } = {},
 ): string {
+  const { isRounded = false, hasHole = false } = options;
   const quietZone = Math.max(QUIET_ZONE, options.quietZone ?? QUIET_ZONE);
-  const size = matrix.length + quietZone * 2;
+  const count = matrix.length;
+  const size = count + quietZone * 2;
+  const fifth = hasHole ? Math.floor(count / 5) : 0;
+  // Odd, like the code itself, so that it sits in the very middle.
+  const hole = fifth - 1 + (fifth % 2);
+  const isInHole = (at: number): boolean => Math.abs(2 * at - count + 1) < hole;
+  const targets = isRounded ? targetsOf(count) : [];
+  const isInTarget = (x: number, y: number): boolean =>
+    targets.some(
+      ([left, top, width]) => x >= left && x < left + width && y >= top && y < top + width,
+    );
+
   let path = "";
-  for (const [y, row] of matrix.entries())
-    for (const { index, 0: run } of row.map(Number).join("").matchAll(/1+/g))
-      path += `M${index + quietZone} ${y + quietZone}h${run.length}v1h-${run.length}z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h${size}v${size}H0z"/><path d="${path}"/></svg>`;
+  for (const [y, row] of matrix.entries()) {
+    const isDrawn = (dark: boolean, x: number): boolean =>
+      dark && !(isInHole(x) && isInHole(y)) && !isInTarget(x, y);
+    const runs = row
+      .map((dark, x) => Number(isDrawn(dark, x)))
+      .join("")
+      .matchAll(isRounded ? /1/g : /1+/g);
+    for (const { index, 0: run } of runs)
+      path += isRounded
+        ? `M${index + quietZone + 0.5} ${y + quietZone + 0.5}h0`
+        : `M${index + quietZone} ${y + quietZone}h${run.length}v1h-${run.length}z`;
+  }
+  const modules = isRounded
+    ? `<path stroke="#000" stroke-width=".92" stroke-linecap="round" d="${path}"/>${targets.map(([x, y, width]) => roundTarget(x + quietZone, y + quietZone, width)).join("")}`
+    : `<path d="${path}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"${isRounded ? "" : ' shape-rendering="crispEdges"'}><path fill="#fff" d="M0 0h${size}v${size}H0z"/>${modules}</svg>`;
 }

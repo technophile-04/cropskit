@@ -33,6 +33,16 @@ describe("a QR code", () => {
     expect(scan(renderQrSvg(encodeQr(ADDRESS, { ecc })))).toBe(ADDRESS);
   });
 
+  test.each([
+    ["dots", { isRounded: true }],
+    ["dots around a logo", { isRounded: true, hasHole: true }],
+    ["squares around a logo", { hasHole: true }],
+  ])("reads back when drawn as %s, from near and far", (_, options) => {
+    for (const text of [ADDRESS, PAIRING_URI])
+      for (const scale of [3, 4, 8])
+        expect(scan(renderQrSvg(encodeQr(text), options), scale)).toBe(text);
+  });
+
   // The most bytes that versions 1, 9, 10, 25 and 40 hold, from ISO/IEC 18004 table 7.
   test.each([
     ["L", 17, 21],
@@ -89,6 +99,19 @@ describe("renderQrSvg", () => {
   ])("leaves a quiet zone %s", (_, quietZone, expected) => {
     const svg = renderQrSvg(encodeQr(ADDRESS), quietZone === undefined ? {} : { quietZone });
     expect(measure(svg).border).toEqual([expected, expected, expected, expected]);
+  });
+
+  test("keeps the middle light for a logo, a fifth of the code at most", () => {
+    // 29 modules and the quiet zone, so that the hole is 5 wide around module 18.
+    const svg = renderQrSvg(encodeQr(ADDRESS), { hasHole: true });
+    const { pixels, width } = rasterize(svg, 1);
+    expect(width).toBe(37);
+    const isLight = (x: number, y: number): boolean => pixels[(y * width + x) * 4] === 255;
+    const middle = [16, 17, 18, 19, 20];
+    expect(middle.every((y) => middle.every((x) => isLight(x, y)))).toBe(true);
+    expect([...Array(7).keys()].every((i) => isLight(15, 15 + i) && isLight(21, 15 + i))).toBe(
+      false,
+    );
   });
 
   test("is crisp black on white, even on a dark page", () => {
