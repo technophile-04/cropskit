@@ -30,7 +30,9 @@ export function resolveEns(data: Hex, people: readonly Named[]): Hex | undefined
     names.some((name) => mentions(data, toHex(packetToBytes(name)))),
   );
   if (!owner) return undefined;
-  const record = data.includes(ADDRESS_RECORD)
+  const isAddressLookup = data.includes(ADDRESS_RECORD);
+  if (!isAddressLookup && owner.avatar === undefined) return undefined;
+  const record = isAddressLookup
     ? encodeAbiParameters(parseAbiParameters("address"), [owner.address])
     : encodeAbiParameters(parseAbiParameters("string"), [owner.avatar ?? ""]);
   return encodeAbiParameters(parseAbiParameters("bytes, address"), [record, NOBODY]);
