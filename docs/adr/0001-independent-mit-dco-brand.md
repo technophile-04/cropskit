@@ -1,16 +1,16 @@
-# 0001: Independent MIT + DCO community brand (`cropskit`)
+# 0001: Launch `cropskit` as an independent MIT library
 
-On 2026-12-24, we decided to launch **`cropskit`** (`@cropskit/*` on npm, incubating under `technophile-04/cropskit` before graduating to `buidlguidl` or `scaffold-eth`) as an independent, neutral, MIT-licensed Ethereum community library with DCO (no CLA), rather than shipping an internal Scaffold-ETH 2 modal, publishing under `@scaffold-ui/*`, or adopting/forking RainbowKit, Reown AppKit, or ConnectKit.
+**Decision (2026-12-24):** Build **`cropskit`** (`@cropskit/*`) as a standalone, MIT-licensed wallet connection library with DCO sign-off (no CLA). Incubate under `technophile-04/cropskit`, then move to `buidlguidl` or `scaffold-eth` when ready.
 
-## Considered Options
+## Why not the alternatives
 
-- **Adopt Reown AppKit 2.0:** Rejected. Its August 2025 *Reown Community License* is non-sublicensable, assigns derivative-work IP to Reown, requires Reown branding and gateway usage, caps free use at 500 MAU / 2.5M monthly RPC calls (with a 10-domain ToS cap), and hard-codes un-disableable telemetry (`EventsController.ts`). Incompatible with an MIT open-source starter kit and CROPS values.
-- **Wait for ConnectKit 2.0:** Rejected. Still unpublished for `wagmi` v3 as of 2026-12-24, revived under Aave (promoting Aave Account — same single-vendor incentive structure that stalled RainbowKit), ships `styled-components` + `framer-motion`, creates a hidden internal `createConfig` causing chain-reset and hook-order bugs, and fails to connect custom connectors as shipped.
-- **Fork RainbowKit:** Rejected. Stalled since May 2026 (`2.2.11`), bundles 10.3 MB unpacked of perishable wallet registries, Vanilla Extract CSS, and `wagmi` v2 coupling. Maintaining a fork costs more than building cleanly from first principles.
-- **Bake into Scaffold-ETH 2 or publish under `@scaffold-ui/*`:** Rejected. A starter-kit brand signals coupling to SE-2's old DaisyUI stack and deters production teams, competing scaffolds, and vendors (Privy, Dynamic, thirdweb, Para) from adopting or co-maintaining it.
+- **Reown AppKit 2.0:** Proprietary license (non-sublicensable, assigns derivative IP to Reown, requires Reown branding and gateway, 500 MAU / 2.5M RPC free cap, 10-domain ToS cap) plus telemetry that cannot be fully disabled. Doesn't fit an MIT starter kit or Ethereum values.
+- **ConnectKit 2.0:** Still unpublished for `wagmi` v3, backed by Aave to promote Aave Account, bundles `styled-components` + `framer-motion`, hides its own `createConfig`, and breaks custom connectors out of the box.
+- **Fork RainbowKit:** Stalled since May 2026 (`2.2.11`), coupled to `wagmi` v2, Vanilla Extract, and a 10 MB wallet catalog. Maintaining a fork costs more than starting clean.
+- **Keep it inside Scaffold-ETH 2 (`@scaffold-ui/*`):** A starter-kit brand signals DaisyUI coupling and makes production apps, other starters, and wallet vendors reluctant to adopt or contribute.
 
-## Consequences
+## What this changes
 
-- `cropskit` is designed from day one for *all* Ethereum apps; Scaffold-ETH 2 adopts it as flagship launch consumer #1 without gating `cropskit` v0.1 on legacy `burner-connector` or `@scaffold-ui/*` plumbing.
-- Using **MIT + DCO (no CLA)** keeps copyright distributed across contributors, making a future Reown-style proprietary relicense structurally infeasible.
-- Requires standing up a dedicated repo, npm org `@cropskit`, and independent release/CI pipeline.
+- `cropskit` is built for any Ethereum app, with zero Scaffold-ETH or `burner-connector` assumptions in core. Scaffold-ETH 2 adopts it downstream.
+- MIT + DCO keeps copyright distributed across contributors, so no single company can relicense it later.
+- We own a dedicated repo, npm scope (`@cropskit/*`), and release pipeline.
