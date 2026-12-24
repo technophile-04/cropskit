@@ -352,6 +352,21 @@ describe("a session", () => {
     await app.is(SIGNED_OUT);
   });
 
+  test("survives an app that has wagmi reconnect while the server is being asked", async () => {
+    const app = await signedInApp();
+    const answer = deferred<{ address: string }>();
+    app.server.getSession.mockReturnValueOnce(answer.promise);
+    act(() => app.wallet.emitChainChanged(sepolia.id));
+    await waitFor(() => expect(app.server.getSession).toHaveBeenCalledTimes(2));
+
+    act(() => app.config.setState((state) => ({ ...state, status: "reconnecting" })));
+    await act(async () => answer.resolve({ address: ALICE }));
+    act(() => app.config.setState((state) => ({ ...state, status: "connected" })));
+    await app.is(signedIn());
+    expect(app.server.signOut).not.toHaveBeenCalled();
+    expect(app.server.session).toBe(ALICE);
+  });
+
   test("survives a reload", async () => {
     const profile = browser();
     const wallet = signingWallet();

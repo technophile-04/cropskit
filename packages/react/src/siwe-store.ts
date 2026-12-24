@@ -55,6 +55,8 @@ function accountOf(wallet: WalletState): Account | undefined {
   const { address, connector } = wallet;
   return { address, connector, chainId: "chain" in wallet ? wallet.chain.id : wallet.chainId };
 }
+const keyOf = ({ address, chainId, connector }: Account): string =>
+  [connector.uid, address, chainId].join();
 const isSame = (a: string | undefined, b: string | undefined): boolean =>
   a?.toLowerCase() === b?.toLowerCase();
 
@@ -153,7 +155,8 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
   const flow = createFlow(config);
   const listeners = new Set<() => void>();
   let state = LOADING;
-  let account: Account | undefined;
+  /** Which connection `state` is about, to notice when `wagmi` has another one. */
+  let shown: string | undefined;
   let isWatching = false;
   /** Whose session the server has, as far as we know. */
   let owner: string | undefined;
@@ -164,14 +167,16 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
   /** The wallet that we are connecting ourselves. */
   let joining: Connector | undefined;
 
+  /** The connected account, as `wagmi` has it right now. */
+  const connected = (): Account | undefined => accountOf(readWallet(config));
   const show = (next: SiweState): void => {
     state = next;
     for (const listener of listeners) listener();
   };
   /** What to show when nothing is going on. */
   const rest = (): SiweState => {
-    if (!account) return DISCONNECTED;
-    const { address } = account;
+    const address = connected()?.address;
+    if (!address) return DISCONNECTED;
     return isSame(owner, address) ? { status: "signed-in", address } : SIGNED_OUT;
   };
   /** Calls off what we are busy with. */
@@ -207,7 +212,9 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
     owner = undefined;
   };
   const endSessionOfOthers = async (): Promise<void> => {
-    if (owner !== undefined && !isSame(owner, account?.address)) await endSession();
+    // `onWallet` looks again once it is known whose wallet this is.
+    if (readWallet(config).status === "loading") return;
+    if (owner !== undefined && !isSame(owner, connected()?.address)) await endSession();
   };
 
   /** Finds out whether the account is signed in. */
@@ -237,10 +244,12 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
       uri: window.location.origin,
       version: "1",
     } as const;
-    const isNew = connector !== undefined && connector.uid !== account?.connector.uid;
-    const known = isNew ? undefined : account;
+    const last = connected();
+    const isNew = connector !== undefined && connector.uid !== last?.connector.uid;
+    const known = isNew ? undefined : last;
     /** The connected account, on a chain that the server can check it on. */
     const signer = (): Account => {
+      const account = connected();
       if (!account) throw new CropsKitError("E_SESSION_EXPIRED");
       const { chainId } = account;
       if (config.chains.some(({ id }) => id === chainId)) return account;
@@ -255,11 +264,13 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
     );
 
     let payload: SiwePayload | undefined;
+    let joined: Account | undefined;
     if (isNew) {
       joining = connector;
       const request = { ...fields, nonce, chainId: numberToHex(chainId) };
       const answer = await connectWith(flow, connector, request, signal);
-      if (account) payload = readPayload(answer, { ...page, address: account.address, nonce });
+      joined = connected();
+      if (joined) payload = readPayload(answer, { ...page, address: joined.address, nonce });
     }
     const verify = async (signed: SiwePayload, { address }: Account, on: number): Promise<void> => {
       let isValid: boolean;
@@ -275,7 +286,7 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
       if (!isValid) throw new CropsKitError("E_SIGN_IN_FAILED");
       owner = address;
     };
-    if (payload && account) return verify(payload, account, chainId);
+    if (payload && joined) return verify(payload, joined, chainId);
 
     const { address, connector: wallet, chainId: signedOn } = signer();
     let message: string;
@@ -297,22 +308,21 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
 
   const onWallet = (): void => {
     const wallet = readWallet(config);
-    if (wallet.status === "loading") return;
-    const last = account;
-    account = accountOf(wallet);
+    if (wallet.status === "loading") {
+      // `wagmi` is reconnecting. Whatever comes of it differs from this, so it gets checked.
+      if (shown) shown = "loading";
+      return;
+    }
+    const last = shown;
+    const account = accountOf(wallet);
+    shown = account && keyOf(account);
     if (!account) {
       if (last) start(DISCONNECTED, () => endSessionOfOthers().catch(() => {}));
       else if (state.status === "loading" && !current) show(DISCONNECTED);
       return;
     }
-    const { address, chainId, connector } = account;
-    if (joining?.uid === connector.uid) joining = undefined;
-    else if (
-      last?.address !== address ||
-      last.chainId !== chainId ||
-      last.connector.uid !== connector.uid
-    )
-      check(account);
+    if (joining?.uid === account.connector.uid) joining = undefined;
+    else if (shown !== last) check(account);
   };
 
   return {
@@ -329,6 +339,7 @@ function createSiweStore(config: Config, adapter: SiweAdapter): SiweStore {
     },
     signIn(options = {}) {
       const { status } = state;
+      const account = connected();
       const isNew = options.connector && options.connector.uid !== account?.connector.uid;
       if (status === "signing" || status === "loading") return;
       if (!isNew && (status === "signed-in" || !account)) return;
