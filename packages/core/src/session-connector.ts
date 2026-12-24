@@ -94,12 +94,15 @@ export function sessionConnector({
     let busy = 0;
     /** Changes whenever a session starts or ends, which makes answers under way outdated. */
     let turn = 0;
+    /** A login in the vendor's own UI that is still being looked into. */
+    let reported: EIP1193Provider | undefined;
     /** Counts calls to `disconnect`, which call off a login under way. */
     let logouts = 0;
 
     function release(): void {
       turn += 1;
       provider = undefined;
+      reported = undefined;
       stopListening?.();
       stopListening = undefined;
     }
@@ -116,10 +119,13 @@ export function sessionConnector({
     async function look(): Promise<Signer | undefined> {
       const asked = turn;
       try {
-        const found = provider ?? (await session.restore());
+        const answer = provider ?? (await session.restore());
+        // What the vendor reported in the meantime is more recent than its answer.
+        const found = asked === turn ? answer : (provider ?? reported);
+        const chosen = turn;
         const accounts = found ? await accountsOf(found) : [];
-        if (!found || accounts.length === 0 || asked !== turn) return undefined;
-        return { provider: found, accounts };
+        if (!found || accounts.length === 0) return undefined;
+        return chosen === turn || found === provider ? { provider: found, accounts } : undefined;
       } catch {
         return undefined;
       }
@@ -144,6 +150,7 @@ export function sessionConnector({
       if (busy > 0 || next === provider) return;
       // Also outdates a login that is still being looked into below.
       turn += 1;
+      reported = next ?? undefined;
       if (!next) {
         if (provider) connector.onDisconnect();
         return;

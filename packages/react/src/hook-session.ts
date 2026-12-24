@@ -12,13 +12,22 @@ export type HookState<Wallet> = {
   logout: () => void | Promise<unknown>;
 };
 
+/* oxlint-disable typescript/no-explicit-any -- the arguments depend on the method and the event. */
+/** Any EIP-1193 provider. Every vendor types its own a little differently. */
+export type VendorProvider = {
+  request(request: { method: string; params?: any }): Promise<any>;
+  on(event: string, listener: (...args: any[]) => void): unknown;
+  removeListener(event: string, listener: (...args: any[]) => void): unknown;
+};
+/* oxlint-enable typescript/no-explicit-any */
+
 export type HookSessionOptions<Wallet> = {
   /** The id of the connector. */
   id: string;
   /** Tells wallets apart, because hooks return new objects for the same one. */
   keyOf: (wallet: Wallet) => string;
   /** Opens the wallet's provider. Call `wallet` whenever you need what the hook returned last. */
-  toProvider: (wallet: () => Wallet) => EIP1193Provider | Promise<EIP1193Provider>;
+  toProvider: (wallet: () => Wallet) => VendorProvider | Promise<VendorProvider>;
 };
 
 /** A Wallet Session for `sessionConnector`, kept up to date by a component below the vendor's. */
@@ -75,12 +84,12 @@ export function createHookSession<Wallet>({
     const key = keyOf(wallet);
     const current: Opened = opened?.key === key ? opened : { key, wallet };
     opened = current;
-    current.provider ??= (async () => toProvider(() => current.wallet))().catch(
-      (error: unknown) => {
-        delete current.provider;
-        throw error;
-      },
-    );
+    if (!current.provider) {
+      const opening = (async () => toProvider(() => current.wallet))();
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the same thing, typed per method by viem.
+      current.provider = opening;
+      opening.catch(() => delete current.provider);
+    }
     return current.provider;
   }
 

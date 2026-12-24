@@ -262,6 +262,31 @@ describe("changes in the vendor's own UI", () => {
     expect(getConnection(page.config).address).toBe(BOB);
   });
 
+  test("a login there during the check for a session is not lost", async () => {
+    const { session, wallet, become, load, page } = setup();
+    await page.login();
+    // The vendor finds its user while the page is still asking for them, every time it asks.
+    session.restore.mockImplementation(async () => {
+      become(wallet.provider);
+      return wallet.provider;
+    });
+    const { config } = load();
+    await restoreSession(config);
+    expect(getConnection(config)).toMatchObject({ status: "connected", address: ALICE });
+  });
+
+  test("a logout there during the check for a session wins", async () => {
+    const { session, wallet, become, load, page } = setup();
+    await page.login();
+    session.restore.mockImplementationOnce(async () => {
+      become(null);
+      return wallet.provider;
+    });
+    const { config } = load();
+    await restoreSession(config);
+    expect(config.state.status).toBe("disconnected");
+  });
+
   test("a logout there right after a login wins", async () => {
     const { page, wallet, become } = setup();
     become(wallet.provider);

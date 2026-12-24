@@ -4,4 +4,5 @@ export {
   type HookSession,
   type HookSessionOptions,
   type HookState,
+  type VendorProvider,
 } from "./hook-session.ts";

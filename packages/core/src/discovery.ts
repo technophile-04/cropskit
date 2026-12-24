@@ -17,8 +17,10 @@ export function orderWallets(
 ): readonly Connector[] {
   // Asked of EIP-6963 directly, because `wagmi` adds no connector for an announced wallet that the
   // app already configured one for.
-  // oxlint-disable-next-line no-underscore-dangle -- `wagmi` has no public way to read announcements.
-  const announced = new Set(config._internal.mipd?.getProviders().map(({ info }) => info.rdns));
+  const announced = new Set<string>(
+    // oxlint-disable-next-line no-underscore-dangle -- `wagmi` has no public way to read announcements.
+    config._internal.mipd?.getProviders().map(({ info }) => info.rdns),
+  );
 
   const rdnsOf = ({ id, rdns }: Connector): readonly string[] => {
     if (rdns !== undefined) return typeof rdns === "string" ? [rdns] : rdns;
