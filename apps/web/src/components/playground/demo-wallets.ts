@@ -4,7 +4,7 @@ import { mockWallet, type MockWalletOptions } from "@cropskit/testing";
 import { formatEther, type Hex, hexToString, isHex, toHex } from "viem";
 import type { CreateConnectorFn } from "wagmi";
 import { askUser } from "./approvals";
-import { ATG, LOCAL_ACCOUNT, PHONE_ACCOUNT } from "./demo-chain";
+import { LOCAL_ACCOUNT, PHONE_ACCOUNT, VITALIK } from "./demo-chain";
 
 const random = (bytes: number): Hex => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
 
@@ -36,7 +36,7 @@ const wallets: readonly MockWalletOptions[] = [
     id: "dev",
     name: "Dev Wallet",
     icon: icon("#3d33b8", "m9 11 5 5-5 5m8 0h7"),
-    accounts: [ATG],
+    accounts: [VITALIK],
   },
   {
     id: "sandbox",

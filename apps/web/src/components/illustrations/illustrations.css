@@ -384,7 +384,7 @@
   }
 }
 .ck-controls .ck-mode {
-  border-radius: 999px;
+  border-radius: 6px;
   transition: transform 120ms;
 }
 .ck-controls .ck-mode[aria-pressed="true"] {

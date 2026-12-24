@@ -1,17 +1,19 @@
 import { type CustomTransport, custom, type Hex, http, parseEther, toHex } from "viem";
 import { mainnet } from "viem/chains";
-import portrait from "@/assets/atg.webp?inline";
+import atgPortrait from "@/assets/atg.webp?inline";
+import vitalikPortrait from "@/assets/vitalik.webp?inline";
 import { type Named, resolveEns } from "./ens";
 
 /** Austin Griffith's, on mainnet too: `atg.eth` belongs to it, and it calls itself the other name. */
 export const ATG = "0x34aA3F359A9D614239015126635CE7732c18fDF3";
+export const VITALIK = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
 /** The first two accounts of Hardhat and Anvil. Everyone has their keys, so nobody has a name for them. */
 export const LOCAL_ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
 export const PHONE_ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 
 const KNOWN: readonly Named[] = [
-  { address: ATG, names: ["austingriffith.eth", "atg.eth"], avatar: portrait },
-  { address: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", names: ["vitalik.eth"] },
+  { address: ATG, names: ["austingriffith.eth", "atg.eth"], avatar: atgPortrait },
+  { address: VITALIK, names: ["vitalik.eth"], avatar: vitalikPortrait },
   { address: LOCAL_ACCOUNT, names: [] },
   { address: PHONE_ACCOUNT, names: [] },
 ];
