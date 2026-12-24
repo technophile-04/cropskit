@@ -17,6 +17,10 @@
     "./session": "./src/session.ts",
     "./capabilities": "./src/capabilities.ts",
     "./siwe": "./src/siwe.ts",
+    "./experimental/erc7715": "./src/experimental/erc7715.ts",
+    "./experimental/erc7811": "./src/experimental/erc7811.ts",
+    "./experimental/erc7828": "./src/experimental/erc7828.ts",
+    "./experimental/erc7846": "./src/experimental/erc7846.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -44,6 +48,22 @@
       "./siwe": {
         "types": "./dist/siwe.d.ts",
         "default": "./dist/siwe.js"
+      },
+      "./experimental/erc7715": {
+        "types": "./dist/experimental/erc7715.d.ts",
+        "default": "./dist/experimental/erc7715.js"
+      },
+      "./experimental/erc7811": {
+        "types": "./dist/experimental/erc7811.d.ts",
+        "default": "./dist/experimental/erc7811.js"
+      },
+      "./experimental/erc7828": {
+        "types": "./dist/experimental/erc7828.d.ts",
+        "default": "./dist/experimental/erc7828.js"
+      },
+      "./experimental/erc7846": {
+        "types": "./dist/experimental/erc7846.d.ts",
+        "default": "./dist/experimental/erc7846.js"
       },
       "./package.json": "./package.json"
     },

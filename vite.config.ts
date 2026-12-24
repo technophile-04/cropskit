@@ -91,7 +91,10 @@ export default defineConfig({
   },
   pack: {
     workspace: ["packages/*"],
-    entry: ["src/{index,config,capabilities,catalog,conformance,pairing,session,siwe}.ts"],
+    entry: [
+      "src/{index,config,capabilities,catalog,conformance,pairing,session,siwe}.ts",
+      "src/experimental/erc*.ts",
+    ],
     format: "esm",
     platform: "neutral",
     target: "es2023",
