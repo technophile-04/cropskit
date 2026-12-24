@@ -14,6 +14,7 @@ import { base, mainnet } from "wagmi/chains";
 export const config = createConfig({
   chains: [base, mainnet],
   connectors: [baseAccountWallet({ appName: "My app" })],
+  ssr: true,
   transports: { [base.id]: http(), [mainnet.id]: http() },
 });
 ```

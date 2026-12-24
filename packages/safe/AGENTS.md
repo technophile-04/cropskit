@@ -14,6 +14,7 @@ import { mainnet } from "wagmi/chains";
 export const config = createConfig({
   chains: [mainnet],
   connectors: [safeWallet({ allowedDomains: [/^https:\/\/app\.safe\.global$/] })],
+  ssr: true,
   transports: { [mainnet.id]: http() },
 });
 ```

@@ -14,6 +14,8 @@ export type AddOptions = {
 
 type Step = {
   command: readonly string[];
+  /** The config and the providers, for an app that has none yet. */
+  setup?: string;
   /** Code to put in the app. */
   wiring: string;
   /** Where the package's own guide is, once it is installed. */
@@ -41,11 +43,15 @@ export function add(name: string | undefined, options: AddOptions): Outcome {
     throw usage(`\`cropskit add\` takes one of: ${Object.keys(RECIPES).join(", ")}.`);
   const project = openProject(options.cwd ?? ".");
 
+  const setup =
+    name === "ui" && project.dependencies["wagmi"] === undefined ? { setup: RECIPES.ui.setup } : {};
+
   const plan = (): Step => {
     const hasShadcn = existsSync(join(project.dir, "components.json"));
     if (name === "ui" && (hasShadcn || options.registry))
       return {
         command: ["npx", "shadcn@latest", "add", options.registry ?? BLOCK],
+        ...setup,
         wiring: BLOCK_WIRING,
       };
     const { packages, code } = RECIPES[name];
@@ -54,6 +60,7 @@ export function add(name: string | undefined, options: AddOptions): Outcome {
       .map(([basic, range]) => `${basic}@${range}`);
     return {
       command: project.addCommand([...packages, ...basics]),
+      ...setup,
       wiring: code,
       guide: `node_modules/@cropskit/${name}/AGENTS.md`,
       ...(name === "ui" && {
@@ -87,6 +94,7 @@ export function add(name: string | undefined, options: AddOptions): Outcome {
     text: [
       installed ? `Installed with: ${install}` : `Install with: ${install}`,
       ...(step.note ? [step.note] : []),
+      ...(step.setup ? [`\nPut these providers around the app:\n\n${step.setup}`] : []),
       `\nThen wire it up:\n\n${step.wiring}`,
       ...(step.guide ? [`More in ${step.guide}`] : []),
     ],

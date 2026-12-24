@@ -44,7 +44,7 @@ It judges only what is plain to see. A config whose options come from another fi
 
 ## Add
 
-`cropskit add <adapter|ui>` installs a package with the app's own package manager and prints the code to wire it up, as `wiring`. The adapters are `walletconnect`, `privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` and `dev`. With `--dry-run` it installs nothing.
+`cropskit add <adapter|ui>` installs a package with the app's own package manager and prints the code to wire it up, as `wiring`. An app without `wagmi` also gets `setup`, the config and providers to put around it. The adapters are `walletconnect`, `privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` and `dev`. With `--dry-run` it installs nothing.
 
 `cropskit add ui` installs `@cropskit/ui`. In an app with a `components.json` it runs `npx shadcn@latest add` instead, which copies the source into the app.
 

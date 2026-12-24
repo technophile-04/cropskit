@@ -4,15 +4,21 @@ import { expect, test } from "vite-plus/test";
 
 const repo = resolve(import.meta.dirname, "../..");
 
-type Recipe = { packages: string[]; code: string };
+type Recipe = { packages: string[]; code: string; setup?: string };
+
+const read = (guide: string): string => readFileSync(resolve(repo, guide), "utf8");
+const firstSnippet = (text: string): string | undefined => /```tsx?\n(.*?)```/s.exec(text)?.[1];
 
 /** What a package's guide says about setting it up. `steering-docs.test.ts` compiles the code. */
 function recipeOf(guide: string): [string, Recipe][] {
-  const text = readFileSync(resolve(repo, guide), "utf8");
+  const text = read(guide);
   const [, install] = /^pnpm add (.+)$/m.exec(text) ?? [];
-  const [, code] = /```tsx?\n(.*?)```/s.exec(text) ?? [];
+  const code = firstSnippet(text);
   if (!install || !code) return [];
-  return [[dirname(guide).replace("packages/", ""), { packages: install.split(" "), code }]];
+  const name = dirname(guide).replace("packages/", "");
+  // The guide of the ui leaves the config and the providers to the one below it.
+  const setup = name === "ui" ? firstSnippet(read("packages/react/AGENTS.md")) : undefined;
+  return [[name, { packages: install.split(" "), ...(setup && { setup }), code }]];
 }
 
 test("`cropskit add` says what the guides say (run `pnpm test recipes -u` to regenerate it)", async () => {

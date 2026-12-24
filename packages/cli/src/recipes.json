@@ -5,7 +5,7 @@
       "@cropskit/core",
       "@base-org/account"
     ],
-    "code": "import { baseAccountWallet } from \"@cropskit/base-account\";\nimport { createConfig, http } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [base, mainnet],\n  connectors: [baseAccountWallet({ appName: \"My app\" })],\n  transports: { [base.id]: http(), [mainnet.id]: http() },\n});\n"
+    "code": "import { baseAccountWallet } from \"@cropskit/base-account\";\nimport { createConfig, http } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [base, mainnet],\n  connectors: [baseAccountWallet({ appName: \"My app\" })],\n  ssr: true,\n  transports: { [base.id]: http(), [mainnet.id]: http() },\n});\n"
   },
   "dev": {
     "packages": [
@@ -49,7 +49,7 @@
       "@safe-global/safe-apps-sdk",
       "@safe-global/safe-apps-provider"
     ],
-    "code": "import { safeWallet } from \"@cropskit/safe\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [safeWallet({ allowedDomains: [/^https:\\/\\/app\\.safe\\.global$/] })],\n  transports: { [mainnet.id]: http() },\n});\n"
+    "code": "import { safeWallet } from \"@cropskit/safe\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [safeWallet({ allowedDomains: [/^https:\\/\\/app\\.safe\\.global$/] })],\n  ssr: true,\n  transports: { [mainnet.id]: http() },\n});\n"
   },
   "thirdweb": {
     "packages": [
@@ -66,6 +66,7 @@
       "@cropskit/core",
       "@cropskit/react"
     ],
+    "setup": "import { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport { type ReactNode, useState } from \"react\";\nimport { cookieStorage, createConfig, createStorage, http, injected, WagmiProvider } from \"wagmi\";\nimport type { Config, State } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\n// Keep this in a file without \"use client\", so that the server can call it too.\nexport function createAppConfig(): Config {\n  return createConfig({\n    chains: [mainnet],\n    connectors: [injected()],\n    ssr: true,\n    storage: createStorage({ storage: cookieStorage }),\n    transports: { [mainnet.id]: http() },\n  });\n}\n\nexport function Providers(props: { children: ReactNode; initialState?: State | undefined }) {\n  const [config] = useState(createAppConfig);\n  const [queryClient] = useState(() => new QueryClient());\n  return (\n    <WagmiProvider config={config} initialState={props.initialState} reconnectOnMount={false}>\n      <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>\n    </WagmiProvider>\n  );\n}\n",
     "code": "import \"@cropskit/ui/styles.css\";\nimport { ConnectButton, NetworkSwitcher } from \"@cropskit/ui\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport function Header() {\n  return <ConnectButton resolveEns showBalance />;\n}\n\nexport function SendForm() {\n  return (\n    <form>\n      <NetworkSwitcher chainId={mainnet.id} />\n      <input name=\"amount\" />\n    </form>\n  );\n}\n"
   },
   "walletconnect": {

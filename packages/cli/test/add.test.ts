@@ -39,6 +39,8 @@ function project(files: Record<string, string> = {}, dependencies: object = WAGM
   };
 }
 
+const NAMES = "walletconnect privy dynamic thirdweb para safe base-account dev ui".split(" ");
+
 describe("cropskit add", () => {
   test.each([
     ["pnpm-lock.yaml", "pnpm add"],
@@ -84,6 +86,31 @@ describe("cropskit add", () => {
     expect(json.install).toBe(
       "npm install @cropskit/dev @cropskit/core wagmi@^3 @tanstack/react-query@^5",
     );
+  });
+
+  test("shows the providers too, to an app that has no wagmi yet", async () => {
+    const fresh = project({}, { react: "^19.3.1" }).dir;
+    const { json } = await runJson(["add", "ui", "--dry-run", "--cwd", fresh]);
+    expect(json.setup).toContain("<WagmiProvider ");
+    expect(json.wiring).toContain("<ConnectButton ");
+    const { stdout } = await run(["add", "ui", "--dry-run"], { cwd: fresh });
+    expect(stdout.indexOf(json.setup)).toBeLessThan(stdout.indexOf(json.wiring));
+    expect(stdout).toContain(json.setup);
+
+    const { json: known } = await runJson(["add", "ui", "--dry-run", "--cwd", project().dir]);
+    expect(known).not.toHaveProperty("setup");
+  });
+
+  test.each(NAMES)("%s shows code that doctor has nothing against", async (name) => {
+    const { dir } = project({}, { react: "^19.3.1" });
+    const { json: added } = await runJson(["add", name, "--dry-run", "--cwd", dir]);
+    const app = project({
+      "wiring.tsx": added.wiring,
+      ...(added.setup && { "setup.tsx": added.setup }),
+    });
+    const { json } = await runJson(["doctor", "--cwd", app.dir]);
+    const inCode = json.findings.filter(({ file }: { file: string }) => file !== "package.json");
+    expect(inCode).toEqual([]);
   });
 
   test("ui is source code to own in an app with shadcn, and the ready-made kit elsewhere", async () => {
@@ -132,9 +159,6 @@ describe("cropskit add", () => {
   test.each([[["add"]], [["add", "metamask"]]])("lists what there is for %j", async (args) => {
     const { exitCode, json } = await runJson([...args, "--cwd", project().dir]);
     expect(exitCode).toBe(2);
-    for (const name of "walletconnect privy dynamic thirdweb para safe base-account dev ui".split(
-      " ",
-    ))
-      expect(json.error.message).toContain(name);
+    for (const name of NAMES) expect(json.error.message).toContain(name);
   });
 });
