@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { vi } from "vite-plus/test";
 
 const bin = resolve(import.meta.dirname, "../src/bin.ts");
+
+/** Starting a process takes seconds while the rest of `pnpm verify:fast` keeps the machine busy. */
+vi.setConfig({ testTimeout: 30_000 });
 
 export type Run = { exitCode: number | null; stdout: string; stderr: string };
 
