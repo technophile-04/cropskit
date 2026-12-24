@@ -1,131 +1,297 @@
-import { useId, type ReactNode } from "react";
-import { Ether, Figure } from "./Figure";
+import { useId, useState, type ReactNode } from "react";
+import { Mark } from "@/components/brand/mark";
+import "./illustrations.css";
 
-const layers = ["ui", "react", "core", "pairing", "adapters", "dev"];
-const lid = "M-160-6-12-80H12L160-6V6L12 80H-12L-160 6Z";
-const lip = "M-160 6-12 80H12L160 6V20L12 94H-12L-160 20Z";
+const modules = [
+  {
+    label: "EIP-6963",
+    x: 280,
+    y: 120,
+    angle: 90,
+    rise: 0,
+    glyph: "M0 0h3v1H1v2H0zM5 0h3v3H7V1H5zM0 5h1v2h2v1H0zM7 5h1v3H5V7h2zM2 2h4v4H2zM3 3h2v2H3z",
+  },
+  {
+    label: "Pairing",
+    x: 178,
+    y: 168,
+    angle: 0,
+    rise: 23,
+    glyph: "M3 0h5v4H5v4H0V3h3zM5 1h2v2H5zM1 4h2v3H1z",
+  },
+  {
+    label: "Sessions",
+    x: 382,
+    y: 168,
+    angle: 180,
+    rise: -23,
+    glyph: "M0 0h6v2h2v6H2V6H0zM1 1v4h1V2h3V1zM3 3h2v2H3zM6 3v3H3v1h4V3z",
+  },
+  {
+    label: "Dev Wallet",
+    x: 178,
+    y: 276,
+    angle: 0,
+    rise: -23,
+    glyph: "M4 0h2v2h2v1H2v4h2V4h4v4H0V2h2V1h2zM5 5h2v1H5z",
+  },
+  {
+    label: "SIWE",
+    x: 382,
+    y: 276,
+    angle: 180,
+    rise: 23,
+    glyph: "M0 0h5v5h3v1H5v1h2v1H3V4H0zM2 1h1v2H2z",
+  },
+  {
+    label: "Ownable UI",
+    x: 280,
+    y: 324,
+    angle: 270,
+    rise: 0,
+    glyph: "M0 0h8v2H0zM0 3h2v5H0zM3 3h5v5H3z",
+  },
+] as const;
 
-function Slab({ name, index, finish }: { name: string; index: number; finish: string }): ReactNode {
+type Module = (typeof modules)[number];
+const defaults: readonly Module["label"][] = ["EIP-6963", "Sessions", "Dev Wallet"];
+const pins = [-14, 0, 14];
+
+function Board(): ReactNode {
+  const grid = useId();
   return (
-    <g className="ck-slab" transform={`translate(220 ${125 + index * 39})`}>
+    <g aria-hidden="true">
+      <defs>
+        <pattern id={grid} width="16" height="16" patternUnits="userSpaceOnUse" x="7" y="13">
+          <rect width="1.6" height="1.6" fill="var(--color-fd-border)" />
+        </pattern>
+      </defs>
+      <rect x="8" y="14" width="544" height="416" fill={`url(#${grid})`} />
       <path
-        d="M-160 18-12 92H12L160 18V29L12 103H-12L-160 29Z"
-        fill="var(--ck-violet)"
-        opacity=".09"
+        stroke="var(--ck-edge)"
+        d="M3 14h10M8 9v10M547 14h10M552 9v10M3 430h10M8 425v10M547 430h10M552 425v10"
       />
-      <path d={lip} stroke="var(--ck-rule)" fill="var(--ck-wash)" />
-      <path d="M12 80 160 6V20L12 94Z" fill="var(--ck-line)" opacity=".62" />
-      <path d="M-12 80V94M12 80V94" stroke="var(--ck-rule)" />
-      <path d={lid} fill={`url(#${finish})`} stroke="var(--ck-rule)" />
-      <path d="M-145 0-9-68H9L145 0 9 68H-9Z" stroke="var(--ck-line)" />
+      <g stroke="var(--color-fd-border)">
+        {[62, 94, 126, 158, 190, 254, 286, 318, 350, 382].map((y) => (
+          <path key={y} d={`M8 ${y}h4M552 ${y}h-4`} />
+        ))}
+        <path d="M178 48V396M382 48V396M58 120H502M58 324H502" strokeDasharray="4 5" />
+      </g>
       <path
-        d="M-120 0 0 60 120 0 0-60Z"
-        stroke="var(--ck-violet)"
-        strokeDasharray="2 5"
-        opacity=".48"
+        stroke="var(--color-fd-muted-foreground)"
+        d="M172 120h12M178 114v12M376 120h12M382 114v12M172 324h12M178 318v12M376 324h12M382 318v12"
       />
       <path
-        className="ck-edge"
-        d="M-160 6-12 80H12L160 6"
-        strokeWidth="1.6"
-        stroke="var(--ck-violet)"
+        stroke="var(--ck-hair)"
+        d="M8 222h9M552 222h-9M175 48h6M178 45v6M379 48h6M382 45v6M175 396h6M178 393v6M379 396h6M382 393v6"
       />
-      <path d="M-149 18l15 7.5m4 2 5 2.5" stroke="var(--ck-violet)" strokeWidth="3" />
-      <path d="M-75 54v9m5-6.5v9m5-6.5v9m5-6.5v9m5-6.5v9m5-6.5v9" stroke="var(--ck-rule)" />
-      <path d="M67 60l65-32.5" stroke="var(--ck-paper)" strokeWidth="3" />
-      <path className="ck-flow" pathLength="100" d="M67 60l65-32.5" stroke="var(--ck-violet)" />
-      <path d="M-14 85H14" stroke="var(--ck-violet)" strokeWidth="2" opacity=".6" />
-      <path d="M154 16H205" stroke="var(--ck-rule)" />
-      <circle cx="154" cy="16" r="3" fill="var(--ck-paper)" stroke="var(--ck-violet)" />
-      <path d="M201 12l4 4-4 4" stroke="var(--ck-rule)" />
-      <text x="217" y="22" className="ck-mono">
-        /{name}
-      </text>
+      <rect
+        x="178"
+        y="120"
+        width="204"
+        height="204"
+        rx="0"
+        fill="var(--color-fd-muted)"
+        stroke="var(--ck-edge)"
+      />
+      <g stroke="var(--ck-hair)">
+        <path d="M186 128h4v4h-4zM370 128h4v4h-4zM186 312h4v4h-4zM370 312h4v4h-4z" />
+        <path d="M207 138h8M211 134v8M345 138h8M349 134v8M207 306h8M211 302v8M345 306h8M349 302v8" />
+        <rect x="217" y="170" width="126" height="104" />
+      </g>
+      <path
+        fill="var(--ck-hair)"
+        d="M189 215h4v2h-4zM189 221h4v2h-4zM189 227h4v2h-4zM367 215h4v2h-4zM367 221h4v2h-4zM367 227h4v2h-4z"
+      />
+      <rect x="221" y="174" width="118" height="96" rx="0" fill="currentColor" />
+      <g color="var(--color-fd-background)">
+        <svg x="260.5" y="194" width="39" height="30">
+          <Mark className="ck-matrix-mark" />
+        </svg>
+        <text x="280" y="249" className="ck-matrix-word">
+          cropskit
+        </text>
+      </g>
+    </g>
+  );
+}
+
+function Socket({ rise }: { rise: number }): ReactNode {
+  const depth = rise ? 43 : 54;
+  return (
+    <g>
+      <rect
+        y="-25"
+        width="17"
+        height="50"
+        fill="var(--color-fd-secondary)"
+        stroke="var(--ck-edge)"
+      />
+      {pins.map((pin) => {
+        const end = rise ? rise + pin * 0.65 : pin;
+        const elbow = 29 - Math.sign(rise) * pin * 0.42;
+        const trace = `M13 ${pin}H${elbow}V${end}H${depth}`;
+        return (
+          <g key={pin}>
+            <rect
+              y={pin - 4}
+              width="13"
+              height="8"
+              fill="var(--color-fd-background)"
+              stroke="var(--ck-edge)"
+            />
+            <path d={trace} stroke="var(--ck-hair)" />
+            <rect x={depth - 4} y={end - 2} width="4" height="4" fill="var(--ck-hair)" />
+            <g className="ck-signal">
+              <path d={trace} stroke="currentColor" pathLength="1" />
+              <rect x={depth - 4} y={end - 2} width="4" height="4" fill="currentColor" />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function Plug({
+  module,
+  connected,
+  preview,
+  onPreview,
+  onToggle,
+}: {
+  module: Module;
+  connected: boolean;
+  preview: boolean;
+  onPreview: (active: boolean) => void;
+  onToggle: () => void;
+}): ReactNode {
+  const { label, x, y, angle, rise, glyph } = module;
+  // Draw each socket facing right, then turn the label upright again.
+  const vertical = angle === 90 || angle === 270;
+  const width = vertical ? 142 : 126;
+  const length = vertical ? 76 : width;
+  const gap = vertical ? 32 : 34;
+  const span = vertical ? width : 76;
+  return (
+    <g
+      className="ck-module"
+      transform={`translate(${x} ${y}) rotate(${angle})`}
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      aria-pressed={connected}
+      data-seated={connected || preview}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && !connected) onPreview(true);
+      }}
+      onPointerLeave={() => onPreview(false)}
+      onClick={onToggle}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          if (!event.repeat) onToggle();
+        }
+      }}
+    >
+      <Socket rise={rise} />
+      <g className="ck-carriage" transform={`translate(-${gap} 0)`}>
+        {pins.map((pin) => (
+          <g key={pin}>
+            <rect
+              x="-1"
+              y={pin - 3}
+              width="13"
+              height="6"
+              fill="var(--color-fd-card)"
+              stroke="var(--ck-edge)"
+            />
+            <rect x="7" y={pin - 2} width="4" height="4" fill="var(--color-fd-muted-foreground)" />
+            <rect className="ck-signal" y={pin - 3} width="12" height="6" fill="currentColor" />
+          </g>
+        ))}
+        <g transform={`translate(${-length / 2} 0) rotate(${-angle})`}>
+          <rect
+            className="ck-face"
+            x={-width / 2}
+            y="-38"
+            width={width}
+            height="76"
+            rx="0"
+            fill="var(--color-fd-card)"
+            stroke="var(--ck-edge)"
+          />
+          <path d={`M${1 - width / 2} 34H${width / 2 - 1}`} stroke="var(--color-fd-border)" />
+          <rect x={8 - width / 2} y="-30" width="3" height="3" fill="var(--ck-hair)" />
+          <rect x={width / 2 - 10} y="-30" width="3" height="3" fill="var(--ck-hair)" />
+          <path
+            d={glyph}
+            transform="translate(-12 -24) scale(3)"
+            fill="currentColor"
+            fillRule="evenodd"
+          />
+          <text y="23">{label}</text>
+          <rect
+            className="ck-focus"
+            x={3 - width / 2}
+            y="-35"
+            width={width - 6}
+            height="70"
+            stroke="currentColor"
+            strokeDasharray="3 3"
+          />
+        </g>
+      </g>
+      <rect x={-length - gap} y={-span / 2} width={length + gap} height={span} fill="transparent" />
     </g>
   );
 }
 
 export function HeroStackIllustration(): ReactNode {
-  const id = useId();
+  const [connected, setConnected] = useState(defaults);
+  const [preview, setPreview] = useState<Module["label"]>();
   return (
-    <Figure
-      hero
-      label="Ethereum above six cropskit modules. UI, React, core, pairing, adapters and dev."
-    >
-      <defs>
-        <linearGradient id={id} x2="1" y2=".35">
-          <stop stopColor="var(--ck-wash)" />
-          <stop offset=".5" stopColor="var(--ck-paper)" />
-          <stop offset="1" stopColor="var(--ck-tint)" />
-        </linearGradient>
-        <radialGradient id={id + "light"}>
-          <stop stopColor="#8b82ff" stopOpacity=".68" />
-          <stop offset="1" stopColor="#635bff" stopOpacity="0" />
-        </radialGradient>
-        <pattern
-          id={id + "blueprint"}
-          width="64"
-          height="32"
-          patternUnits="userSpaceOnUse"
-          x="28"
-          y="13"
+    <div className="ck-matrix">
+      <svg
+        viewBox="0 0 560 444"
+        fill="none"
+        role="group"
+        aria-label="Socket matrix. Select a module to connect or disconnect it."
+      >
+        <Board />
+        {modules.map((module) => (
+          <Plug
+            key={module.label}
+            module={module}
+            connected={connected.includes(module.label)}
+            preview={preview === module.label}
+            onPreview={(active) => setPreview(active ? module.label : undefined)}
+            onToggle={() => {
+              setPreview(undefined);
+              setConnected((current) =>
+                current.includes(module.label)
+                  ? current.filter((label) => label !== module.label)
+                  : [...current, module.label],
+              );
+            }}
+          />
+        ))}
+      </svg>
+      <div className="ck-matrix-controls">
+        <output>
+          {connected.length} / {modules.length} connected
+        </output>
+        <span>Select a module</span>
+        <button
+          type="button"
+          onClick={() => {
+            setConnected(defaults);
+            setPreview(undefined);
+          }}
         >
-          <path d="M0 0 64 32M0 32 64 0" stroke="var(--ck-line)" strokeWidth=".75" />
-        </pattern>
-      </defs>
-      <path
-        d="M0 110 220 0 482 131V313L220 444 0 334Z"
-        fill={`url(#${id}blueprint)`}
-        opacity=".4"
-      />
-      <g stroke="var(--ck-rule)" strokeDasharray="3 5">
-        <path d="M60 74V370M380 74V370M220 8V431M29 304 220 400 411 304M29 143 220 47 411 143" />
-      </g>
-      <path
-        stroke="var(--ck-rule)"
-        d="M52 74h16m-8-8v16M372 74h16m-8-8v16M52 370h16m-8-8v16M372 370h16m-8-8v16"
-      />
-      <ellipse cx="220" cy="345" rx="207" ry="97" fill={`url(#${id}light)`} opacity=".4" />
-      {layers
-        .map((name, index) => <Slab key={name} name={name} index={index} finish={id} />)
-        .toReversed()}
-      <g pointerEvents="none" transform="translate(220 125)">
-        <path
-          stroke="var(--ck-rule)"
-          d="M-120 0H120M0-60V60M-60-30 60 30M-60 30 60-30"
-          opacity=".5"
-        />
-        <path d="M-73 0 0 36.5 73 0 0-36.5Z" fill="var(--ck-tint)" stroke="var(--ck-violet)" />
-        <path
-          className="ck-flow"
-          d="M-73 0 0 36.5 73 0 0-36.5Z"
-          pathLength="100"
-          stroke="var(--ck-violet)"
-        />
-        <ellipse className="ck-glow" rx="112" ry="55" fill={`url(#${id}light)`} />
-        <path
-          d="M-42 0 0 21 42 0 0-21Z"
-          fill="var(--ck-paper)"
-          stroke="var(--ck-violet)"
-          opacity=".75"
-        />
-        <g transform="translate(0 -57) scale(1.13)" color="var(--ck-violet)">
-          <ellipse rx="56" ry="60" fill={`url(#${id}light)`} opacity=".52" />
-          <path fill="var(--ck-paper)" d="M0-50 30 0 0 17-30 0ZM0 23 30 6 0 49-30 6Z" />
-          <Ether />
-          <path
-            d="M0-50 30 0 0 17-30 0ZM0 23 30 6 0 49-30 6ZM0-50V17M0 23V49M-30 0 0-13 30 0"
-            stroke="var(--ck-paper)"
-            strokeWidth=".7"
-          />
-          <path
-            stroke="var(--ck-paper)"
-            strokeWidth=".6"
-            opacity=".6"
-            d="M-26-2-3-40M-22-4-3-35M-18-6-3-30M-14-8-3-25M-10-10-3-20M-23 14-3 42M-19 16-3 38M-14 19-3 34"
-          />
-        </g>
-      </g>
-    </Figure>
+          Reset
+        </button>
+      </div>
+    </div>
   );
 }
