@@ -16,6 +16,7 @@
     "./pairing": "./src/pairing.ts",
     "./session": "./src/session.ts",
     "./capabilities": "./src/capabilities.ts",
+    "./siwe": "./src/siwe.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -40,12 +41,17 @@
         "types": "./dist/capabilities.d.ts",
         "default": "./dist/capabilities.js"
       },
+      "./siwe": {
+        "types": "./dist/siwe.d.ts",
+        "default": "./dist/siwe.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
+    "better-auth": "1.7.31",
     "jsqr": "^1.4.0"
   },
   "peerDependencies": {

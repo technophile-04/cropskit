@@ -16,6 +16,7 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/core/config": 3,
   "@cropskit/core/pairing": 4,
   "@cropskit/core/session": 3,
+  "@cropskit/core/siwe": 3,
   "@cropskit/react": 4,
   "@cropskit/react/capabilities": 3,
   "@cropskit/react/config": 3,

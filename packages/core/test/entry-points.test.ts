@@ -67,3 +67,10 @@ test("@cropskit/core/capabilities loads on a server without browser globals", as
   const { getAtomicStatus } = await import("@cropskit/core/capabilities");
   expect(getAtomicStatus({ atomic: { status: "ready" } })).toBe("ready");
 });
+
+test("@cropskit/core/siwe verifies on a server without browser globals", async () => {
+  vi.resetModules();
+  const { verifySiwePayload } = await import("@cropskit/core/siwe");
+  const payload = { message: "", signature: "0x", domain: "app.example", nonce: "abcdef12" };
+  expect(await verifySiwePayload([], payload)).toEqual({ valid: false, reason: "malformed" });
+});

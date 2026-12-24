@@ -20,7 +20,7 @@ async function codeOf(entry: string): Promise<string> {
 const OPT_IN =
   /viem\/siwe|@cropskit\/(?:core|react)\/(?:capabilities|siwe|experimental)|\bgetCode\b|wallet_(?:getCapabilities|sendCalls|connect|getAssets|requestExecutionPermissions)\b/;
 
-test.each(["core/src/capabilities.ts", "react/src/capabilities.ts"])(
+test.each(["core/src/capabilities.ts", "core/src/siwe.ts", "react/src/capabilities.ts"])(
   "%s is an opt-in, and we would notice",
   async (entry) => {
     expect(await codeOf(entry)).toMatch(OPT_IN);
