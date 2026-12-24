@@ -23,5 +23,12 @@ export default defineConfig({
     }),
     react(),
   ],
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    // The workspace packages bring their own links to these, and hooks need a single copy.
+    dedupe: ["react", "react-dom", "wagmi", "@wagmi/core", "viem", "@tanstack/react-query"],
+  },
+  // Fumadocs loads Base UI file by file. Bundling it for our own packages would add a second copy,
+  // whose React contexts do not reach the first, and the dev server's markup would not match.
+  optimizeDeps: { exclude: ["@base-ui/react"] },
 });

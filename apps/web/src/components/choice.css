@@ -1,0 +1,122 @@
+.choice {
+  min-width: 0;
+
+  & legend {
+    margin-block-end: 0.5rem;
+    color: var(--color-fd-muted-foreground);
+    font-size: 0.8125rem;
+  }
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  & label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 120ms,
+      background-color 120ms;
+  }
+  /* Covers its label, so that a click, a finger and the focus ring find it there. */
+  & input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    appearance: none;
+    cursor: inherit;
+  }
+  &:disabled {
+    opacity: 0.45;
+
+    & label {
+      cursor: not-allowed;
+    }
+  }
+}
+.choice[data-kind="segments"] {
+  & > div {
+    border: 1px solid var(--color-fd-border);
+  }
+  & label {
+    flex: 1;
+    color: var(--color-fd-muted-foreground);
+  }
+  & label + label {
+    border-inline-start: 1px solid var(--color-fd-border);
+  }
+  & label:has(:checked) {
+    background: var(--color-fd-foreground);
+    color: var(--color-fd-background);
+  }
+}
+.choice[data-kind="list"] {
+  & > div {
+    display: grid;
+    border-block-start: 1px solid var(--color-fd-border);
+  }
+  & label {
+    justify-content: space-between;
+    min-height: 36px;
+    border-block-end: 1px solid var(--color-fd-border);
+    color: var(--color-fd-muted-foreground);
+  }
+  & label:has(:checked) {
+    color: var(--color-fd-foreground);
+    font-weight: 650;
+  }
+  & label:has(:checked)::after {
+    width: 14px;
+    height: 7px;
+    margin-inline-end: 2px;
+    border: solid currentColor;
+    border-width: 0 0 1.5px 1.5px;
+    content: "";
+    transform: translateY(-2px) rotate(-45deg) scale(0.85);
+  }
+}
+.choice[data-kind="swatches"] {
+  & > div {
+    /* Lines the first dot up with the other controls. */
+    margin-inline: -9px;
+  }
+  & label {
+    width: 40px;
+  }
+  & i {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-fd-foreground) 25%, transparent);
+  }
+  & label:has(:checked) i {
+    outline: 1.5px solid var(--color-fd-foreground);
+    outline-offset: 3px;
+  }
+  & span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (hover: hover) {
+  .choice:enabled label:hover:not(:has(:checked)) {
+    color: var(--color-fd-foreground);
+  }
+}
+@media (max-width: 1023.98px), (pointer: coarse) {
+  .choice[data-kind="list"] label {
+    min-height: 44px;
+  }
+  .choice[data-kind="swatches"] label {
+    width: 44px;
+  }
+}

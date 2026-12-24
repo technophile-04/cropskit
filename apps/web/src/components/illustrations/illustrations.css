@@ -57,7 +57,7 @@
   justify-content: center;
   gap: 8px;
   padding: 0 13px;
-  min-height: 40px;
+  min-height: 44px;
   background: var(--ck-paper);
   color: var(--ck-muted);
   border: 1px solid var(--ck-line);

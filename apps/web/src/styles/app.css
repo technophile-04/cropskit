@@ -1,6 +1,52 @@
+/* First, so that Tailwind's reset does not win over `@cropskit/ui`. */
+@layer theme, base, cropskit, components, utilities;
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+:root {
+  --fd-layout-width: 1240px;
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #15151d;
+  --color-fd-muted: #f5f5f8;
+  --color-fd-muted-foreground: #565866;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #15151d;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #15151d;
+  --color-fd-border: #dedfe6;
+  --color-fd-primary: #5549e9;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #f1f1f5;
+  --color-fd-secondary-foreground: #15151d;
+  --color-fd-accent: #ededf3;
+  --color-fd-accent-foreground: #15151d;
+  --color-fd-ring: #5549e9;
+}
+.dark {
+  --color-fd-background: #0e0e13;
+  --color-fd-foreground: #ededf3;
+  --color-fd-muted: #16161d;
+  --color-fd-muted-foreground: #a6a8b8;
+  --color-fd-popover: #16161d;
+  --color-fd-popover-foreground: #ededf3;
+  --color-fd-card: #121218;
+  --color-fd-card-foreground: #ededf3;
+  --color-fd-border: #2a2b37;
+  --color-fd-primary: #a9a2ff;
+  --color-fd-primary-foreground: #14141e;
+  --color-fd-secondary: #1b1b24;
+  --color-fd-secondary-foreground: #ededf3;
+  --color-fd-accent: #1f1f2a;
+  --color-fd-accent-foreground: #ededf3;
+  --color-fd-ring: #a9a2ff;
+}
 
 html {
   scrollbar-gutter: stable;
@@ -13,4 +59,70 @@ html > body[data-scroll-locked] {
 
 [data-folded="true"] .folded {
   display: none;
+}
+
+/*
+ * The pages outside of the docs are one ruled sheet: hairlines between the parts, no boxes, and a
+ * crop mark wherever a rule meets the edge.
+ */
+.sheet {
+  width: 100%;
+  max-width: calc(var(--fd-layout-width) - 2rem);
+  margin-inline: auto;
+}
+.seam {
+  position: relative;
+  border-block-start: 1px solid var(--color-fd-border);
+}
+@media (min-width: 1024px) {
+  .sheet {
+    border-inline: 1px solid var(--color-fd-border);
+  }
+}
+@media (min-width: 1260px) {
+  .seam::before,
+  .seam::after {
+    --rule: linear-gradient(var(--color-fd-foreground) 0 0) no-repeat;
+    position: absolute;
+    z-index: 1;
+    top: -6px;
+    width: 11px;
+    height: 11px;
+    background:
+      var(--rule) center / 11px 1px,
+      var(--rule) center / 1px 11px;
+    content: "";
+    pointer-events: none;
+  }
+  .seam::before {
+    left: -6px;
+  }
+  .seam::after {
+    right: -6px;
+  }
+}
+
+/* One corner is cut, as a crop would. A gradient does it, so that the focus ring stays whole. */
+.cut {
+  background: linear-gradient(-45deg, transparent 8px, var(--color-fd-foreground) 8.5px);
+  color: var(--color-fd-background);
+}
+@media (hover: hover) {
+  .cut:hover {
+    background: linear-gradient(-45deg, transparent 8px, var(--color-fd-primary) 8.5px);
+    color: var(--color-fd-primary-foreground);
+  }
+}
+:where(.sheet) :focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+/* The header of Fumadocs, for fingers. */
+@media (max-width: 1023.98px) {
+  #nd-nav button {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
