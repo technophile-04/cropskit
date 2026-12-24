@@ -142,6 +142,9 @@ export async function disconnectWallet(
   options: SessionOptions = {},
 ): Promise<{ failures: readonly SessionFailure[] }> {
   const { connections, status } = config.state;
+  const wasRestoring = status === "reconnecting";
+  // Calls off the restore now, or it could finish while a slow wallet is still logging out.
+  if (wasRestoring) config.setState((state) => ({ ...state, status: "disconnected" }));
   const ended = new Set(connections.keys());
   const connectors = [...connections.values()].flatMap(({ connector }) => {
     // A stored connection that is still being restored has only the id of its connector.
@@ -163,8 +166,7 @@ export async function disconnectWallet(
     }),
   );
   // These wallets may still recognise the site, so a reload must not go back to them.
-  if (failures.length > 0 || status === "reconnecting")
-    await withDeadline(forgetRecentId(config), options);
+  if (failures.length > 0 || wasRestoring) await withDeadline(forgetRecentId(config), options);
 
   for (const connector of connectors) follow(config, connector, false);
   config.setState((state) => {

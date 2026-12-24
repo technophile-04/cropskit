@@ -406,6 +406,30 @@ describe("a user who acts while a session is being restored", () => {
     expect(projectWalletState(next)).toEqual({ status: "disconnected" });
   });
 
+  test("stays disconnected when the wallet logs out slowly and the restore finishes first", async () => {
+    const wallet = mockWallet();
+    const { load } = browser();
+    await use(load([wallet]), "mock");
+    const authorization = deferred<boolean>();
+    const logout = deferred<void>();
+    const config = load([
+      patched(wallet, {
+        isAuthorized: () => authorization.promise,
+        disconnect: () => logout.promise,
+      }),
+    ]);
+    const restoring = restoreSession(config);
+    await expect.poll(() => config.state.status).toBe("reconnecting");
+
+    const disconnecting = disconnectWallet(config);
+    authorization.resolve(true);
+    await restoring;
+    logout.resolve();
+    await disconnecting;
+
+    expect(projectWalletState(config)).toEqual({ status: "disconnected" });
+  });
+
   test("is not reconnected later by an extension that was still loading", async () => {
     vi.stubGlobal("window", new EventTarget());
     const extension = mockWallet({ rdns: "org.example.one" });
