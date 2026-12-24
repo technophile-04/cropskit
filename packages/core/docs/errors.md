@@ -62,19 +62,19 @@ Pairing was called off before a wallet connected.
 
 The pairing relay refused this website's address.
 
-**What to do:** Add this page's exact origin, such as `https://app.example.com` or `http://localhost:3000`, to the allowed domains of your WalletConnect project at https://dashboard.reown.com, then reload.
+**What to do:** Add this page's exact origin, such as `https://app.example.com` or `http://localhost:3000`, to the allowed domains of your project at the pairing service, then reload.
 
 ## E_PAIRING_PROJECT_INVALID
 
 The pairing relay does not know this app's project id.
 
-**What to do:** Copy the `projectId` again from https://dashboard.reown.com, and check that the environment variable holding it is set in this build.
+**What to do:** Copy the project id again from the pairing service, and check that the environment variable holding it is set in this build.
 
 ## E_PAIRING_RELAY_UNREACHABLE
 
 The pairing relay could not be reached.
 
-**What to do:** Check the internet connection, VPN, firewall and ad blocker. If the app sets a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src`. If only this website fails, check the project's allowed domains.
+**What to do:** Check the internet connection, VPN, firewall and ad blocker. If the app sets a Content Security Policy, allow the relay in `connect-src`. If only this website fails, check the project's allowed domains.
 
 ## E_SESSION_EXPIRED
 

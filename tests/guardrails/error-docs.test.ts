@@ -8,6 +8,8 @@ const errors = ERROR_CODES.map((code) => new CropsKitError(code));
 test.each(errors)("$code explains itself", ({ message, remediation, docsUrl, code }) => {
   expect(message).toMatch(/\.$/);
   expect(remediation).toMatch(/\.$/);
+  // Core serves every pairing protocol. What is special about one belongs in the guide of its package.
+  expect(remediation).not.toMatch(/walletconnect|reown|dashboard\./i);
   // GitHub makes this anchor out of the heading `## E_CODE`.
   expect(new URL(docsUrl).hash).toBe(`#${code.toLowerCase()}`);
 });

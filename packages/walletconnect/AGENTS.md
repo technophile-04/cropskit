@@ -75,7 +75,13 @@ Both functions return `undefined` when a wallet has nothing for that platform. L
 
 ## When it fails
 
-Pass errors to `normalizeError` from `@cropskit/core` and show `message` and `remediation`. The codes to expect are `E_PAIRING_DOMAIN_NOT_ALLOWED`, `E_PAIRING_PROJECT_INVALID`, `E_PAIRING_RELAY_UNREACHABLE`, `E_PAIRING_EXPIRED`, `E_SESSION_EXPIRED` and `E_STORAGE_UNAVAILABLE`.
+Pass errors to `normalizeError` from `@cropskit/core` and show `message` and `remediation`. For WalletConnect that means:
+
+- `E_PAIRING_DOMAIN_NOT_ALLOWED`: add the page's exact origin to the project's allowed domains at https://dashboard.reown.com, then reload.
+- `E_PAIRING_PROJECT_INVALID`: copy the `projectId` again from https://dashboard.reown.com, and check that this build has it.
+- `E_PAIRING_RELAY_UNREACHABLE`: check the network and ad blockers, and allow `wss://relay.walletconnect.org` in `connect-src`. If only one website fails, check its allowed domains.
+- `E_PAIRING_EXPIRED`, `E_SESSION_EXPIRED`: connect again for a new code.
+- `E_STORAGE_UNAVAILABLE`: the browser blocks `indexedDB`, for example in a private window.
 
 ## License
 
