@@ -127,7 +127,10 @@ new MutationObserver(() => {
 
 export type Visit = {
   page: Page;
-  /** Console errors and warnings, uncaught errors, and requests to anyone but the app. */
+  /**
+   * Console errors and warnings, uncaught errors, and requests and sockets to anyone but the app.
+   * None of those get out: a test that needs an answer routes them on `page`, which goes first.
+   */
   complaints: string[];
   /** Every Wallet State shown since the page last loaded, in order. */
   statuses: () => Promise<string[]>;
@@ -144,8 +147,17 @@ export async function visit(
   onFinished(() => context.close());
   await context.addInitScript(RECORD_STATUSES);
   await context.addInitScript(extension);
-  const page = await context.newPage();
   const complaints: string[] = [];
+  // All before the page loads, because what it does first is what matters most.
+  await context.route(
+    ({ href }) => /^https?:/.test(href) && !href.startsWith(url),
+    (route) => route.abort(),
+  );
+  await context.routeWebSocket(
+    ({ host }) => host !== new URL(url).host,
+    (socket) => void complaints.push(`socket to ${socket.url()}`),
+  );
+  const page = await context.newPage();
   page.on("console", (message) => {
     if (["error", "warning"].includes(message.type())) complaints.push(message.text());
   });

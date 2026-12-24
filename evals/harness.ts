@@ -125,11 +125,6 @@ export async function openLab(): Promise<Lab> {
       );
       const opened = await visit(browser, url, extension, onFinished);
       opened.page.setDefaultTimeout(15_000);
-      // Nothing here may depend on a public node being up.
-      await opened.page.route(
-        (address) => !address.href.startsWith(url),
-        (route) => route.abort(),
-      );
       return opened;
     },
     readSkill: (name) =>

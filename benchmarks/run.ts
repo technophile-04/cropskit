@@ -184,7 +184,7 @@ async function sitIdle(browser: Browser, name: string, dist: string) {
   } catch (error) {
     throw new Error(`The page with ${name} did not start.`, { cause: error });
   } finally {
-    for (const cleanUp of cleanUps) await cleanUp();
+    await Promise.allSettled(cleanUps.map(async (cleanUp) => cleanUp()));
   }
 }
 
@@ -223,81 +223,81 @@ function timeCheck(): { command: string; medianMs: number; runsMs: number[] } {
   return { command: "vp check", medianMs, runsMs };
 }
 
-const work = await mkdtemp(join(tmpdir(), "cropskit-bench-"));
 process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
+const work = await mkdtemp(join(tmpdir(), "cropskit-bench-"));
+/** Undoes each step, as soon as there is something to undo. */
+const cleanUps = [() => rm(work, { recursive: true, force: true })];
 try {
   // First and alone, so that nothing else competes for the processor.
   const innerLoop = timeCheck();
   await packAll(work, ["core", "react", "ui", "walletconnect"]);
   const registry = await serveRegistry(work);
+  cleanUps.push(async () => registry.close());
   const browser = await chromium.launch();
-  try {
-    const measured = await Promise.all(
-      Object.entries(SETUPS).map(async ([name, setup], id): Promise<[string, Measured]> => {
-        const { dist, nodeModules } = await install(work, registry.url, setup, id);
-        const { own, idle } = await sitIdle(browser, name, dist);
-        const [js, css] = await Promise.all([
-          measureCode(dist, own, ".js"),
-          measureCode(dist, own, ".css"),
-        ]);
-        return [name, { js, css, nodeModules, idle }];
+  cleanUps.push(() => browser.close());
+  const measured = await Promise.all(
+    Object.entries(SETUPS).map(async ([name, setup], id): Promise<[string, Measured]> => {
+      const { dist, nodeModules } = await install(work, registry.url, setup, id);
+      const { own, idle } = await sitIdle(browser, name, dist);
+      const [js, css] = await Promise.all([
+        measureCode(dist, own, ".js"),
+        measureCode(dist, own, ".css"),
+      ]);
+      return [name, { js, css, nodeModules, idle }];
+    }),
+  );
+  const byName = new Map(measured);
+  const results = {
+    date: new Date().toISOString().slice(0, 10),
+    environment: {
+      node: process.version,
+      platform: `${process.platform} ${process.arch}`,
+      processor: cpus()[0]?.model,
+      chromium: browser.version(),
+    },
+    units: "bytes; js and css are minified and gzipped",
+    idleSeconds: IDLE_MS / 1000,
+    notes: [
+      "kitOnly is the difference to the same page without a kit.",
+      "The WalletConnect project id is a placeholder, so its services refuse some requests.",
+      "Transitive dependencies are not pinned, and idle requests vary by one or two between runs.",
+    ],
+    innerLoop,
+    apps: Object.fromEntries(
+      measured.map(([name, result]) => {
+        const { dependencies, baseline = "" } = SETUPS[name] ?? {};
+        const base = byName.get(baseline);
+        const kitOnly = base && {
+          baseline,
+          jsLoaded: result.js.loaded - base.js.loaded,
+          jsTotal: result.js.total - base.js.total,
+          cssLoaded: result.css.loaded - base.css.loaded,
+          nodeModulesBytes: result.nodeModules.bytes - base.nodeModules.bytes,
+          packages: result.nodeModules.packages - base.nodeModules.packages,
+        };
+        return [name, { dependencies, ...result, ...(kitOnly && { kitOnly }) }];
       }),
-    );
-    const byName = new Map(measured);
-    const results = {
-      date: new Date().toISOString().slice(0, 10),
-      environment: {
-        node: process.version,
-        platform: `${process.platform} ${process.arch}`,
-        processor: cpus()[0]?.model,
-        chromium: browser.version(),
-      },
-      units: "bytes; js and css are minified and gzipped",
-      idleSeconds: IDLE_MS / 1000,
-      notes: [
-        "kitOnly is the difference to the same page without a kit.",
-        "The WalletConnect project id is a placeholder, so its services refuse some requests.",
-        "Transitive dependencies are not pinned, and idle requests vary by one or two between runs.",
-      ],
-      innerLoop,
-      apps: Object.fromEntries(
-        measured.map(([name, result]) => {
-          const { dependencies, baseline = "" } = SETUPS[name] ?? {};
-          const base = byName.get(baseline);
-          const kitOnly = base && {
-            baseline,
-            jsLoaded: result.js.loaded - base.js.loaded,
-            jsTotal: result.js.total - base.js.total,
-            cssLoaded: result.css.loaded - base.css.loaded,
-            nodeModulesBytes: result.nodeModules.bytes - base.nodeModules.bytes,
-            packages: result.nodeModules.packages - base.nodeModules.packages,
-          };
-          return [name, { dependencies, ...result, ...(kitOnly && { kitOnly }) }];
-        }),
-      ),
-    };
-    await writeFile(join(repo, "benchmarks/results.json"), `${JSON.stringify(results, null, 2)}\n`);
-    console.table(
-      Object.fromEntries(
-        measured.map(([name, { js, css, nodeModules, idle }]) => [
-          name,
-          {
-            "JS loaded (kB)": (js.loaded / 1000).toFixed(1),
-            "JS total (kB)": (js.total / 1000).toFixed(1),
-            "CSS (kB)": (css.loaded / 1000).toFixed(1),
-            "node_modules (MB)": (nodeModules.bytes / 1e6).toFixed(1),
-            packages: nodeModules.packages,
-            "idle requests": idle.requests,
-            sockets: idle.webSockets,
-          },
-        ]),
-      ),
-    );
-    console.log(`vp check, warm: ${innerLoop.medianMs} ms`);
-  } finally {
-    registry.close();
-    await browser.close();
-  }
+    ),
+  };
+  await writeFile(join(repo, "benchmarks/results.json"), `${JSON.stringify(results, null, 2)}\n`);
+  console.table(
+    Object.fromEntries(
+      measured.map(([name, { js, css, nodeModules, idle }]) => [
+        name,
+        {
+          "JS loaded (kB)": (js.loaded / 1000).toFixed(1),
+          "JS total (kB)": (js.total / 1000).toFixed(1),
+          "CSS (kB)": (css.loaded / 1000).toFixed(1),
+          "node_modules (MB)": (nodeModules.bytes / 1e6).toFixed(1),
+          packages: nodeModules.packages,
+          "idle requests": idle.requests,
+          sockets: idle.webSockets,
+        },
+      ]),
+    ),
+  );
+  console.log(`vp check, warm: ${innerLoop.medianMs} ms`);
 } finally {
-  await rm(work, { recursive: true, force: true });
+  // One that fails must not keep the others from running, nor hide what went wrong above.
+  for (const cleanUp of cleanUps.toReversed()) await cleanUp().catch(console.error);
 }
