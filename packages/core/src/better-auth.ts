@@ -48,11 +48,13 @@ export function betterAuthSiweAdapter(authClient: BetterAuthSiweClient): SiweAda
       if (!(await unwrap(authClient.getSession(undefined, { signal })))) return null;
       // A session names its user, whose wallets are accounts called `<address>:<chain id>`.
       const accounts = await unwrap(authClient.listAccounts(undefined, { signal }));
-      const isTheirs = accounts?.some(
-        ({ providerId, accountId }) =>
-          providerId === "siwe" && accountId.split(":")[0]?.toLowerCase() === address.toLowerCase(),
-      );
-      return isTheirs ? { address } : null;
+      const owners = (accounts ?? [])
+        .filter(({ providerId }) => providerId === "siwe")
+        .map(({ accountId }) => accountId.split(":")[0] ?? "");
+      const own = owners.find((owner) => owner.toLowerCase() === address.toLowerCase());
+      // Somebody else's wallet has to be named too, or their session would outlast them.
+      const owner = own ?? owners[0];
+      return owner ? { address: owner } : null;
     },
   };
 }

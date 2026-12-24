@@ -1,74 +1,18 @@
-import { betterAuthSiweAdapter, verifySiwePayload } from "@cropskit/core/siwe";
-import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { createAuthClient } from "better-auth/client";
-import { siweClient } from "better-auth/client/plugins";
-import { siwe } from "better-auth/plugins";
-import { createPublicClient, custom } from "viem";
+import { betterAuthSiweAdapter } from "@cropskit/core/siwe";
 import { privateKeyToAccount } from "viem/accounts";
 import { mainnet } from "viem/chains";
-import { createSiweMessage, generateSiweNonce } from "viem/siwe";
+import { createSiweMessage } from "viem/siwe";
 import { expect, test } from "vite-plus/test";
-
-// Better Auth's own server and browser client, with a cookie jar in between. Only the node is fake,
-// and an EOA's sign-in does not need one.
+import { betterAuthApp, ORIGIN } from "./better-auth-server.ts";
 
 const alice = privateKeyToAccount(
   "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
 );
 const BOB = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-const ORIGIN = "https://app.example";
 const { signal } = new AbortController();
 const params = { address: alice.address, chainId: mainnet.id, signal };
 
-function app() {
-  const node = createPublicClient({
-    chain: mainnet,
-    transport: custom({ request: () => Promise.reject(new Error("The node was asked.")) }),
-  });
-  const auth = betterAuth({
-    baseURL: ORIGIN,
-    secret: "a secret of at least thirty-two characters",
-    database: memoryAdapter({
-      user: [],
-      session: [],
-      account: [],
-      verification: [],
-      walletAddress: [],
-    }),
-    plugins: [
-      siwe({
-        domain: "app.example",
-        getNonce: async () => generateSiweNonce(),
-        verifyMessage: async ({ message, signature, cacao }) => {
-          const domain = "app.example";
-          const nonce = cacao?.p.nonce;
-          return (await verifySiwePayload([node], { message, signature, domain, nonce })).valid;
-        },
-      }),
-    ],
-  });
-  const cookies = new Map<string, string>();
-  const authClient = createAuthClient({
-    baseURL: ORIGIN,
-    plugins: [siweClient()],
-    fetchOptions: {
-      customFetchImpl: async (url, init) => {
-        const request = new Request(url, init);
-        request.headers.set("origin", ORIGIN);
-        request.headers.set("cookie", [...cookies].map((pair) => pair.join("=")).join("; "));
-        const response = await auth.handler(request);
-        for (const cookie of response.headers.getSetCookie()) {
-          const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
-          if (value === "") cookies.delete(name);
-          else cookies.set(name, value);
-        }
-        return response;
-      },
-    },
-  });
-  return betterAuthSiweAdapter(authClient);
-}
+const app = () => betterAuthApp("app.example").adapter;
 
 async function sign(nonce: string, domain = "app.example") {
   const message = createSiweMessage({
@@ -92,10 +36,24 @@ test("signs in, finds the session again, and signs out", async () => {
   expect(await adapter.getSession?.(params)).toBeNull();
 });
 
-test("does not take one wallet's session for another's", async () => {
+test("says whose session it is, also when another wallet asks", async () => {
   const adapter = app();
   await adapter.verify(await sign(await adapter.getNonce(params)));
-  expect(await adapter.getSession?.({ ...params, address: BOB })).toBeNull();
+  expect(await adapter.getSession?.({ ...params, address: BOB })).toEqual({
+    address: alice.address,
+  });
+});
+
+const answer = <Data>(data: Data) => Promise.resolve({ data, error: null });
+
+test("leaves the session of a user without a wallet alone", async () => {
+  const adapter = betterAuthSiweAdapter({
+    siwe: { nonce: () => answer(null), verify: () => answer(null) },
+    signOut: () => answer(null),
+    getSession: () => answer({ user: { id: "1" } }),
+    listAccounts: () => answer([{ providerId: "github", accountId: "42" }]),
+  });
+  expect(await adapter.getSession?.(params)).toBeNull();
 });
 
 test("rejects with the server's reason, also when a nonce is used twice", async () => {

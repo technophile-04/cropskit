@@ -25,6 +25,9 @@ export type SiweAdapter = {
   verify: (request: SiweRequest & SiwePayload) => Promise<boolean>;
   /** Ends the session. Also called when the user disconnects or changes account. */
   signOut?: () => Promise<unknown>;
-  /** Says whose session the server has, if any, so that a reload does not sign the user out. */
+  /**
+   * Says whose session the server has, if any, so that a reload does not sign the user out. Name the
+   * owner also when it is not `address`, because that is how their session gets ended.
+   */
   getSession?: (request: SiweRequest) => Promise<{ address: string } | null>;
 };
