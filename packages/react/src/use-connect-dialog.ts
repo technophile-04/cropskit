@@ -1,0 +1,246 @@
+import { type ConnectAttempt, type CropsKitError, getWalletMeta } from "@cropskit/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { type Connector, useConfig } from "wagmi";
+import { linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
+import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
+import { useWallet } from "./use-wallet.ts";
+import { useWallets, type WalletOption } from "./use-wallets.ts";
+
+/** A section of the picker. `group` is the wallet's own, or `"other"` if it names none. */
+export type WalletGroup = { group: string; wallets: readonly WalletOption[] };
+
+/** What a connect dialog has to show. */
+export type ConnectView =
+  | {
+      name: "picker";
+      groups: readonly WalletGroup[];
+      /** Wallet apps on this device. Empty where links cannot open any. */
+      links: readonly MobileLink[];
+      /** The links cannot be prepared. `retry` tries again. */
+      linksFailed: boolean;
+    }
+  /** This browser has no way to connect. */
+  | { name: "empty" }
+  | { name: "pending"; connector: Connector; delayed: boolean }
+  /** `uri` is missing until the relay answers, and `expiresAt` if the code does not say. */
+  | { name: "qr"; connector: Connector; uri: string | undefined; expiresAt: number | undefined }
+  /** The user tapped the link of a wallet app. */
+  | { name: "handoff"; link: MobileLink }
+  /** The page is still in front two seconds later, so the app is probably not installed. */
+  | { name: "fallback"; link: MobileLink }
+  | { name: "expired"; connector: Connector }
+  | { name: "error"; connector: Connector; error: CropsKitError };
+
+export type ConnectDialogOptions = ConnectFlowOptions & {
+  /** Wallet apps to link to on a phone. They need a connector that pairs. */
+  mobileWallets?: readonly MobileWallet[] | undefined;
+};
+
+export type ConnectDialog = {
+  /** `false` while a wallet that opens its own UI is in front. */
+  isOpen: boolean;
+  /** Closing calls off whatever is under way. */
+  setOpen: (isOpen: boolean) => void;
+  /** Stays as it was while the dialog closes, so that an exit animation has something to show. */
+  view: ConnectView;
+  choose: (connector: Connector) => void;
+  /** Call it from the link's `onClick`, and let the browser follow the link. */
+  follow: (walletId: string) => void;
+  /** From a link to the QR code of the same pairing. */
+  showCode: () => void;
+  /** Asks the same wallet again, or replaces an expired code. */
+  retry: () => void;
+  /** Calls off the attempt and returns to the picker. */
+  back: () => void;
+};
+
+/** How the user got to where they are. What they see then follows from the Connection Attempt. */
+type Path =
+  | { by: "browsing" }
+  | { by: "choosing" }
+  | { by: "link"; walletId: string; stalled: boolean };
+
+const BROWSING: Path = { by: "browsing" };
+const CHOOSING: Path = { by: "choosing" };
+const NO_WALLETS: readonly MobileWallet[] = [];
+const FALLBACK_AFTER_MS = 2_000;
+
+/** Named groups in a fixed order, with an app's own ones between them. Nobody can pay to move up. */
+const FIRST_GROUPS = ["installed", "other", "mobile", "social", "hardware"];
+const isDev = ([group]: [string, unknown]): boolean => group === "dev";
+
+function toGroups(wallets: readonly WalletOption[]): readonly WalletGroup[] {
+  const groups = new Map<string, WalletOption[]>(FIRST_GROUPS.map((group) => [group, []]));
+  for (const option of wallets) {
+    const group = option.meta.group ?? (pairs(option.connector) ? "mobile" : "other");
+    groups.set(group, [...(groups.get(group) ?? []), option]);
+  }
+  return [...groups]
+    .toSorted((a, b) => Number(isDev(a)) - Number(isDev(b)))
+    .filter(([, members]) => members.length > 0)
+    .map(([group, members]) => ({ group, wallets: members }));
+}
+
+const pairs = (connector: Connector): boolean => connector.type === "pairing";
+
+/** WalletConnect's URIs say when they expire, in seconds. */
+function expiryOf(uri: string | undefined): number | undefined {
+  const [, seconds] = uri?.match(/[?&]expiryTimestamp=(\d+)/) ?? [];
+  return seconds === undefined ? undefined : Number(seconds) * 1_000;
+}
+
+/** Whether `uri` has expired. Reads the clock each second, because timers stop while a device sleeps. */
+function useIsExpired(uri: string | undefined): boolean {
+  const [expired, setExpired] = useState<string>();
+  useEffect(() => {
+    const expiresAt = expiryOf(uri);
+    if (expiresAt === undefined) return undefined;
+    const timer = setInterval(() => {
+      if (Date.now() >= expiresAt) setExpired(uri);
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [uri]);
+  return uri !== undefined && expired === uri;
+}
+
+/** Runs `onStalled` once the page has been in front for two seconds on end. */
+function useStalled(isWaiting: boolean, onStalled: () => void): void {
+  useEffect(() => {
+    if (!isWaiting) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const restart = (): void => {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") timer = setTimeout(onStalled, FALLBACK_AFTER_MS);
+    };
+    restart();
+    document.addEventListener("visibilitychange", restart);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", restart);
+    };
+  }, [isWaiting, onStalled]);
+}
+
+/** Calls the pairing off on the relay too, as soon as the attempt ends without a session. */
+function usePairingCleanup(attempt: ConnectAttempt): void {
+  const config = useConfig();
+  const isPairing =
+    attempt.status === "pending" && (pairs(attempt.connector) || attempt.uri !== undefined);
+  const connector = isPairing ? attempt.connector : undefined;
+  useEffect(() => {
+    if (!connector) return undefined;
+    return () => {
+      if (config.state.connections.has(connector.uid)) return;
+      // The user moved on. A relay that cannot be told lets the code expire.
+      connector.disconnect().catch(() => undefined);
+    };
+  }, [config, connector]);
+}
+
+function toView(
+  attempt: ConnectAttempt,
+  path: Path,
+  wallets: readonly WalletOption[],
+  mobileWallets: readonly MobileWallet[],
+  isExpired: boolean,
+): ConnectView {
+  const uri = attempt.status === "pending" && !isExpired ? attempt.uri : undefined;
+  if (path.by === "browsing" || attempt.status === "idle") {
+    if (wallets.length === 0) return { name: "empty" };
+    const canPair = wallets.some(({ connector }) => pairs(connector));
+    const links = canPair ? linksFor(mobileWallets, uri) : [];
+    const linksFailed = links.length > 0 && (isExpired || attempt.status === "failed");
+    return { name: "picker", groups: toGroups(wallets), links, linksFailed };
+  }
+
+  const { connector } = attempt;
+  if (attempt.status === "failed") {
+    const { error } = attempt;
+    const tookTooLong = error.code === "E_CONNECT_TIMEOUT" && pairs(connector);
+    if (tookTooLong || error.code === "E_PAIRING_EXPIRED") return { name: "expired", connector };
+    return { name: "error", connector, error };
+  }
+  if (isExpired) return { name: "expired", connector };
+  if (path.by === "link") {
+    const link = linksFor(mobileWallets, uri).find(({ wallet }) => wallet.id === path.walletId);
+    if (link) return { name: path.stalled ? "fallback" : "handoff", link };
+  }
+  if (pairs(connector) || uri !== undefined)
+    return { name: "qr", connector, uri, expiresAt: expiryOf(uri) };
+  return { name: "pending", connector, delayed: attempt.delayed };
+}
+
+const CLOSED_VIEW: ConnectView = { name: "empty" };
+
+/**
+ * Everything a connect dialog does, without drawing it: the picker, one Connection Attempt at a
+ * time, pairing codes, and links to wallet apps. `@cropskit/ui` is built on it.
+ *
+ * Nothing starts until the dialog opens. On a phone, opening it prepares the links, because Safari
+ * only opens an app from a link that was ready before the tap.
+ */
+export function useConnectDialog({
+  mobileWallets = NO_WALLETS,
+  ...options
+}: ConnectDialogOptions = {}): ConnectDialog {
+  const wallets = useWallets();
+  const wallet = useWallet();
+  const { attempt, connect, cancel, retry: askAgain, reset } = useConnectFlow(options);
+  const [wantsOpen, setWantsOpen] = useState(false);
+  const [path, setPath] = useState<Path>(BROWSING);
+  const [shown, setShown] = useState(CLOSED_VIEW);
+
+  const isExpired = useIsExpired(attempt.status === "pending" ? attempt.uri : undefined);
+  usePairingCleanup(attempt);
+  useStalled(
+    path.by === "link" && attempt.status === "pending",
+    useCallback(
+      () => setPath((current) => (current.by === "link" ? { ...current, stalled: true } : current)),
+      [],
+    ),
+  );
+
+  const isConnected = "address" in wallet;
+  if (wantsOpen && isConnected) setWantsOpen(false);
+  const isAside =
+    attempt.status === "pending" && getWalletMeta(attempt.connector).presents === "external";
+  const isOpen = wantsOpen && !isConnected && !isAside;
+
+  const live = useMemo(
+    () => (isOpen ? toView(attempt, path, wallets, mobileWallets, isExpired) : undefined),
+    [isOpen, attempt, path, wallets, mobileWallets, isExpired],
+  );
+  if (live && live !== shown) setShown(live);
+
+  const stop = (): void => {
+    cancel();
+    reset();
+  };
+  const browse = (): void => {
+    stop();
+    setPath(BROWSING);
+    const pairing = wallets.find(({ connector }) => pairs(connector));
+    if (pairing && linksFor(mobileWallets, undefined).length > 0) connect(pairing.connector);
+  };
+  return {
+    isOpen,
+    view: live ?? shown,
+    setOpen(next) {
+      setWantsOpen(next);
+      if (next) browse();
+      else stop();
+    },
+    choose(connector) {
+      setPath(CHOOSING);
+      connect(connector);
+    },
+    follow: (walletId) => setPath({ by: "link", walletId, stalled: false }),
+    showCode: () => setPath(CHOOSING),
+    retry() {
+      // The app that was to be opened needs a tap on the new link.
+      if (path.by === "link") setPath(BROWSING);
+      askAgain();
+    },
+    back: browse,
+  };
+}

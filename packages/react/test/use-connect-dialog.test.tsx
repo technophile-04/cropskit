@@ -1,0 +1,322 @@
+// @vitest-environment jsdom
+import { wallet } from "@cropskit/core";
+import { pairingConnector } from "@cropskit/core/pairing";
+import { type MobileWallet, useConnectDialog, useDisconnectWallet } from "@cropskit/react";
+import { lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
+import { act, renderHook } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import type { CreateConnectorFn } from "wagmi";
+import { type App, browser, find, Providers } from "./app.tsx";
+
+const NOW = new Date("2027-01-01T00:00:00Z");
+beforeEach(() => void vi.useFakeTimers({ now: NOW }));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const wait = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+async function start(connectors: CreateConnectorFn[], mobileWallets?: readonly MobileWallet[]) {
+  const config = browser().load(connectors);
+  const { result, unmount } = renderHook(
+    () => ({ ...useConnectDialog({ mobileWallets }), disconnect: useDisconnectWallet() }),
+    {
+      wrapper: ({ children }) => (
+        <StrictMode>
+          <Providers config={config}>{children}</Providers>
+        </StrictMode>
+      ),
+    },
+  );
+  await wait();
+  return {
+    config,
+    unmount,
+    dialog: () => result.current,
+    view: () => result.current.view,
+    act: (run: (dialog: typeof result.current) => unknown) => act(() => void run(result.current)),
+    open: () => act(() => result.current.setOpen(true)),
+    choose: (id: string) => act(() => result.current.choose(find(config, id))),
+  };
+}
+
+const connectedIds = ({ state }: App) =>
+  [...state.connections.values()].map(({ connector }) => connector.id);
+
+/** A phone on a relay that hands out numbered codes, each good for a minute. */
+function phone() {
+  const pairings: { signal: AbortSignal; approve: () => void; fail: (error: Error) => void }[] = [];
+  const { provider } = mockWallet({ isAuthorized: true });
+  const connector = pairingConnector({
+    name: "Phone",
+    transport: {
+      id: "phone",
+      connect: ({ onUri, signal }) =>
+        new Promise((resolve, reject) => {
+          pairings.push({ signal, approve: () => resolve(provider), fail: reject });
+          onUri(uri(pairings.length));
+        }),
+    },
+  });
+  return { connector, pairings, active: () => pairings.filter(({ signal }) => !signal.aborted) };
+}
+const expiry = NOW.getTime() / 1_000 + 60;
+const uri = (number: number) => `wc:${number}@2?expiryTimestamp=${expiry}&symKey=abc`;
+
+const pocket: MobileWallet = {
+  id: "pocket",
+  name: "Pocket",
+  link: "https://pocket.example/wc",
+  appStoreId: "42",
+};
+const onPlatform = (userAgent: string) =>
+  void vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+const onPhone = () => onPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
+const setVisibility = (state: DocumentVisibilityState) => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+};
+
+describe("choosing a wallet", () => {
+  test("offers wallets by group: installed, unnamed, then the rest in a fixed order", async () => {
+    const { connector } = phone();
+    const app = await start([
+      wallet(mockWallet({ id: "local" }), { group: "dev" }),
+      wallet(mockWallet({ id: "acme" }), { group: "Acme staff" }),
+      wallet(mockWallet({ id: "passkey" }), { group: "social" }),
+      connector,
+      mockWallet({ id: "plain" }),
+      wallet(mockWallet({ id: "extension" }), { group: "installed" }),
+    ]);
+    expect(app.dialog().isOpen).toBe(false);
+    app.open();
+    expect(app.dialog().isOpen).toBe(true);
+    const view = app.view();
+    expect(view.name === "picker" && view.groups).toMatchObject([
+      { group: "installed", wallets: [{ connector: { id: "extension" } }] },
+      { group: "other", wallets: [{ connector: { id: "plain" } }] },
+      { group: "mobile", wallets: [{ connector: { id: "phone" } }] },
+      { group: "social", wallets: [{ connector: { id: "passkey" } }] },
+      { group: "Acme staff", wallets: [{ connector: { id: "acme" } }] },
+      { group: "dev", wallets: [{ connector: { id: "local" } }] },
+    ]);
+  });
+
+  test("says so when there is no way to connect", async () => {
+    const app = await start([]);
+    app.open();
+    expect(app.view()).toEqual({ name: "empty" });
+  });
+
+  test("closes once connected, still showing what it showed, and stays closed after a disconnect", async () => {
+    const app = await start([mockWallet({ connectDelayMs: 100 })]);
+    app.open();
+    app.choose("mock");
+    expect(app.view()).toMatchObject({
+      name: "pending",
+      connector: { id: "mock" },
+      delayed: false,
+    });
+    await wait(100);
+    expect(connectedIds(app.config)).toEqual(["mock"]);
+    expect(app.dialog().isOpen).toBe(false);
+    expect(app.view()).toMatchObject({ name: "pending" });
+
+    app.act((dialog) => dialog.disconnect());
+    await wait();
+    expect(app.dialog().isOpen).toBe(false);
+    app.open();
+    expect(app.view()).toMatchObject({ name: "picker" });
+  });
+
+  test("explains a failure, tries again, and goes back to the other wallets", async () => {
+    const app = await start([rejectingWallet(), lockedWallet()]);
+    app.open();
+    app.choose("rejecting");
+    await wait();
+    expect(app.view()).toMatchObject({ name: "error", error: { code: "E_USER_REJECTED" } });
+    app.act((dialog) => dialog.retry());
+    expect(app.view()).toMatchObject({ name: "pending", connector: { id: "rejecting" } });
+    await wait();
+    app.act((dialog) => dialog.back());
+    expect(app.view()).toMatchObject({ name: "picker" });
+
+    app.choose("locked");
+    await wait(4_000);
+    expect(app.view()).toMatchObject({ name: "pending", delayed: true });
+  });
+
+  test("steps aside while a wallet shows its own UI, and returns if that fails", async () => {
+    const failOnConnect = Object.assign(new Error("Closed"), { code: 4001 });
+    const vendor = mockWallet({ connectDelayMs: 100, failOnConnect });
+    const app = await start([wallet(vendor, { presents: "external" })]);
+    app.open();
+    app.choose("mock");
+    expect(app.dialog().isOpen).toBe(false);
+    await wait(100);
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject({ name: "error", error: { code: "E_USER_REJECTED" } });
+  });
+
+  test("can be opened again while a wallet's own UI hangs", async () => {
+    const app = await start([wallet(lockedWallet(), { presents: "external" })]);
+    app.open();
+    app.choose("locked");
+    app.open();
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject({ name: "picker" });
+  });
+});
+
+describe("pairing with a phone", () => {
+  test("shows the code and when it expires, and keeps the session that comes of it", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector]);
+    app.open();
+    expect(pairings).toHaveLength(0);
+    app.choose("phone");
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1), expiresAt: expiry * 1_000 });
+    pairings[0]?.approve();
+    await wait();
+    expect(connectedIds(app.config)).toEqual(["phone"]);
+    expect(await find(app.config, "phone").isAuthorized()).toBe(true);
+  });
+
+  test.each<[string, (app: Awaited<ReturnType<typeof start>>) => void]>([
+    ["closes the dialog", (app) => app.act((dialog) => dialog.setOpen(false))],
+    ["goes back", (app) => app.act((dialog) => dialog.back())],
+    ["chooses another wallet", (app) => app.choose("locked")],
+    ["leaves the page that shows it", (app) => app.unmount()],
+  ])("makes the code useless when the user %s", async (_, leave) => {
+    const { connector, active } = phone();
+    const app = await start([connector, lockedWallet()]);
+    app.open();
+    app.choose("phone");
+    expect(active()).toHaveLength(1);
+    leave(app);
+    await wait();
+    expect(active()).toHaveLength(0);
+  });
+
+  test("keeps the code on screen while the dialog closes, and has a new one next time", async () => {
+    const { connector } = phone();
+    const app = await start([connector]);
+    app.open();
+    app.choose("phone");
+    app.act((dialog) => dialog.setOpen(false));
+    await wait();
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
+    app.open();
+    app.choose("phone");
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(2) });
+  });
+
+  test("withdraws a code when it expires, even if the relay says nothing", async () => {
+    const { connector } = phone();
+    const app = await start([connector]);
+    app.open();
+    app.choose("phone");
+    await wait(59_000);
+    expect(app.view()).toMatchObject({ name: "qr" });
+    await wait(1_000);
+    expect(app.view()).toMatchObject({ name: "expired", connector: { id: "phone" } });
+  });
+
+  test("replaces a code that the relay let expire", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector]);
+    app.open();
+    app.choose("phone");
+    pairings[0]?.fail(Object.assign(new Error("Expired"), { name: "TimeoutError" }));
+    await wait();
+    expect(app.view()).toMatchObject({ name: "expired" });
+    app.act((dialog) => dialog.retry());
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(2) });
+  });
+});
+
+describe("opening a wallet on the same phone", () => {
+  test("has the link ready before the user taps it", async () => {
+    onPhone();
+    const { connector, pairings } = phone();
+    const app = await start([connector], [pocket]);
+    expect(pairings).toHaveLength(0);
+    app.open();
+    expect(app.view()).toMatchObject({
+      name: "picker",
+      links: [
+        {
+          wallet: { id: "pocket" },
+          href: `https://pocket.example/wc?uri=${encodeURIComponent(uri(1))}`,
+          installUrl: "https://apps.apple.com/app/id42",
+        },
+      ],
+    });
+  });
+
+  test("offers only links that work on this device, and starts nothing without one", async () => {
+    onPlatform("Mozilla/5.0 (X11; Linux x86_64)");
+    const { connector, pairings } = phone();
+    const app = await start([connector], [pocket]);
+    app.open();
+    expect(app.view()).toMatchObject({ name: "picker", links: [] });
+    expect(pairings).toHaveLength(0);
+  });
+
+  test("shows the code that the links already use", async () => {
+    onPhone();
+    const { connector, pairings } = phone();
+    const app = await start([connector], [pocket]);
+    app.open();
+    app.choose("phone");
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
+    expect(pairings).toHaveLength(1);
+  });
+
+  test("offers other ways when the wallet did not open within two seconds", async () => {
+    onPhone();
+    const { connector } = phone();
+    const app = await start([connector], [pocket]);
+    app.open();
+    app.act((dialog) => dialog.follow("pocket"));
+    expect(app.view()).toMatchObject({ name: "handoff", link: { wallet: { id: "pocket" } } });
+    await wait(1_999);
+    expect(app.view()).toMatchObject({ name: "handoff" });
+    await wait(1);
+    expect(app.view()).toMatchObject({ name: "fallback", link: { wallet: { id: "pocket" } } });
+    app.act((dialog) => dialog.showCode());
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
+  });
+
+  test("does not count the time the user spends in the wallet", async () => {
+    onPhone();
+    const { connector } = phone();
+    const app = await start([connector], [pocket]);
+    app.open();
+    app.act((dialog) => dialog.follow("pocket"));
+    await wait(500);
+    setVisibility("hidden");
+    await wait(30_000);
+    expect(app.view()).toMatchObject({ name: "handoff" });
+    setVisibility("visible");
+    await wait(2_000);
+    expect(app.view()).toMatchObject({ name: "fallback" });
+  });
+
+  test("leaves the other wallets usable when the links cannot be prepared", async () => {
+    onPhone();
+    const { connector, pairings } = phone();
+    const app = await start([connector, mockWallet()], [pocket]);
+    app.open();
+    pairings[0]?.fail(new Error("No relay"));
+    await wait();
+    expect(app.view()).toMatchObject({ name: "picker", linksFailed: true });
+    app.act((dialog) => dialog.retry());
+    expect(app.view()).toMatchObject({ name: "picker", linksFailed: false });
+    app.choose("mock");
+    await wait();
+    expect(connectedIds(app.config)).toEqual(["mock"]);
+  });
+});
