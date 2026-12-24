@@ -2,12 +2,13 @@
 
 Headless wallet connection for `wagmi` v3 and `viem` v2. It adds no store: connection state lives in your `wagmi` config, and these functions read it or act on it. It has no dependencies and no React.
 
-## Two entry points
+## Entry points
 
 - `@cropskit/core/config` is for `wagmi` config files and server code.
 - `@cropskit/core` has everything in `/config`, plus the functions that act on a connection.
+- `@cropskit/core/pairing` reaches wallets on another device, and draws QR codes.
 
-Neither touches the browser when imported.
+None of them touches the browser when imported.
 
 ## Set up
 
@@ -102,6 +103,39 @@ export async function onWalletClick(config: Config, connector: Connector): Promi
 ```
 
 Core does not run timers for an attempt. Send `delayed` when you want to show a hint, and `cancel` when the user gives up.
+
+## Pair with a phone
+
+`@cropskit/walletconnect` is a ready-made Pairing Transport. To support another protocol, write a `PairingTransport` and pass it to `pairingConnector`, which makes it a `wagmi` connector.
+
+```ts
+import { encodeQr, pairingConnector, renderQrSvg } from "@cropskit/core/pairing";
+import type { EIP1193Provider } from "viem";
+
+declare function openRelay(signal: AbortSignal): Promise<{
+  uri: string;
+  approval: Promise<EIP1193Provider>;
+}>;
+
+export const phone = pairingConnector({
+  name: "Phone",
+  transport: {
+    id: "my-relay",
+    async connect({ onUri, signal }) {
+      const { uri, approval } = await openRelay(signal);
+      onUri(uri);
+      return approval;
+    },
+  },
+});
+
+export const pairingCode = (uri: string): string => renderQrSvg(encodeQr(uri));
+```
+
+- The URI reaches the app as a `display_uri` message of the connector. A pending `ConnectAttempt` holds it in `uri` once you send a `uri` event; `useConnectFlow` in `@cropskit/react` does that.
+- `disconnect()` on the connector calls off a pairing that nobody has answered.
+- `renderQrSvg` returns black on white with a 4-module border. Do not recolor or invert it.
+- To pass the Conformance Suite, implement `restore` and `disconnect` too.
 
 ## Errors
 

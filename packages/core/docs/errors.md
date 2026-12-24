@@ -54,7 +54,7 @@ The pairing code expired before a wallet used it.
 
 ## E_PAIRING_CANCELLED
 
-Pairing was cancelled on the other device.
+Pairing was called off before a wallet connected.
 
 **What to do:** Start a new connection attempt and approve it in the mobile wallet.
 

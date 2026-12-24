@@ -56,7 +56,7 @@ const CATALOG: Record<CropsKitErrorCode, CatalogEntry> = {
     remediation: "Start a new connection attempt to get a fresh code.",
   },
   E_PAIRING_CANCELLED: {
-    message: "Pairing was cancelled on the other device.",
+    message: "Pairing was called off before a wallet connected.",
     remediation: "Start a new connection attempt and approve it in the mobile wallet.",
   },
   E_SESSION_RESTORE_FAILED: {
@@ -129,10 +129,12 @@ const BY_RPC_CODE: Partial<Record<string, CropsKitErrorCode>> = {
   "-32002": "E_WALLET_LOCKED",
 };
 
-/** Errors that carry no code, by the `name` that DOM, viem and wagmi set on them. */
+/** Errors that carry no code, by the `name` that DOM, viem, wagmi and `pairingConnector` give them. */
 const BY_NAME: Partial<Record<string, CropsKitErrorCode>> = {
   AbortError: "E_USER_REJECTED",
   TimeoutError: "E_CONNECT_TIMEOUT",
+  PairingCancelledError: "E_PAIRING_CANCELLED",
+  PairingExpiredError: "E_PAIRING_EXPIRED",
   ProviderNotFoundError: "E_PROVIDER_UNAVAILABLE",
   ConnectorNotFoundError: "E_CONNECTOR_NOT_FOUND",
   ConnectorUnavailableReconnectingError: "E_SESSION_RESTORE_FAILED",

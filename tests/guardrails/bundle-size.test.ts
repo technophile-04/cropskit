@@ -13,7 +13,13 @@ const moduleOf = (bytes: number): string =>
 /** Runs the size budget over built packages, given as `{ core: { "index.js": source } }`. */
 function checkSize(dist: Record<string, Record<string, string>>): { ok: boolean; output: string } {
   const files: Record<string, string> = {};
-  for (const [name, built] of Object.entries({ core: {}, react: {}, ui: {}, ...dist })) {
+  for (const [name, built] of Object.entries({
+    core: {},
+    react: {},
+    ui: {},
+    walletconnect: {},
+    ...dist,
+  })) {
     const sources: Record<string, string> = { "index.js": "export {};", ...built };
     const exports: Record<string, { default: string }> = {};
     for (const [file, source] of Object.entries(sources)) {
@@ -57,6 +63,13 @@ test("fails when a subpath goes over its budget, whatever the main entry weighs"
   expect(output).toContain("✓ @cropskit/react 0.");
   expect(output).toContain("✗ @cropskit/react/config 3.");
   expect(ok).toBe(false);
+});
+
+test("gives an entry point its own limit where one is set", () => {
+  const { ok, output } = checkSize({ core: { "pairing.js": moduleOf(3_500) } });
+  expect(output).toMatch(/✓ @cropskit\/core\/pairing 3\.\d+ kB gzip \(budget 4 kB\)/);
+  expect(ok).toBe(true);
+  expect(checkSize({ core: { "pairing.js": moduleOf(4_500) } }).ok).toBe(false);
 });
 
 test("counts code that entry points share towards each of them", () => {

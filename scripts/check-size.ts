@@ -9,9 +9,11 @@ import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
 
 /** What each package's main entry may weigh. */
-const BUDGETS_KB = { core: 5, react: 4, ui: 10 };
+const BUDGETS_KB = { core: 5, react: 4, ui: 10, walletconnect: 3 };
 /** What any other entry of those packages may weigh, such as `/config`. */
 const SUBPATH_BUDGET_KB = 3;
+/** Entries that do more than a usual subpath, with a limit of their own. */
+const ENTRY_BUDGETS_KB: Partial<Record<string, number>> = { "@cropskit/core/pairing": 4 };
 
 type Manifest = { publishConfig: { exports: Record<string, string | { default: string }> } };
 
@@ -37,11 +39,11 @@ async function gzipKb(input: string): Promise<number> {
 
 const root = resolve(process.argv[2] ?? ".");
 const entries = Object.entries(BUDGETS_KB).flatMap(([name, mainBudget]) =>
-  entriesOf(join(root, "packages", name)).map(([key, file]) => ({
-    specifier: `@cropskit/${name}${key.slice(1)}`,
-    budget: key === "." ? mainBudget : SUBPATH_BUDGET_KB,
-    file,
-  })),
+  entriesOf(join(root, "packages", name)).map(([key, file]) => {
+    const specifier = `@cropskit/${name}${key.slice(1)}`;
+    const usual = key === "." ? mainBudget : SUBPATH_BUDGET_KB;
+    return { specifier, budget: ENTRY_BUDGETS_KB[specifier] ?? usual, file };
+  }),
 );
 const sizes = await Promise.all(entries.map(({ file }) => gzipKb(file)));
 for (const [index, { specifier, budget }] of entries.entries()) {

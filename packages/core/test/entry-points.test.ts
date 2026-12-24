@@ -35,3 +35,14 @@ test.each(["@cropskit/core", "@cropskit/core/config"])(
     ]);
   },
 );
+
+test("@cropskit/core/pairing loads and creates connectors on a server without browser globals", async () => {
+  vi.resetModules();
+  const { encodeQr, pairingConnector, renderQrSvg } = await import("@cropskit/core/pairing");
+  const connect = vi.fn(() => Promise.reject(new Error("Paired on the server.")));
+  const connector = pairingConnector({ name: "Phone", transport: { id: "phone", connect } });
+  // oxlint-disable-next-line no-underscore-dangle -- `createConfig` itself looks for a `window`.
+  config._internal.connectors.setup(connector);
+  expect(renderQrSvg(encodeQr("wc:"))).toMatch(/^<svg /);
+  expect(connect).not.toHaveBeenCalled();
+});
