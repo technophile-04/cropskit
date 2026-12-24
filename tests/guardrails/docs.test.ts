@@ -1,0 +1,330 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, test } from "vite-plus/test";
+import { scratchDir } from "./scratch.ts";
+
+const repo = resolve(import.meta.dirname, "../..");
+const script = join(repo, "scripts/check-docs.ts");
+const DOCS = "apps/web/content/docs";
+
+const LEARN = `---
+title: Learn greeting
+---
+
+## Greeting [#greeting]
+
+Call [\`greet()\`](/docs/reference/kit#greet) with a name.
+
+\`\`\`ts
+import { greet } from "@acme/kit";
+
+const text: string = greet("Ada");
+console.log(text);
+\`\`\`
+`;
+
+const GUIDE = `---
+title: Greet someone
+---
+
+Learn what a [greeting](/docs/learn/greeting#greeting) is.
+
+\`\`\`ts title="src/name.ts"
+export const name = "Ada";
+\`\`\`
+
+\`\`\`ts title="src/main.ts"
+import { greet } from "@acme/kit";
+import { name } from "./name";
+
+greet(name);
+\`\`\`
+`;
+
+const REFERENCE = `---
+title: "@acme/kit"
+package: "@acme/kit"
+---
+
+### \`greet\` [#greet]
+
+\`\`\`ts signature
+function greet(name: string, options?: Options): string;
+\`\`\`
+
+Greets by name. See [Greeting](/docs/learn/greeting#greeting).
+
+### \`Options\` [#Options]
+
+\`\`\`ts signature
+type Options = { loud?: boolean };
+\`\`\`
+
+How to greet. See [Greeting](/docs/learn/greeting#greeting).
+`;
+
+const URLS = {
+  "/docs/guides/greet": [],
+  "/docs/learn/greeting": ["greeting"],
+  "/docs/reference/kit": ["Options", "greet"],
+};
+
+/** A repo with one package and a docs site that passes, except for what `changes` breaks. */
+function site(changes: Record<string, string> = {}): string {
+  const root = scratchDir({
+    "tsconfig.base.json": readFileSync(join(repo, "tsconfig.base.json"), "utf8"),
+    "packages/kit/package.json": JSON.stringify({
+      name: "@acme/kit",
+      type: "module",
+      exports: { ".": "./src/index.ts" },
+    }),
+    "packages/kit/src/index.ts": `export type Options = { loud?: boolean };
+export function greet(name: string, options: Options = {}): string {
+  return options.loud === true ? name.toUpperCase() : name;
+}
+`,
+    [`${DOCS}/learn/greeting.mdx`]: LEARN,
+    [`${DOCS}/guides/greet.mdx`]: GUIDE,
+    [`${DOCS}/reference/kit.mdx`]: REFERENCE,
+    "apps/web/docs-urls.json": JSON.stringify(URLS),
+    ...changes,
+  });
+  mkdirSync(join(root, "node_modules/@acme"), { recursive: true });
+  symlinkSync(join(root, "packages/kit"), join(root, "node_modules/@acme/kit"));
+  symlinkSync(join(repo, "node_modules/@types"), join(root, "node_modules/@types"));
+  return root;
+}
+
+function run(root: string, ...flags: string[]): { status: number | null; output: string } {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [script, root, ...flags], {
+    encoding: "utf8",
+  });
+  return { status, output: stdout + stderr };
+}
+
+test("a site that is complete and true passes", () => {
+  expect(run(site())).toEqual({
+    status: 0,
+    output: "✓ examples\n✓ coverage\n✓ cross-links\n✓ links\n✓ redirects\n",
+  });
+});
+
+test("a signature may spell out what the source composes, and be loose on request", () => {
+  const source = `const HIDDEN: unique symbol = Symbol();
+type Base = { loud?: boolean };
+export type Options = Base & { times?: number };
+export function greet(name: string & { [HIDDEN]?: true }): string {
+  return name;
+}
+`;
+  const signature = "function greet(name: string, options?: Options): string;";
+  const reference = (meta: string): string =>
+    REFERENCE.replace("{ loud?: boolean }", "{ loud?: boolean; times?: number }")
+      .replace(signature, "function greet(name: string): string;")
+      .replace("ts signature", `ts ${meta}`);
+  const changes = { "packages/kit/src/index.ts": source };
+  expect(run(site({ ...changes, [page("reference/kit")]: reference("signature loose") }))).toEqual(
+    expect.objectContaining({ status: 0 }),
+  );
+  expect(
+    run(site({ ...changes, [page("reference/kit")]: reference("signature") })).output,
+  ).toContain("the signature of `greet` differs");
+});
+
+const page = (name: string): string => `${DOCS}/${name}.mdx`;
+
+describe("examples", () => {
+  test.each<[string, string, string, string]>([
+    [
+      "a call that does not typecheck",
+      page("learn/greeting"),
+      LEARN.replace('greet("Ada")', "greet(7)"),
+      `${page("learn/greeting")}:12 TS2345`,
+    ],
+    [
+      "a file that imports a missing one",
+      page("guides/greet"),
+      GUIDE.replace("./name", "./nobody"),
+      `${page("guides/greet")}:13 TS2307`,
+    ],
+    [
+      "a language that nothing checks",
+      page("learn/greeting"),
+      LEARN.replace("```ts", "```js"),
+      '"js" is not checked',
+    ],
+    [
+      "a component that the site does not have",
+      page("learn/greeting"),
+      `${LEARN}\n<Greeting />\n`,
+      `${page("learn/greeting")}:16 <Greeting> is not a component of the site`,
+    ],
+    [
+      "two files with one title",
+      page("guides/greet"),
+      GUIDE.replace("src/name.ts", "src/main.ts"),
+      "has this file twice",
+    ],
+    [
+      "a signature that lost its `?`",
+      page("reference/kit"),
+      REFERENCE.replace("options?:", "options:"),
+      `${page("reference/kit")}:9 the signature of \`greet\` differs`,
+    ],
+    [
+      "a type that is only assignable",
+      page("reference/kit"),
+      REFERENCE.replace("loud?: boolean", "loud?: boolean | undefined"),
+      "the signature of `Options` differs",
+    ],
+  ])("reports %s", (_, path, text, problem) => {
+    const { status, output } = run(site({ [path]: text }));
+    expect(output).toContain(problem);
+    expect(output).toContain("✗ examples");
+    expect(status).toBe(1);
+  });
+});
+
+describe("coverage", () => {
+  test.each<[string, Record<string, string>, string]>([
+    [
+      "an export without an entry",
+      {
+        "packages/kit/src/index.ts": "export type Options = {};\nexport const greet = 1, wave = 2;",
+      },
+      "`wave` from @acme/kit has no entry",
+    ],
+    [
+      "an entry without an export",
+      { [page("reference/kit")]: REFERENCE.replaceAll("greet`", "wave`") },
+      "@acme/kit does not export `wave`",
+    ],
+    [
+      "an entry without its signature",
+      { [page("reference/kit")]: REFERENCE.replace("ts signature\ntype", "text\ntype") },
+      "`Options` has no ```ts signature",
+    ],
+    [
+      "an anchor that is not the name",
+      { [page("reference/kit")]: REFERENCE.replace("[#Options]", "[#options]") },
+      "the anchor of `Options` has to be [#Options]",
+    ],
+    [
+      "an entry point without a page",
+      { [page("reference/kit")]: REFERENCE.replace('package: "@acme/kit"', "") },
+      "@acme/kit has no page",
+    ],
+  ])("reports %s", (_, changes, problem) => {
+    const { status, output } = run(site(changes));
+    expect(output).toContain(problem);
+    expect(output).toContain("✗ coverage");
+    expect(status).toBe(1);
+  });
+});
+
+describe("cross-links", () => {
+  const unlinked = LEARN.replace("[`greet()`](/docs/reference/kit#greet)", "`greet()`");
+
+  test.each<[string, Record<string, string>, string]>([
+    [
+      "an export that Learn mentions without a link",
+      { [page("learn/greeting")]: unlinked },
+      "`greet()` has to link to /docs/reference/kit#greet",
+    ],
+    [
+      "an entry that does not say which concept it belongs to",
+      { [page("reference/kit")]: REFERENCE.replace(/How to greet\..*/, "How to greet.") },
+      "`Options` links to no concept in Learn",
+    ],
+    [
+      "a guide that relies on no concept",
+      { [page("guides/greet")]: GUIDE.replace(/Learn what.*/, "") },
+      "this page links to no concept in Learn",
+    ],
+  ])("reports %s", (_, changes, problem) => {
+    const { status, output } = run(site(changes));
+    expect(output).toContain(problem);
+    expect(output).toContain("✗ cross-links");
+    expect(status).toBe(1);
+  });
+
+  test("--fix links the mentions", () => {
+    const root = site({ [page("learn/greeting")]: unlinked });
+    run(root, "--fix");
+    expect(readFileSync(join(root, page("learn/greeting")), "utf8")).toBe(LEARN);
+  });
+});
+
+describe("links", () => {
+  test.each<[string, string, string]>([
+    ["a page that does not exist", "/docs/learn/farewell", "/docs/learn/farewell does not exist"],
+    ["an anchor that does not exist", "/docs/learn/greeting#bye", "#bye does not exist"],
+    ["an anchor missing on the same page", "#bye", "#bye does not exist"],
+  ])("reports %s", (_, href, problem) => {
+    const { status, output } = run(
+      site({ [page("guides/greet")]: `${GUIDE}\n[Broken](${href})\n` }),
+    );
+    expect(output).toContain(problem);
+    expect(output).toContain("✗ links");
+    expect(status).toBe(1);
+  });
+
+  test("reports a heading without an anchor of its own", () => {
+    const { output } = run(site({ [page("guides/greet")]: `${GUIDE}\n## Next\n` }));
+    expect(output).toContain('"Next" needs an anchor');
+  });
+});
+
+const redirects = (to: Record<string, string>) => ({
+  "apps/web/docs-redirects.json": JSON.stringify(to),
+});
+
+describe("redirects", () => {
+  const before = {
+    ...URLS,
+    "/docs/learn/hello": ["hello"],
+    "/docs/learn/greeting": ["greeting", "hi"],
+  };
+  const recorded = { "apps/web/docs-urls.json": JSON.stringify(before) };
+  const complete = {
+    "/docs/learn/hello": "/docs/learn/greeting",
+    "/docs/learn/greeting#hello": "/docs/learn/greeting#greeting",
+    "/docs/learn/greeting#hi": "/docs/learn/greeting#greeting",
+  };
+
+  test("reports every page and anchor that is gone without a redirect", () => {
+    const { status, output } = run(site(recorded));
+    expect(output).toContain('add "/docs/learn/hello" to');
+    expect(output).toContain('add "/docs/learn/greeting#hi" to');
+    expect(status).toBe(1);
+  });
+
+  test("accepts them once each leads somewhere", () => {
+    expect(run(site({ ...recorded, ...redirects(complete) })).status).toBe(0);
+  });
+
+  test("asks for the anchors of a page that moved", () => {
+    const { "/docs/learn/greeting#hello": _, ...incomplete } = complete;
+    const { output } = run(site({ ...recorded, ...redirects(incomplete) }));
+    expect(output).toContain('add "/docs/learn/greeting#hello" to');
+  });
+
+  test("reports a redirect to nowhere", () => {
+    const nowhere = redirects({ ...complete, "/docs/old": "/docs/older" });
+    expect(run(site({ ...recorded, ...nowhere })).output).toContain(
+      "/docs/old redirects to /docs/older, which does not exist",
+    );
+  });
+
+  test("reports a page that is not on record, and --urls records it without forgetting any", () => {
+    const root = site(recorded);
+    writeFileSync(join(root, page("learn/waving")), "---\ntitle: Waving\n---\n\n## Wave [#wave]\n");
+    expect(run(root).output).toContain("/docs/learn/waving#wave is not in apps/web/docs-urls.json");
+    run(root, "--urls");
+    expect(JSON.parse(readFileSync(join(root, "apps/web/docs-urls.json"), "utf8"))).toEqual({
+      ...before,
+      "/docs/learn/waving": ["wave"],
+    });
+  });
+});

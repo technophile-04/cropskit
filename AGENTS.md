@@ -10,6 +10,7 @@ Inner loop, run after every edit (no build needed, about a second):
 pnpm fix     # format, autofix, type-aware lint, typecheck
 pnpm test    # unit + guardrail tests; one file: pnpm test <name>
 pnpm check:react  # after editing a React package: fails on any React Doctor finding
+pnpm check:docs   # after editing a docs page or a public export: examples, coverage, links, URLs
 pnpm test:ui # after editing ui, a style or the playground: real Chromium, with axe and a strict CSP
 ```
 
@@ -57,6 +58,7 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 - **`tsconfig.lib-check.json` is `tsconfig.json` without the vendor adapters,** whose SDKs ship broken declarations. Only `pnpm built:pack` uses it; `vp check` still covers the adapters.
 - **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would. Each gets `shared/wallet.tsx`, and headless Chromium connects, reloads and disconnects in it. One app: `pnpm test:tarball -t Vite`.
 - **See the UI before you call it done.** `pnpm playground` can start every wallet bug, and `/?lab` adds a shortcut to every view. `node scripts/shoot-playground.ts` takes a picture of each, and `node scripts/verify-ardia.mjs` tries it with real wallet extensions.
+- **The docs site is `apps/web`,** and `pnpm --filter @cropskit/web dev` starts it. Every example is typechecked, and every public export has an entry in Reference. `node scripts/check-docs.ts --fix` links the exports that a page mentions. `pnpm docs:urls` records new URLs, and a URL that goes away needs a line in `apps/web/docs-redirects.json`.
 - **The registry blocks are copies.** `registry/*.tsx` restates the ui for shadcn apps, on the same hooks. Change a slot or behavior in one, then in the other.
 - **Error text has one source.** Edit the catalog in `packages/core/src/errors.ts`, then run `pnpm test error-docs -u` to regenerate `packages/core/docs/errors.md`.
 - **The guides are the source of what `cropskit add` prints.** After editing a snippet or an install line in `packages/*/AGENTS.md`, run `pnpm test recipes -u`.

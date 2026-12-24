@@ -40,7 +40,8 @@ test("verify:fast runs its checks side by side", () => {
 
 test.each(["verify", "verify:fast"])("%s runs every check the standalone scripts run", (script) => {
   const verified = commandsOf(script);
-  const standalone = "check check:react test test:ui check:pack check:size test:tarball".split(" ");
+  const standalone =
+    "check check:react check:docs test test:ui check:pack check:size test:tarball".split(" ");
   for (const name of standalone)
     expect(verified, name).toEqual(expect.arrayContaining(commandsOf(name)));
 });

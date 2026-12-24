@@ -8,6 +8,8 @@
     "check": "vp check",
     "fix": "vp check --fix",
     "check:react": "node scripts/check-react.ts",
+    "check:docs": "node scripts/check-docs.ts",
+    "docs:urls": "node scripts/check-docs.ts --urls",
     "build": "vp pack",
     "test": "vp test run --project unit --project integration --project guardrails",
     "test:ui": "playwright install --only-shell chromium && vp test run --project browser --project playground",
@@ -20,8 +22,8 @@
     "built:pack": "node scripts/check-types.ts packages/tsconfig.lib-check.json packages/tsconfig.dist.json tsconfig.lib-check.json && node scripts/check-pack.ts",
     "built:size": "node scripts/check-size.ts",
     "built:tarball": "playwright install --only-shell chromium && vp test run --project tarball",
-    "verify": "pnpm check && pnpm check:react && pnpm test && pnpm test:ui && vp pack && pnpm built:pack && pnpm built:size && pnpm built:tarball",
-    "verify:fast": "vp pack && pnpm run --workspace-concurrency=7 \"/^(check|check:react|test|test:ui|built:.+)$/\""
+    "verify": "pnpm check && pnpm check:react && pnpm check:docs && pnpm test && pnpm test:ui && vp pack && pnpm built:pack && pnpm built:size && pnpm built:tarball",
+    "verify:fast": "vp pack && pnpm run --workspace-concurrency=7 \"/^(check|check:react|check:docs|test|test:ui|built:.+)$/\""
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",

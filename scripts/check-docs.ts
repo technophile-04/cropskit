@@ -1,0 +1,114 @@
+/**
+ * Checks the docs site against the packages, as `.agents/skills/perfect-docs` asks:
+ * examples, coverage, cross-links, links and redirects.
+ *
+ * Usage: node scripts/check-docs.ts [repo root] [--urls | --fix]
+ *   --urls  records the site's new pages and anchors, instead of checking
+ *   --fix   links every mention of an export to its entry, instead of checking
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { checkCoverage, checkVocabularies } from "./docs/coverage.ts";
+import { checkExamples, isExample } from "./docs/examples.ts";
+import { publicExports } from "./docs/exports.ts";
+import {
+  checkCrossLinks,
+  checkLinks,
+  checkUrls,
+  mergeUrls,
+  missingLinks,
+  type Redirects,
+  type Urls,
+} from "./docs/links.ts";
+import { type Page, readPages, urlsOf } from "./docs/site.ts";
+
+const flags = process.argv.slice(2).filter((argument) => argument.startsWith("--"));
+const [given = "."] = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
+const root = resolve(given);
+const urlsFile = join(root, "apps/web/docs-urls.json");
+const redirectsFile = join(root, "apps/web/docs-redirects.json");
+
+const readJson = <T>(path: string, fallback: T): T =>
+  existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback;
+
+/** Blocks that are explicitly not TypeScript. */
+const OTHER_LANGUAGES = new Set(["sh", "npm", "json", "text", "css", "html", "diff"]);
+
+const checkLanguages = (pages: readonly Page[]): string[] =>
+  pages.flatMap(({ file, blocks }) =>
+    blocks
+      .filter((block) => !isExample(block) && !OTHER_LANGUAGES.has(block.language))
+      .map(
+        ({ language, line }) =>
+          `${file}:${line} "${language}" is not checked. Use ts or tsx, or one of ${[...OTHER_LANGUAGES].join(", ")}`,
+      ),
+  );
+
+/** What `apps/web/src/components/mdx.tsx` gives to a page. The build renders nothing for others. */
+const COMPONENTS = new Set(["Aside", "Benchmarks", "Callout", "Card", "Cards", "Tab", "Tabs"]);
+
+const checkComponents = (pages: readonly Page[]): string[] =>
+  pages.flatMap(({ file, components }) =>
+    components
+      .filter(({ name }) => !COMPONENTS.has(name))
+      .map(({ name, line }) => `${file}:${line} <${name}> is not a component of the site`),
+  );
+
+function check(pages: readonly Page[]): Record<string, string[]> {
+  const workDir = join(root, "apps/web/.docs-check");
+  mkdirSync(workDir, { recursive: true });
+  const exported = publicExports(root, workDir);
+  // Where a signature can import a name from. The first entry point that has it will do.
+  const specifiers = new Map(
+    [...exported]
+      .toReversed()
+      .flatMap(([specifier, names]) => names.map((name) => [name, specifier] as const)),
+  );
+  const urls = urlsOf(pages);
+  return {
+    examples: [
+      ...checkLanguages(pages),
+      ...checkComponents(pages),
+      ...checkExamples(root, workDir, pages, specifiers),
+    ],
+    coverage: [...checkCoverage(pages, exported), ...checkVocabularies(root, pages)],
+    "cross-links": checkCrossLinks(pages),
+    links: checkLinks(pages, urls),
+    redirects: checkUrls(
+      readJson<Urls>(urlsFile, {}),
+      urls,
+      readJson<Redirects>(redirectsFile, {}),
+    ),
+  };
+}
+
+function linkMentions(pages: readonly Page[]): void {
+  const missing = missingLinks(pages).filter(
+    ({ targets, mention }) => targets.length === 1 && mention.href === undefined,
+  );
+  for (const page of pages) {
+    let { source } = page;
+    // From the end, so that the earlier positions stay right.
+    for (const { mention, targets } of missing.filter((link) => link.page === page).toReversed()) {
+      const [start, end] = mention.range;
+      source = `${source.slice(0, start)}[${source.slice(start, end)}](${targets[0]})${source.slice(end)}`;
+    }
+    if (source !== page.source) writeFileSync(join(root, page.file), source);
+  }
+  console.log(`Linked ${missing.length} mentions`);
+}
+
+const pages = readPages(root);
+if (flags.includes("--fix")) {
+  linkMentions(pages);
+} else if (flags.includes("--urls")) {
+  const urls = mergeUrls(readJson<Urls>(urlsFile, {}), urlsOf(pages));
+  writeFileSync(urlsFile, `${JSON.stringify(urls, null, 2)}\n`);
+  console.log(`Recorded ${Object.keys(urls).length} pages`);
+} else {
+  for (const [name, problems] of Object.entries(check(pages))) {
+    console.log(`${problems.length === 0 ? "✓" : "✗"} ${name}`);
+    for (const problem of problems) console.error(`  ${problem}`);
+    if (problems.length > 0) process.exitCode = 1;
+  }
+}
