@@ -1,0 +1,50 @@
+# cropskit
+
+MIT wallet-connection library for Ethereum apps: `wagmi` v3 + `viem` v2 is the sole store, and every **Wallet** is a standard `wagmi` connector.
+
+## Commands
+
+Inner loop, run after every edit (no build needed, about a second):
+
+```sh
+pnpm fix     # format, autofix, type-aware lint, typecheck
+pnpm test    # unit + guardrail tests; one file: pnpm test <name>
+```
+
+Finish gate, run before calling work done. Done means it exits 0:
+
+```sh
+pnpm verify  # check, test, check:pack, check:size, then Next.js + Vite builds from a packed tarball
+```
+
+Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
+
+## Layers
+
+`core` ← `react` ← `ui`. The adapters, `dev` and `testing` depend on `core` only. `ui` uses only what `core` and `react` export publicly, so any app can rebuild it.
+
+Packages marked `"private": true` are empty shells. The ticket that gives one its first public export also removes the flag.
+
+## Before you write
+
+- **Naming anything** (types, tests, docs, UI copy): use the terms in [GLOSSARY.md](GLOSSARY.md), and avoid the ones it lists under _Avoid_.
+- **Changing state, connectors, pairing, styling or EIP support**: read the matching decision in [docs/adr/](docs/adr/). To depart from one, write a new ADR.
+- **Adding a feature or dependency**: check it against [NON-GOALS.md](NON-GOALS.md).
+- **Designing an interface, or reviewing a diff**: apply [CODING_STANDARDS.md](CODING_STANDARDS.md).
+
+## Workflow
+
+Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), one skill per stage:
+
+1. **`tdd`**: red, then green, one vertical slice at a time, testing through public exports.
+2. **`code-review`**: two separate passes, Standards (against `CODING_STANDARDS.md`) and Spec (against the ticket).
+3. **`retro`**: turn each mistake into the cheapest thing that stops it recurring: a lint rule or guardrail test first, a line in `CODING_STANDARDS.md` for judgement calls, a pointer here last.
+
+## Things the config won't tell you
+
+- **Two export maps.** `exports` points at `src`, so workspace imports resolve without a build. `publishConfig.exports` points at `dist`, and pnpm swaps it in when packing. A new entry point goes in both, and its source file in `pack.entry` in `vite.config.ts`.
+- **`core` gets its environment injected.** The `cropskit/no-ambient-env` lint rule keeps browser globals and the clock in `packages/core/src/env-browser.ts`, so everything else runs deterministically in Node.
+- **`vp` is the toolchain.** It bundles Oxlint, Oxfmt, tsdown and Vitest. Import test helpers from `vite-plus/test` and lint-plugin helpers from `vite-plus/lint/plugins`.
+- **wagmi's own type errors are expected.** `scripts/check-types.ts` runs with `skipLibCheck: false` and tolerates errors only from the packages it names. Any other error is ours to fix.
+- **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would.
+- **Guardrails are tested too.** When you change a script or lint rule, first add a case to `tests/guardrails` that fails.

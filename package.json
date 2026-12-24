@@ -1,0 +1,29 @@
+{
+  "name": "cropskit-monorepo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "vp check",
+    "fix": "vp check --fix",
+    "build": "vp pack",
+    "test": "vp test run --project unit --project guardrails",
+    "test:watch": "vp test watch --project unit",
+    "check:pack": "vp pack && node scripts/check-types.ts packages . && node scripts/check-pack.ts",
+    "check:size": "vp pack && node scripts/check-size.ts",
+    "test:tarball": "vp pack && vp test run --project tarball",
+    "verify": "pnpm check && pnpm test && pnpm check:pack && pnpm check:size && pnpm test:tarball"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@types/node": "^26.6.12",
+    "publint": "^0.3.25",
+    "rolldown": "^1.5.1",
+    "typescript": "^7.1.2",
+    "vite-plus": "^1.11.1"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

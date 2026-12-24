@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "declaration": false,
+    "isolatedDeclarations": false
+  },
+  "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test"],
+  "exclude": ["tests/tarball/fixtures"]
+}

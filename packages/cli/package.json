@@ -1,0 +1,26 @@
+{
+  "name": "@cropskit/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Doctor and local-chain CLI for cropskit apps.",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  }
+}
