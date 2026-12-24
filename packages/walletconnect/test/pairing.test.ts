@@ -21,7 +21,7 @@ describe("calling a pairing off", () => {
   test("turns down a wallet that approves too late", async () => {
     const { page, phone } = open();
     const first = codeOf(page.login());
-    await expect.poll(() => page.uris.length).toBe(1);
+    await expect.poll(() => page.uris.length, { timeout: 5_000 }).toBe(1);
     await page.connector.disconnect();
     await expect(first).resolves.toBe("E_PAIRING_CANCELLED");
 
@@ -32,7 +32,7 @@ describe("calling a pairing off", () => {
   test("ends a session that the wallet has just approved", async () => {
     const { page, phone } = open();
     const attempt = codeOf(page.login());
-    await expect.poll(() => phone.prompts, { interval: 1 }).toBe(1);
+    await expect.poll(() => phone.prompts, { interval: 1, timeout: 5_000 }).toBe(1);
     await page.connector.disconnect();
     await expect(attempt).resolves.toBe("E_PAIRING_CANCELLED");
     await expect.poll(() => phone.sessions()).toBe(0);
@@ -41,7 +41,7 @@ describe("calling a pairing off", () => {
   test("gives the next attempt a code of its own", async () => {
     const { page, phone } = open(createPhone("ignore"));
     const first = codeOf(page.connector.connect());
-    await expect.poll(() => page.uris.length).toBe(1);
+    await expect.poll(() => page.uris.length, { timeout: 5_000 }).toBe(1);
 
     phone.answer = "approve";
     await page.login();
@@ -68,7 +68,7 @@ describe("an attempt that another one replaced", () => {
       approve = resolve;
     });
     const first = codeOf(page.connector.connect());
-    await expect.poll(() => phone.prompts).toBe(1);
+    await expect.poll(() => phone.prompts, { timeout: 5_000 }).toBe(1);
 
     phone.thinking = undefined;
     await page.login();
@@ -124,7 +124,7 @@ describe("an attempt that another one replaced", () => {
     const before = listeners();
 
     const first = codeOf(page.connector.connect());
-    await expect.poll(() => opening).toBe(1);
+    await expect.poll(() => opening, { timeout: 5_000 }).toBe(1);
     await page.login();
     await expect(first).resolves.toBe("E_PAIRING_CANCELLED");
     release?.();

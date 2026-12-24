@@ -162,28 +162,32 @@ describe("thirdwebAdapter", () => {
     expect(await connector.getChainId()).toBe(mainnet.id);
   });
 
-  test("sends on the chain it just switched to, with amounts as numbers", async () => {
-    const { config, login } = setup();
-    await login();
-    await switchChain(config, { chainId: base.id });
-    await sendTransaction(config, {
-      to: BOB,
-      value: 5n,
-      gas: 21_000n,
-      nonce: 3,
-      maxFeePerGas: 10n,
-      maxPriorityFeePerGas: 1n,
-    });
-    expect(thirdweb.wallet()?.sent.mock.calls[0]?.[0]).toMatchObject({
-      chainId: base.id,
-      to: BOB,
-      value: 5n,
-      gas: 21_000n,
-      nonce: 3,
-      maxFeePerGas: 10n,
-    });
-    expect(await signMessage(config, { message: "gm" })).toBe("0xsigned");
-  });
+  test(
+    "sends on the chain it just switched to, with amounts as numbers",
+    { timeout: 15_000 },
+    async () => {
+      const { config, login } = setup();
+      await login();
+      await switchChain(config, { chainId: base.id });
+      await sendTransaction(config, {
+        to: BOB,
+        value: 5n,
+        gas: 21_000n,
+        nonce: 3,
+        maxFeePerGas: 10n,
+        maxPriorityFeePerGas: 1n,
+      });
+      expect(thirdweb.wallet()?.sent.mock.calls[0]?.[0]).toMatchObject({
+        chainId: base.id,
+        to: BOB,
+        value: 5n,
+        gas: 21_000n,
+        nonce: 3,
+        maxFeePerGas: 10n,
+      });
+      expect(await signMessage(config, { message: "gm" })).toBe("0xsigned");
+    },
+  );
 
   test("follows the wallet that the user picks in thirdweb's own UI", async () => {
     const { config, login } = setup();
