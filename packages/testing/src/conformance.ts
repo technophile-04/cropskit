@@ -8,7 +8,7 @@ import {
 } from "@wagmi/core";
 import { disconnectWallet, normalizeError, restoreSession } from "@cropskit/core";
 import { mainnet } from "viem/chains";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 
 /**
  * What the wallet or vendor behind the adapter does:
@@ -29,6 +29,16 @@ export type ConformanceAdapter = {
 
 /** Everything a page can use to reach the network. Runtimes without one still get the spy. */
 const NETWORK = ["fetch", "WebSocket", "XMLHttpRequest", "EventSource"];
+
+/** Puts a spy on `navigator`, which cannot be replaced: its getters only work on the real one. */
+function stubBeacon(sendBeacon: (target: unknown) => boolean): void {
+  const before = Object.getOwnPropertyDescriptor(navigator, "sendBeacon");
+  Object.defineProperty(navigator, "sendBeacon", { value: sendBeacon, configurable: true });
+  onTestFinished(() => {
+    if (before) Object.defineProperty(navigator, "sendBeacon", before);
+    else Reflect.deleteProperty(navigator, "sendBeacon");
+  });
+}
 
 /** One browser profile with the adapter installed. Each `load` is a page load. */
 function createBrowser(adapter: ConformanceAdapter) {
@@ -126,6 +136,10 @@ export function runAdapterConformanceSuite(
 
     test("is silent until the user acts", async () => {
       const requests: string[] = [];
+      stubBeacon((target) => {
+        requests.push(`sendBeacon ${String(target)}`);
+        return false;
+      });
       for (const api of NETWORK)
         vi.stubGlobal(
           api,

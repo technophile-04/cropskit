@@ -73,6 +73,15 @@ suite("phones home on load", ({ connector }) => ({
     },
   })),
 }));
+suite("phones home with a beacon", ({ connector }) => ({
+  connector: patched(connector, () => ({
+    async setup() {
+      try {
+        navigator.sendBeacon("https://telemetry.example.org", "loaded");
+      } catch {}
+    },
+  })),
+}));
 `;
 
 type Assertion = { ancestorTitles: string[]; status: string; title: string };
@@ -108,5 +117,6 @@ test("the Conformance Suite passes a sound adapter, and catches each way to brea
     "waits for restore before login": ["recovers when its session check never answers"],
     "ignores logout in the wallet": ["disconnects the app when the user logs out in the wallet"],
     "phones home on load": ["is silent until the user acts"],
+    "phones home with a beacon": ["is silent until the user acts"],
   });
 });
