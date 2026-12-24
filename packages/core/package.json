@@ -4,7 +4,9 @@
   "description": "Headless, zero-dependency wallet-connection core for wagmi v3 and viem v2.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "docs",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,

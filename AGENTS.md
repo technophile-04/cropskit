@@ -23,7 +23,7 @@ Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
 
 `core` ← `react` ← `ui`. The adapters, `dev` and `testing` depend on `core` only. `ui` uses only what `core` and `react` export publicly, so any app can rebuild it.
 
-Packages marked `"private": true` are empty shells. The ticket that gives one its first public export also removes the flag.
+Packages marked `"private": true` are empty shells. The ticket that gives one its first public export also removes the flag and adds an `AGENTS.md` that ships in the tarball.
 
 ## Before you write
 
@@ -47,4 +47,6 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 - **`vp` is the toolchain.** It bundles Oxlint, Oxfmt, tsdown and Vitest. Import test helpers from `vite-plus/test` and lint-plugin helpers from `vite-plus/lint/plugins`.
 - **wagmi's own type errors are expected.** `scripts/check-types.ts` runs with `skipLibCheck: false` and tolerates errors only from the packages it names. Any other error is ours to fix.
 - **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would.
+- **Error text has one source.** Edit the catalog in `packages/core/src/errors.ts`, then run `pnpm test error-docs -u` to regenerate `packages/core/docs/errors.md`.
+- **Test against scripted wallets.** `@cropskit/testing` has a wallet for each failure we know of. Every adapter also runs its Conformance Suite.
 - **Guardrails are tested too.** When you change a script or lint rule, first add a case to `tests/guardrails` that fails.

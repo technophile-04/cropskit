@@ -1,15 +1,64 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, globSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { scratchDir } from "./scratch.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const read = (path: string): string => readFileSync(resolve(repo, path), "utf8");
 
-test("AGENTS.md stays within 8 KiB", () => {
-  expect(Buffer.byteLength(read("AGENTS.md"))).toBeLessThanOrEqual(8 * 1024);
+/** Typechecks files as an app would: against the packages' public entries, strictly. */
+function checkTypes(files: Record<string, string>): { output: string } {
+  const dir = scratchDir({
+    ...files,
+    "tsconfig.json": JSON.stringify({
+      extends: join(repo, "tsconfig.base.json"),
+      // wagmi's own declarations have errors; `scripts/check-types.ts` keeps an eye on those.
+      compilerOptions: { skipLibCheck: true, declaration: false, isolatedDeclarations: false },
+      include: ["."],
+    }),
+  });
+  mkdirSync(join(dir, "node_modules"));
+  symlinkSync(join(repo, "node_modules/@cropskit"), join(dir, "node_modules/@cropskit"));
+  for (const peer of ["@wagmi", "viem", "vitest"])
+    symlinkSync(join(repo, "packages/testing/node_modules", peer), join(dir, "node_modules", peer));
+  const { stdout, stderr } = spawnSync(join(repo, "node_modules/.bin/tsc"), ["-p", dir], {
+    encoding: "utf8",
+  });
+  return { output: stdout + stderr };
+}
+
+const packageGuides = globSync("packages/*/AGENTS.md", { cwd: repo });
+const guides = ["AGENTS.md", ...packageGuides];
+
+test.each(guides)("%s stays within 8 KiB", (doc) => {
+  expect(Buffer.byteLength(read(doc))).toBeLessThanOrEqual(8 * 1024);
 });
 
-describe.each(["AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md", "NON-GOALS.md", "README.md"])(
+test("every published package ships its AGENTS.md", () => {
+  const missing = globSync("packages/*/package.json", { cwd: repo }).filter((path) => {
+    const { private: isPrivate, files }: { private?: boolean; files: string[] } = JSON.parse(
+      read(path),
+    );
+    const guide = join(dirname(path), "AGENTS.md");
+    return !isPrivate && !(files.includes("AGENTS.md") && existsSync(resolve(repo, guide)));
+  });
+  expect(missing).toEqual([]);
+});
+
+test("every TypeScript example in the package guides compiles", () => {
+  const examples = packageGuides.flatMap((doc) =>
+    [...read(doc).matchAll(/```ts\n(.*?)```/gs)].map(([, source = ""], index) => [
+      `${doc.split("/")[1]}-${index}.ts`,
+      source,
+    ]),
+  );
+  expect(examples.length).toBeGreaterThan(0);
+  const { output } = checkTypes(Object.fromEntries(examples));
+  expect(output).toBe("");
+});
+
+describe.each([...guides, "CODING_STANDARDS.md", "CONTRIBUTING.md", "NON-GOALS.md", "README.md"])(
   "%s",
   (doc) => {
     test("has no file:line references, which rot on the next edit", () => {
@@ -20,7 +69,7 @@ describe.each(["AGENTS.md", "CODING_STANDARDS.md", "CONTRIBUTING.md", "NON-GOALS
       const links = [...read(doc).matchAll(/\]\((?!https?:|#)([^)#]+)/g)].map(
         ([, path = ""]) => path,
       );
-      expect(links.filter((path) => !existsSync(resolve(repo, path)))).toEqual([]);
+      expect(links.filter((path) => !existsSync(resolve(repo, dirname(doc), path)))).toEqual([]);
     });
   },
 );

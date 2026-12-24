@@ -17,7 +17,7 @@ An MIT-licensed wallet-connection library for Ethereum apps, built directly on `
 | `@cropskit/walletconnect`                                                | WalletConnect Pairing Transport                     |
 | `@cropskit/privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` | One adapter per vendor, each isolated from the rest |
 
-Only `core` has code so far. The other packages are empty shells.
+`core` and `testing` have code so far. The other packages are empty shells.
 
 ## Contributing
 

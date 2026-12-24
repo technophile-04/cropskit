@@ -4,7 +4,8 @@
   "description": "Hostile Wallet and Conformance Suite for testing wallet connections.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,
