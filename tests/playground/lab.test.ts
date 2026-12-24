@@ -54,11 +54,21 @@ async function openLab(onFinished: (cleanUp: () => Promise<void>) => void) {
 
 const slot = (demo: FrameLocator, name: string) => demo.locator(`[data-slot="${name}"]`);
 
+/** Runs in the page: whether something in `element` is wider than the room it has. */
+const isCut = (element: Element): boolean =>
+  [element, ...element.querySelectorAll("*")].some(
+    ({ scrollWidth, clientWidth, tagName }) =>
+      tagName !== "INPUT" && clientWidth > 1 && scrollWidth > clientWidth + 1,
+  );
+
 describe.concurrent("the Bug Lab", () => {
   test("restores one wallet out of three, and forgets it for good", async ({ onTestFinished }) => {
-    const { demo, press, says } = await openLab(onTestFinished);
+    const { page, demo, press, says } = await openLab(onTestFinished);
     await press("Restore three wallets");
-    await says("Pre-intent requests 0");
+    await page
+      .locator(".proof[data-ok=true]")
+      .filter({ hasText: "Pre-intent requests: 0" })
+      .waitFor();
     await says("Sessions 1");
     await says("connected / account");
     await slot(demo, "disconnect").click();
@@ -88,7 +98,7 @@ describe.concurrent("the Bug Lab", () => {
     const { demo, press, says } = await openLab(onTestFinished);
     await press("Lock wallet");
     await says("/ pending");
-    await slot(demo, "choose-wallet").click();
+    await slot(demo, "back").click();
     await says("/ picker");
     await press("Decline connection");
     await says("/ error");
@@ -101,13 +111,53 @@ describe.concurrent("the Bug Lab", () => {
     await press("Fail network switch");
     await demo.getByRole("alert").waitFor();
     const recipient = demo.getByLabel("Recipient");
-    await recipient.fill("mira.eth");
+    await recipient.fill("atg.eth");
     const input = await recipient.elementHandle();
     await demo.getByRole("button", { name: "Try again" }).click();
     await demo.getByRole("button", { name: "Review transfer" }).click();
-    expect(await input?.inputValue()).toBe("mira.eth");
+    expect(await input?.inputValue()).toBe("atg.eth");
     expect(await input?.isVisible()).toBe(true);
     await says("Sessions 1");
+  });
+
+  test("shows who a recipient is, whichever way the user names them", async ({
+    onTestFinished,
+  }) => {
+    const { demo, press, says } = await openLab(onTestFinished);
+    await press("Account");
+    await says("connected / account");
+    // The kit looks the avatar up by itself.
+    await slot(demo, "portrait").locator("img").waitFor();
+    await slot(demo, "network-button").click();
+    const testnets = demo.locator("[data-slot=switch]:has([data-testnet])");
+    expect(await testnets.allInnerTexts()).toEqual(["Sepolia"]);
+    await demo.getByRole("button", { name: "Close" }).click();
+
+    const recipient = demo.getByLabel("Recipient");
+    const pill = demo.locator(".pill");
+    await recipient.fill("atg.eth");
+    await pill.filter({ hasText: "0x34aA…fDF3" }).waitFor();
+    await recipient.fill("0x34aA3F359A9D614239015126635CE7732c18fDF3");
+    await pill.filter({ hasText: "austingriffith.eth" }).waitFor();
+    await recipient.fill("nobody.eth");
+    await demo.getByText("No address has this name.").waitFor();
+    await demo.getByRole("button", { name: "Me", exact: true }).click();
+    await pill.filter({ hasText: "0x34aA…fDF3" }).waitFor();
+    expect(await recipient.inputValue()).toBe("atg.eth");
+
+    await demo.getByText("Balance 1.5 ETH").waitFor();
+    await demo.getByRole("button", { name: "Max" }).click();
+    expect(await demo.getByLabel("Amount").inputValue()).toBe("1.5");
+  });
+
+  test("gets a user off a network that the app does not have", async ({ onTestFinished }) => {
+    const { demo, press, says } = await openLab(onTestFinished);
+    await press("Unsupported network");
+    await says("unsupported-chain / form");
+    await demo.getByRole("button", { name: "Switch network to review" }).waitFor();
+    await demo.getByRole("button", { name: "Switch to Ethereum" }).click();
+    await says("connected / form");
+    await demo.getByRole("button", { name: "Review transfer" }).waitFor();
   });
 
   test("pairs with a phone over the real SDK and an in-memory relay", async ({
@@ -126,8 +176,11 @@ describe.concurrent("the Bug Lab", () => {
     onTestFinished,
   }) => {
     const { demo, press } = await openLab(onTestFinished);
-    await demo.getByLabel("Recipient").fill("mira.eth");
+    await demo.getByLabel("Recipient").fill("atg.eth");
     for (const name of ["Try jade", "Dark", "320 px"]) await press(name);
+    // Everything fits, the resolved address included.
+    await demo.locator(".pill").waitFor();
+    expect(await demo.locator("form").evaluate(isCut)).toBe(false);
     const button = slot(demo, "connect-button");
     await check
       .poll(() => button.evaluate((element) => getComputedStyle(element).backgroundColor))
@@ -135,6 +188,6 @@ describe.concurrent("the Bug Lab", () => {
     await button.click();
     await demo.getByRole("link", { name: "Rainbow" }).click();
     await demo.getByText("Didn’t open?").waitFor();
-    expect(await demo.getByLabel("Recipient").inputValue()).toBe("mira.eth");
+    expect(await demo.getByLabel("Recipient").inputValue()).toBe("atg.eth");
   });
 });

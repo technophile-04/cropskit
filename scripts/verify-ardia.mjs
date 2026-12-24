@@ -75,14 +75,14 @@ async function drive(origin) {
       checks["one click disconnects"] = true;
     }),
     open("scenario=pending", async (page) => {
-      await slot(page, "choose-wallet").waitFor(patient);
+      await slot(page, "back").waitFor(patient);
       await shoot(page, "pending");
-      await slot(page, "choose-wallet").click();
+      await slot(page, "back").click();
       await slot(page, "wallet-option").click(patient);
-      checks["another wallet can be chosen while one hangs"] = true;
-      await slot(page, "cancel").click(patient);
+      checks["back leads to another wallet while one hangs"] = true;
+      await slot(page, "close").click(patient);
       await gone(page, "connect-modal");
-      checks["cancel closes the dialog"] = true;
+      checks["the dialog can be closed at any time"] = true;
     }),
     open("scenario=qr", async (page) => {
       await slot(page, "pairing-qr").waitFor(patient);

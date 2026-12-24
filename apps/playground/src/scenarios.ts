@@ -28,7 +28,12 @@ export const VIEWS = define({
   account: {
     label: "Account",
     clicks: [button],
-    note: "Copy, receive, switch network, disconnect.",
+    note: "atg.eth, whose avatar comes from its ENS record on a simulated chain.",
+  },
+  receive: {
+    label: "Receive",
+    clicks: [button, "receive"],
+    note: "A code with the address alone, which any phone wallet can scan. It never expires.",
   },
   network: {
     label: "Network",
@@ -58,12 +63,17 @@ export const BUGS = define({
   locked: {
     label: "Lock wallet",
     clicks: [button, "wallet-option"],
-    note: "The unlock prompt stays open. Cancel, or choose another wallet, at any time.",
+    note: "The unlock prompt stays open. Go back or close the dialog at any time.",
   },
   declined: {
     label: "Decline connection",
     clicks: [button, "wallet-option"],
     note: "Declined once. Try again asks the wallet afresh.",
+  },
+  unsupported: {
+    label: "Unsupported network",
+    clicks: [],
+    note: "The wallet is on Polygon, which this app does not have. One click gets it to Ethereum.",
   },
   switch: {
     label: "Fail network switch",

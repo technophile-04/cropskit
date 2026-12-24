@@ -10,7 +10,17 @@ import { createServer } from "vite-plus";
 
 const output = resolve(process.argv[2] ?? ".artifacts/screenshots");
 const ORIGIN = "http://127.0.0.1:5198";
-const VIEWS = "form connect pending error qr account network empty three hung duplicate".split(" ");
+/** What to look at: a scenario, then slots to click once it is there. */
+const VIEWS: Record<string, readonly [scenario: string, ...clicks: string[]]> = {
+  ...Object.fromEntries(
+    "form connect pending error qr account receive network unsupported empty three hung duplicate"
+      .split(" ")
+      .map((scenario) => [scenario, [scenario]] as const),
+  ),
+  "unsupported-account": ["unsupported", "connect-button"],
+  "networks-list": ["account", "network-button"],
+  recipient: ["form"],
+};
 const DEVICES = {
   desktop: { viewport: { width: 1024, height: 768 } },
   mobile: {
@@ -67,15 +77,17 @@ try {
   const schemes = ["light", "dark"] as const;
   const shots = schemes.flatMap((colorScheme) => [
     ...Object.entries(DEVICES).flatMap(([device, options]) =>
-      VIEWS.map((view) => async () => {
+      Object.entries(VIEWS).map(([view, [scenario, ...clicks]]) => async () => {
         await shoot(
           browser,
           `${view}-${device}-${colorScheme}`,
-          `/preview.html?scenario=${view}`,
+          `/preview.html?scenario=${scenario}`,
           { ...options, colorScheme },
           async (page) => {
             // The lab normally does this.
             await page.evaluate(`document.documentElement.className = "${colorScheme}"`);
+            for (const slot of clicks) await page.click(`[data-slot="${slot}"]:enabled`);
+            if (view === "recipient") await page.fill("[name=recipient]", "atg.eth");
           },
         );
       }),

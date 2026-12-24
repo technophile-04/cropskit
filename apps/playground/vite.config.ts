@@ -10,6 +10,7 @@ export default defineConfig({
     // Found while the page runs otherwise, which makes Vite reload it in the middle of a click.
     include: [
       "@walletconnect/universal-provider",
+      "viem/ens",
       "@cropskit/ui > @base-ui/react/dialog",
       "@cropskit/ui > @base-ui/react/popover",
     ],

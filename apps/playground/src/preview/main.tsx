@@ -3,10 +3,10 @@ import "./preview.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { custom } from "viem";
 import { createConfig, createStorage, http, WagmiProvider } from "wagmi";
 import { base, mainnet, sepolia } from "wagmi/chains";
 import { isScenario, SCENARIOS } from "../scenarios.ts";
+import { simulatedChain } from "./chain.ts";
 import { DemoApp } from "./demo-app.tsx";
 import { click, installLabControls, report } from "./lab-link.ts";
 import { type Memory, type Wallets, walletsFor } from "./wallets.ts";
@@ -49,12 +49,7 @@ if (!isBack) {
   if (wallets.recent !== undefined) await storage.setItem("recentConnectorId", wallets.recent);
 }
 
-/** Every account has 1.5 ETH, unless the wallets are real. */
-const chain = custom({
-  request: async ({ method }: { method: string }) =>
-    method === "eth_getBalance" ? "0x14d1120d7b160000" : "0x1",
-});
-const transport = isReal ? http() : chain;
+const transport = isReal ? http() : simulatedChain();
 const config = createConfig({
   chains: [mainnet, base, sepolia],
   transports: { [mainnet.id]: transport, [base.id]: transport, [sepolia.id]: transport },
@@ -73,7 +68,10 @@ createRoot(root).render(
   <StrictMode>
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
-        <DemoApp isKnownUser={scenario === "account"} />
+        <DemoApp
+          ensName={["account", "receive"].includes(scenario) ? "atg.eth" : undefined}
+          isSimulated={!isReal}
+        />
       </QueryClientProvider>
     </WagmiProvider>
   </StrictMode>,

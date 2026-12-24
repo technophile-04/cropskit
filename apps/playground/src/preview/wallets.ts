@@ -8,8 +8,9 @@ import {
 import { walletConnectWallet } from "@cropskit/walletconnect";
 import type { EIP1193Provider } from "viem";
 import { type CreateConnectorFn, injected } from "wagmi";
-import { base } from "wagmi/chains";
+import { base, polygon } from "wagmi/chains";
 import type { ScenarioId } from "../scenarios.ts";
+import { ATG } from "./chain.ts";
 
 const icon = (color: string, path: string): string =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -93,7 +94,7 @@ export function walletsFor(
   const installed = (options: MockWalletOptions): CreateConnectorFn => {
     const simulated = mockWallet(options);
     if (memory === "revoked") simulated.emitAccountsChanged([]);
-    if (memory === "approved") simulated.emitAccountsChanged([ACCOUNT]);
+    if (memory === "approved") simulated.emitAccountsChanged(options.accounts ?? [ACCOUNT]);
     return wallet(simulated, { group: "installed" });
   };
   const others = [
@@ -124,8 +125,14 @@ export function walletsFor(
     case "declined":
       return { connectors: [installed(declinesConnection()), ...others] };
     case "account":
+    case "receive":
       return {
-        connectors: [installed({ ...FERN, isAuthorized }), ...others],
+        connectors: [installed({ ...FERN, accounts: [ATG], isAuthorized }), ...others],
+        recent: "example.fern",
+      };
+    case "unsupported":
+      return {
+        connectors: [installed({ ...FERN, chainId: polygon.id, isAuthorized }), ...others],
         recent: "example.fern",
       };
     case "network":

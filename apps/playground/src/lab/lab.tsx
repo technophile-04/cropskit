@@ -69,6 +69,12 @@ export function Lab(): ReactNode {
           </svg>
           cropskit <span>/</span> <small>Bug Lab</small>
         </h1>
+        <p className="proof" data-ok={report?.requests === 0}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6zm-3 9 2 2 4-4" />
+          </svg>
+          Pre-intent requests: <output>{report?.requests ?? "…"}</output>
+        </p>
         <Choice
           label="Appearance"
           options={{ light: "Light", dark: "Dark" }}
@@ -114,9 +120,6 @@ export function Lab(): ReactNode {
           <iframe ref={frame} title="Demo app" src={addressOf(start)} onLoad={dress} />
         </div>
         <footer className="bar">
-          <p data-ok={report?.requests === 0}>
-            Pre-intent requests <output>{report?.requests ?? "…"}</output>
-          </p>
           <p>
             Sessions <output>{report?.sessions ?? "…"}</output>
           </p>
