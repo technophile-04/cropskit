@@ -8,18 +8,18 @@ export function recipientProblem(text: string, status: RecipientStatus): string 
     case "found":
       return undefined;
     case "looking":
-      return "Still looking up this name.";
+      return "Resolving ENS name…";
     case "missing":
-      return "No address has this name.";
+      return "ENS name not found.";
     case "failed":
-      return "The name could not be looked up. Paste the address instead.";
+      return "ENS lookup failed. Enter an address instead.";
     default:
-      if (!/^0x/i.test(typed)) return "Enter an ENS name or an address.";
+      if (!/^0x/i.test(typed)) return "Enter an ENS name or 0x address.";
       if (typed.length !== 42)
-        return `An address is 0x and 40 characters. This has ${typed.length - 2}.`;
+        return `Expected 40 hex characters after 0x (got ${typed.length - 2}).`;
       return isAddress(typed, { strict: false })
-        ? "This address has a typo: its checksum is wrong."
-        : "An address has only the digits 0–9 and a–f after 0x.";
+        ? "Invalid EIP-55 checksum."
+        : "Address must contain only hex characters (0–9, a–f) after 0x.";
   }
 }
 
@@ -27,13 +27,13 @@ export function recipientProblem(text: string, status: RecipientStatus): string 
 export function amountProblem(text: string, balance: bigint | undefined): string | undefined {
   const typed = text.trim();
   if (typed === "") return "Enter an amount.";
-  if (!/^(\d+\.?\d*|\.\d+)$/.test(typed)) return "Enter a positive number, such as 0.0001.";
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(typed)) return "Enter a positive amount, e.g. 0.0001.";
   // `parseEther` would round it.
-  if (/\.\d{19}/.test(typed)) return "ETH has at most 18 decimals.";
+  if (/\.\d{19}/.test(typed)) return "Maximum 18 decimal places for ETH.";
   const wei = parseEther(typed);
-  if (wei === 0n) return "Enter more than 0.";
+  if (wei === 0n) return "Amount must be greater than 0.";
   if (balance !== undefined && wei > balance)
-    return `That is more than your ${shortEther(balance)} ETH.`;
+    return `Exceeds available balance (${shortEther(balance)} ETH).`;
   return undefined;
 }
 

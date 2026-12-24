@@ -3,7 +3,7 @@ import { Figure } from "./Figure";
 
 export function MinimalSetupIllustration(): ReactNode {
   return (
-    <Figure label="ConnectButton plugs directly into your existing WagmiProvider, with no other wrapper.">
+    <Figure label="ConnectButton mounts directly inside your existing WagmiProvider with no extra wrapper context.">
       <g className="ck-setup" textAnchor="middle">
         <g stroke="var(--ck-line)">
           <path d="M38 42H22V188H38M362 42H378V188H362" />

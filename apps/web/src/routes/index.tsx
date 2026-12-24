@@ -7,14 +7,19 @@ import { Install } from "@/components/home/install";
 import { Playground } from "@/components/playground/playground";
 import { Site } from "@/components/site";
 
+const pageTitle = "cropskit — The modern wallet kit for Ethereum";
+const pageDescription =
+  "Solid wallet invariants, ownable UI, and agent-ready local tooling. Built directly on wagmi and viem.";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "cropskit: the modern wallet kit for Ethereum" },
-      {
-        name: "description",
-        content: "Minimal defaults, ownable UI, and agent-ready local tooling. For wagmi and viem.",
-      },
+      { title: pageTitle },
+      { name: "description", content: pageDescription },
+      { property: "og:title", content: pageTitle },
+      { property: "og:description", content: pageDescription },
+      { name: "twitter:title", content: pageTitle },
+      { name: "twitter:description", content: pageDescription },
     ],
   }),
   component: Home,

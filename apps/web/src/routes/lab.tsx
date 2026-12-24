@@ -4,14 +4,19 @@ import { NetworkSwitchIllustration, QrCraftIllustration } from "@/components/ill
 import { Lab } from "@/components/lab/lab";
 import { Site } from "@/components/site";
 
+const pageTitle = "Hostile Wallet Lab | cropskit";
+const pageDescription =
+  "Seven adversarial wallet scenarios exercised live against the real cropskit components and state machine.";
+
 export const Route = createFileRoute("/lab")({
   head: () => ({
     meta: [
-      { title: "Hostile Wallet lab | cropskit" },
-      {
-        name: "description",
-        content: "Seven wallets that misbehave, played live against the real cropskit components.",
-      },
+      { title: pageTitle },
+      { name: "description", content: pageDescription },
+      { property: "og:title", content: pageTitle },
+      { property: "og:description", content: pageDescription },
+      { name: "twitter:title", content: pageTitle },
+      { name: "twitter:description", content: pageDescription },
     ],
   }),
   component: LabPage,
@@ -19,13 +24,13 @@ export const Route = createFileRoute("/lab")({
 
 const details = [
   {
-    title: "The draft stays put",
-    text: "Changing network never unmounts your form. The amount and the recipient are still there after the switch.",
+    title: "Inline network switching",
+    text: "Switching chains never unmounts the form. The pending amount and recipient stay intact across the change.",
     illustration: <NetworkSwitchIllustration />,
   },
   {
-    title: "A code that is ready to scan",
-    text: "The pairing code keeps its size while it loads, so the dialog does not jump when it arrives.",
+    title: "Layout-stable QR pairing",
+    text: "The pairing frame reserves its exact dimensions while the relay warms, preventing modal layout shift on arrival.",
     illustration: <QrCraftIllustration />,
   },
 ];
@@ -35,11 +40,11 @@ function LabPage(): ReactNode {
     <Site>
       <header className="px-4 pt-14 pb-10 sm:px-8 lg:pt-20 lg:pb-14">
         <h1 className="text-[clamp(2.25rem,1.6rem+2.6vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance">
-          Hostile Wallet lab
+          Hostile Wallet Lab
         </h1>
         <p className="mt-4 max-w-[54ch] text-lg text-fd-muted-foreground text-pretty">
-          Seven wallets that misbehave, played against the real components. Your own wallets stay
-          out of it.
+          Seven adversarial wallet scenarios exercised live against the real components. Your
+          browser wallets stay untouched.
         </p>
       </header>
       <Lab />
@@ -61,7 +66,7 @@ function LabPage(): ReactNode {
       </section>
       <section className="seam flex flex-wrap items-center justify-between gap-x-8 gap-y-6 px-4 py-12 sm:px-8 lg:py-16">
         <h2 className="text-3xl font-semibold tracking-[-0.03em] text-balance sm:text-4xl">
-          Run them in your own tests.
+          Run the same hostile wallets in CI.
         </h2>
         <Link
           to="/docs/$"

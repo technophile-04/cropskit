@@ -21,7 +21,7 @@ export function Install(): ReactNode {
         id="install"
         className="max-w-[14ch] text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl"
       >
-        Add it to your app.
+        Install cropskit.
       </h2>
       <div className="min-w-0">
         <div className="flex gap-6" role="group" aria-label="Install with">
@@ -46,7 +46,7 @@ export function Install(): ReactNode {
           params={{ _splat: "" }}
           className="mt-4 inline-flex min-h-11 items-center font-medium underline decoration-fd-border underline-offset-[6px] hover:decoration-fd-foreground"
         >
-          Read the Docs →
+          Read the docs →
         </Link>
       </div>
     </section>

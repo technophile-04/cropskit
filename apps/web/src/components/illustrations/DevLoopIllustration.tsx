@@ -5,7 +5,7 @@ const loop = "M80 146V150L109 179H291L320 150V146";
 
 export function DevLoopIllustration(): ReactNode {
   return (
-    <Figure label="An agent follows AGENTS.md and uses cropskit dev to control the ephemeral devWallet signer on a local Anvil or Hardhat chain.">
+    <Figure label="Agents follow AGENTS.md and invoke cropskit dev to drive the ephemeral devWallet signer on Anvil or Hardhat.">
       <path d={loop} stroke="var(--ck-rule)" />
       <path d={loop} className="ck-flow" pathLength="100" stroke="var(--ck-violet)" />
       <path d="M320 68H80" stroke="var(--ck-rule)" />

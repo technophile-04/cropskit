@@ -121,8 +121,8 @@ export function OwnableUiIllustration({ mode }: { mode?: Mode } = {}): ReactNode
     <Figure
       label={
         source
-          ? "shadcn adds src/components/cropskit-connect.tsx to your app."
-          : `The same Connect wallet button in the ${view.title} style.`
+          ? "shadcn copies src/components/cropskit-connect.tsx directly into your repository."
+          : `The same Connect wallet button rendered in the ${view.title} preset.`
       }
       controls={
         mode === undefined &&

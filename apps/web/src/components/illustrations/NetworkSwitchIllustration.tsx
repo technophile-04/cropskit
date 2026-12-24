@@ -5,7 +5,7 @@ export function NetworkSwitchIllustration(): ReactNode {
   const [mainnet, setMainnet] = useState(false);
   return (
     <Figure
-      label={`The same 0.25 ETH transaction draft stays mounted while the network changes. Active network is ${mainnet ? "Ethereum Mainnet" : "Optimism"}.`}
+      label={`The 0.25 ETH transaction draft remains mounted during network switch. Active chain: ${mainnet ? "Ethereum Mainnet" : "Optimism"}.`}
       controls={
         <button type="button" onClick={() => setMainnet((value) => !value)}>
           Switch to {mainnet ? "Optimism" : "Ethereum Mainnet"}

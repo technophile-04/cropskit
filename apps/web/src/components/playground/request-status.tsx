@@ -62,9 +62,11 @@ export function RequestStatus({ state, isDemo, onStopWaiting }: Props): ReactNod
 function describe(state: RequestState, isDemo: boolean): ReactNode {
   switch (state.status) {
     case "idle":
-      return isDemo ? "A sandbox. No ETH moves." : "Your wallet asks you before anything happens.";
+      return isDemo
+        ? "Simulated wallet. No ETH leaves an account."
+        : "Requests require approval in your wallet.";
     case "waiting":
-      return "Check your wallet to approve or decline.";
+      return "Confirm or reject in your wallet.";
     case "signed":
       return (
         <>
@@ -72,17 +74,17 @@ function describe(state: RequestState, isDemo: boolean): ReactNode {
         </>
       );
     case "sent":
-      return "Sent. Waiting for the network to confirm it.";
+      return "Broadcast. Waiting for confirmation.";
     case "confirmed":
       return isDemo
-        ? "Confirmed, in a sandbox. No ETH moved."
+        ? "Confirmed in simulation. No ETH moved."
         : `Confirmed in block ${state.receipt.blockNumber}.`;
     case "unconfirmed":
-      return `Sent, but not confirmed. ${reasonOf(state.error)}`;
+      return `Broadcast, but not confirmed. ${reasonOf(state.error)}`;
     default: {
       const { code, message } = normalizeError(state.error);
       if (code === "E_USER_REJECTED")
-        return `You declined, so nothing was ${state.kind === "send" ? "sent" : "signed"}.`;
+        return `Request rejected. Nothing was ${state.kind === "send" ? "sent" : "signed"}.`;
       return code === "E_INTERNAL" ? reasonOf(state.error) : message;
     }
   }

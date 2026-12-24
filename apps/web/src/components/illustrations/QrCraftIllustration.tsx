@@ -93,8 +93,8 @@ export function QrCraftIllustration(): ReactNode {
     <Figure
       label={
         ready
-          ? "The demo QR fits exactly in the reserved space. Scanning returns demo text."
-          : "Hover warms the relay. Dots reserve the exact size of the pairing code."
+          ? "Demo QR fills the reserved frame without layout shift. Scanning returns static demo text."
+          : "Hover warms the relay. Placeholder dots reserve the exact QR dimensions."
       }
       controls={
         <button type="button" onClick={() => setReady((value) => !value)}>

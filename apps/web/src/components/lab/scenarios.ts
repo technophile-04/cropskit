@@ -36,95 +36,105 @@ const isUnsupported = ({ button }: Moment): boolean => button === "unsupported-c
 
 export const SCENARIOS = {
   hung: {
-    name: "Hung on reload",
+    name: "Hung authorization",
     wallet: "hungAuthorizedWallet",
     problem:
-      "The wallet you used last never says whether this site is still authorized. An app that waits for it never finishes loading.",
+      "The last-used wallet never resolves whether this origin is still authorized. Without a deadline, passive restore hangs indefinitely.",
     checks: [
-      { label: "Shows a placeholder while it asks", holds: some(isLoading) },
+      { label: "Projects loading state during restore", holds: some(isLoading) },
       {
-        label: "Gives up after 3 seconds and lists the wallets",
+        label: "Times out after 3s and opens the wallet list",
         holds: after(isLoading, isPicker),
       },
-      { label: "The same wallet can still connect", holds: after(isPicker, isConnected) },
+      { label: "Still connects when selected explicitly", holds: after(isPicker, isConnected) },
     ],
   },
   locked: {
-    name: "Locked",
+    name: "Locked extension",
     wallet: "lockedWallet",
     problem:
-      "The extension is locked. Its unlock prompt opens behind another window, and nobody answers it.",
+      "The extension is locked behind an unfocused unlock prompt and never responds to the connection request.",
     checks: [
-      { label: "Says that it is waiting", holds: some(isPending) },
-      { label: "After 4 seconds, hints at the hidden prompt", holds: some((m) => m.isDelayed) },
-      { label: "Back returns to the list", holds: after((m) => m.isDelayed, isPicker) },
+      { label: "Enters pending wait state", holds: some(isPending) },
+      { label: "Surfaces hidden-prompt hint after 4s", holds: some((m) => m.isDelayed) },
+      {
+        label: "Back returns cleanly to the wallet list",
+        holds: after((m) => m.isDelayed, isPicker),
+      },
     ],
   },
   rejecting: {
-    name: "Declined",
+    name: "Rejected request",
     wallet: "rejectingWallet",
-    problem: "The user says no, and the wallet answers with code 4001.",
+    problem:
+      "The user declines the connection prompt and the provider rejects with EIP-1193 error 4001.",
     checks: [
-      { label: "Asks once", holds: some(isPending) },
-      { label: "Names the reason", holds: some((m) => m.error === "E_USER_REJECTED") },
+      { label: "Submits a single connection request", holds: some(isPending) },
       {
-        label: "Try again asks the same wallet",
+        label: "Normalizes the error to E_USER_REJECTED",
+        holds: some((m) => m.error === "E_USER_REJECTED"),
+      },
+      {
+        label: "Retry targets the same wallet",
         holds: after((m) => m.error !== undefined, isPending),
       },
     ],
   },
   wrongChain: {
-    name: "Wrong network",
+    name: "Unsupported chain",
     wallet: "wrongChainWallet",
-    problem: "The wallet connects, but on a network that your app has never heard of.",
+    problem: "The wallet connects on a chain ID missing from your wagmi config.",
     checks: [
-      { label: "Connects, and says the network is not supported", holds: some(isUnsupported) },
-      { label: "Offers the right one", holds: some((m) => m.offersNetwork) },
-      { label: "Switches without a new connection", holds: after(isUnsupported, isConnected) },
+      { label: "Connects and flags unsupported-chain state", holds: some(isUnsupported) },
+      { label: "Prompts to switch to a configured chain", holds: some((m) => m.offersNetwork) },
+      { label: "Switches chain without reconnecting", holds: after(isUnsupported, isConnected) },
     ],
   },
   delayed: {
-    name: "Late to announce",
+    name: "Delayed discovery",
     wallet: "delayedDiscoveryWallet",
     problem:
-      "The extension announces itself over EIP-6963 a second and a half after the page loads.",
+      "The extension dispatches its EIP-6963 announcement 1.5 seconds after initial page load.",
     checks: [
-      { label: "Starts without any wallet", holds: some((m) => m.view === "empty") },
+      { label: "Renders empty state before announcement", holds: some((m) => m.view === "empty") },
       {
-        label: "Lists it as soon as it speaks up",
+        label: "Adds the wallet as soon as it announces",
         holds: after((m) => m.view === "empty", isPicker),
       },
-      { label: "Connects", holds: some(isConnected) },
+      { label: "Completes connection", holds: some(isConnected) },
     ],
   },
   capabilities: {
-    name: "Mixed capabilities",
+    name: "Scoped capabilities",
     wallet: "eip5792Wallet",
     problem:
-      "The wallet reports what it can do in two places: under 0x0 for every chain, and under 0x1 for Ethereum alone.",
+      "The wallet splits EIP-5792 capabilities across 0x0 (global) and 0x1 (Ethereum mainnet only).",
     checks: [
       { label: "Connects", holds: some(isConnected) },
-      { label: "Ethereum gets both answers", holds: some((m) => m.abilities === "both") },
-      { label: "Base does not get the one for Ethereum", holds: some((m) => m.isBaseApart) },
+      {
+        label: "Merges global and mainnet capabilities on Ethereum",
+        holds: some((m) => m.abilities === "both"),
+      },
+      { label: "Isolates mainnet-only capabilities from Base", holds: some((m) => m.isBaseApart) },
     ],
   },
   ghost: {
     name: "Ghost reconnect",
     wallet: "mockWallet",
     problem:
-      "Three wallets still trust this site. Plain reconnect() opens all three, and each Disconnect uncovers the next one.",
+      "Three extensions still authorize this origin. Unbounded reconnect() restores all three, so each disconnect reveals another session.",
     checks: [
       {
-        label: "Restores only the last one used",
+        label: "Restores only the last-used session",
         holds: (moments) =>
           moments.some(isConnected) && moments.every(({ sessions }) => sessions <= 1),
       },
       {
-        label: "One Disconnect ends it",
+        label: "Single Disconnect clears active sessions",
         holds: after(isConnected, (m) => m.button === "disconnected" && m.sessions === 0),
       },
       {
-        label: "No other wallet takes over",
+        label: "Prevents fallback to another wallet",
         holds: (moments) => {
           const last = moments.at(-1);
           return last?.isDone === true && last.button === "disconnected";

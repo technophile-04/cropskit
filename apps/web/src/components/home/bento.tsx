@@ -11,43 +11,48 @@ type Tile = { title: string; text: ReactNode; illustration: ReactNode };
 
 const tiles: readonly Tile[] = [
   {
-    title: "Zero setup ceremony",
+    title: "Single state store in wagmi",
     text: (
       <>
-        Drop in <code>{"<ConnectButton />"}</code> alongside your wagmi config. No extra providers
-        or wrapper layers.
+        Drop <code>{"<ConnectButton />"}</code> directly inside <code>WagmiProvider</code>. No
+        wrapper context, no duplicate state store.
       </>
     ),
     illustration: <MinimalSetupIllustration />,
   },
   {
-    title: "Own every pixel",
-    text: "Restyle with presets, or copy the components straight into your repo with shadcn.",
+    title: "Ownable, liquid UI",
+    text: (
+      <>
+        Theme with zero-specificity CSS tokens, build headless over <code>useConnectDialog</code>,
+        or copy component source into your repo via shadcn.
+      </>
+    ),
     illustration: <OwnableUiIllustration />,
   },
   {
-    title: "Every wallet, cleanly discovered",
+    title: "Deduplicated EIP-6963 discovery",
     text: (
       <>
-        Browser extensions, mobile pairing, and sign-in SDKs share one list — no{" "}
-        <code>window.ethereum</code> collisions.
+        Browser extensions, mobile relays, and auth adapters share one list—deduplicated by{" "}
+        <code>rdns</code> with zero <code>window.ethereum</code> collisions.
       </>
     ),
     illustration: <DiscoveryIllustration />,
   },
   {
-    title: "Built for local chains & agents",
+    title: "Deterministic local chain & agent loop",
     text: (
       <>
-        Test against Anvil or Hardhat with <code>devWallet</code> and <code>cropskit dev</code>,
-        plus <code>AGENTS.md</code> in every package.
+        Auto-approve on Anvil or Hardhat with <code>devWallet</code>, script the node with{" "}
+        <code>cropskit dev --json</code>, and verify edge cases with hostile wallets.
       </>
     ),
     illustration: <DevLoopIllustration />,
   },
   {
-    title: "Quiet until you click",
-    text: "Zero network calls, relays, or telemetry on page load. Everything stays idle until a user connects.",
+    title: "Zero pre-intent egress",
+    text: "Zero requests, relay sockets, or analytics beacons on page load. WalletConnect and vendor SDKs load only on user intent.",
     illustration: <QuietWireIllustration />,
   },
 ];

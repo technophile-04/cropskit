@@ -10,6 +10,9 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: appName },
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: appName },
+      { name: "twitter:card", content: "summary" },
     ],
     links: [
       { rel: "preload", href: fontUrl, as: "font", type: "font/woff2", crossOrigin: "anonymous" },

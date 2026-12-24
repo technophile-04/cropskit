@@ -129,7 +129,7 @@ function SharedSlot(): ReactNode {
         window.ethereum
       </text>
       <text x="200" y="226" textAnchor="middle">
-        One shared slot. The last wallet wins.
+        One shared slot. Last injector wins.
       </text>
     </>
   );
@@ -142,8 +142,8 @@ export function DiscoveryIllustration({ mode }: { mode?: Mode } = {}): ReactNode
     <Figure
       label={
         solved
-          ? "Each installed wallet announces itself through EIP-6963. The picker shows each wallet once and also accepts external wallets."
-          : "Three wallets overwrite one shared window.ethereum slot. Only the last wallet appears in the picker."
+          ? "Each installed extension announces over EIP-6963, deduplicated into one list alongside external adapters."
+          : "Multiple extensions overwrite window.ethereum. Only the last injector remains visible."
       }
       controls={
         mode === undefined && (

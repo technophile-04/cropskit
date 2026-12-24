@@ -8,7 +8,11 @@ export function QuietWireIllustration({ active }: { active?: boolean } = {}): Re
   const awake = active ?? sending;
   return (
     <Figure
-      label={awake ? "A click wakes the wallet transport." : "No requests are sent before a click."}
+      label={
+        awake
+          ? "User click initializes the wallet transport."
+          : "Zero network requests before user intent."
+      }
       controls={
         active === undefined && (
           <button type="button" onClick={() => setSending(true)}>
@@ -68,10 +72,10 @@ export function QuietWireIllustration({ active }: { active?: boolean } = {}): Re
         </g>
       )}
       <text className="ck-mono" x="200" y="33" textAnchor="middle" color="var(--ck-green)">
-        {awake ? "Wallet transport awake" : "0 idle requests · standby"}
+        {awake ? "Transport initialized" : "0 idle requests · standby"}
       </text>
       <text x="200" y="232" textAnchor="middle" color="var(--ck-muted)">
-        {awake ? "One connection request" : "Waiting for a click"}
+        {awake ? "Connection request sent" : "Idle until user intent"}
       </text>
     </Figure>
   );

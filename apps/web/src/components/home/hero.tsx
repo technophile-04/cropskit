@@ -21,7 +21,7 @@ export function Hero(): ReactNode {
           The modern wallet kit for Ethereum.
         </h1>
         <p className="mt-6 max-w-[42ch] text-lg text-fd-muted-foreground text-pretty">
-          Minimal defaults, ownable UI, and agent-ready local tooling.
+          Solid wallet invariants, ownable UI, and agent-ready local tooling.
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <Link
