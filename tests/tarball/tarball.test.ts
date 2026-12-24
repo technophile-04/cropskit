@@ -1,8 +1,6 @@
-import { execFile } from "node:child_process";
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { promisify } from "node:util";
+import { join } from "node:path";
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import {
@@ -13,9 +11,7 @@ import {
   serveStatic,
   visit,
 } from "./browser.ts";
-
-const repo = resolve(import.meta.dirname, "../..");
-const run = promisify(execFile);
+import { exec, packAll, pnpm, repo, run, TARBALLS } from "./pack.ts";
 
 /** SDKs an app must never receive unless it asks for them. */
 const VENDOR_SDKS =
@@ -77,9 +73,6 @@ const walletConnectApp: App = {
   vendor: "@walletconnect+",
 };
 
-/** The packages under test, packed the way they are published. */
-const PACKAGES = ["core", "react", "walletconnect"];
-
 let workDir: string;
 let version: string;
 let browser: Browser;
@@ -87,13 +80,7 @@ let extension: string;
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "cropskit-tarball-"));
-  await Promise.all(
-    PACKAGES.map((name) =>
-      run("pnpm", ["pack", "--out", join(workDir, `cropskit-${name}.tgz`)], {
-        cwd: join(repo, "packages", name),
-      }),
-    ),
-  );
+  await packAll(workDir);
   const { stdout } = await run("tar", [
     "-xzOf",
     join(workDir, "cropskit-core.tgz"),
@@ -108,30 +95,14 @@ afterAll(async () => {
   await rm(workDir, { recursive: true, force: true });
 });
 
-/** Runs a command from the repo root, so every app uses the repo's pinned pnpm. */
-async function exec(command: string, ...args: string[]): Promise<void> {
-  try {
-    await run(command, args, {
-      cwd: repo,
-      env: { ...process.env, CI: "1", NODE_ENV: undefined, NEXT_TELEMETRY_DISABLED: "1" },
-      maxBuffer: 64 * 1024 * 1024,
-    });
-  } catch (error) {
-    const report = error instanceof Error && "stdout" in error ? String(error.stdout) : "";
-    throw new Error(`${report}\n${String(error)}`, { cause: error });
-  }
-}
-
-const pnpm = (app: string, ...args: string[]): Promise<void> => exec("pnpm", "--dir", app, ...args);
+const fixture = (path: string): string => join(repo, "tests/tarball/fixtures", path);
 
 /** Copies an app out of the repo, installs the tarballs in it, builds it and typechecks it. */
 async function build({ name, fixtures, source, build: command, vendor }: App): Promise<string> {
   const app = join(workDir, name.replaceAll(/\W+/g, "-"));
-  const fixture = (path: string): string => join(repo, "tests/tarball/fixtures", path);
   for (const layer of fixtures) await cp(fixture(layer), app, { recursive: true });
   await cp(fixture("shared"), join(app, source), { recursive: true });
-  for (const tarball of PACKAGES.map((packed) => `cropskit-${packed}.tgz`))
-    await cp(join(workDir, tarball), join(app, tarball));
+  for (const tarball of TARBALLS) await cp(join(workDir, tarball), join(app, tarball));
 
   await pnpm(app, "install", "--no-frozen-lockfile");
   const installed = await readdir(join(app, "node_modules/.pnpm"));
@@ -158,7 +129,7 @@ async function serverRender(
 describe.concurrent("the packed tarballs", () => {
   test.for(apps)(
     "install, build, typecheck and connect a wallet in $name",
-    async (app, { onTestFinished }) => {
+    async (app, { expect: check, onTestFinished }) => {
       const url = await app.serve(await build(app), onTestFinished);
       const { page, complaints, statuses } = await visit(browser, url, extension, onTestFinished);
 
@@ -166,10 +137,11 @@ describe.concurrent("the packed tarballs", () => {
       await page.getByRole("button", { name: EXTENSION.name }).waitFor();
       expect(await statuses()).toEqual(["loading", "disconnected"]);
       // `injected()` is configured too, and has nothing to offer.
-      expect(await page.getByRole("button").count()).toBe(1);
+      const rows = page.locator("section > button:not([data-cropskit])");
+      expect(await rows.count()).toBe(1);
       expect(await page.locator(`[data-client-version="${version}"]`).count()).toBe(1);
 
-      // Our packages put nothing in the page: no wrapper around the app, and no styles.
+      // Our packages put no wrapper around the app, and no styles in the page but the stylesheet.
       expect(await page.locator("body > main > section, #root > main > section").count()).toBe(1);
       expect(await page.locator("style").count()).toBe(0);
 
@@ -198,6 +170,17 @@ describe.concurrent("the packed tarballs", () => {
       await page.reload();
       await page.getByRole("button", { name: EXTENSION.name }).waitFor();
       expect(await statuses()).toEqual(["loading", "disconnected"]);
+
+      // The kit, with its stylesheet from the tarball.
+      const kit = page.locator("[data-slot=connect-button]");
+      await check
+        .poll(() => kit.evaluate((node) => getComputedStyle(node).backgroundColor))
+        .toBe("rgb(80, 68, 200)");
+      await kit.click();
+      await page.getByRole("dialog").getByRole("button", { name: EXTENSION.name }).click();
+      await page.getByRole("button", { name: "0xf39F…2266 Ethereum" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
+      await page.getByRole("button", { name: "Connect wallet" }).waitFor();
 
       expect(complaints).toEqual([]);
     },

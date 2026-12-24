@@ -1,0 +1,8 @@
+# Marks the app as its own root and turns any missing peer into an install failure.
+strictPeerDependencies: true
+autoInstallPeers: false
+# `shadcn add` asks npm for these by name, and they are not published yet.
+overrides:
+  "@cropskit/core": file:./cropskit-core.tgz
+  "@cropskit/react": file:./cropskit-react.tgz
+  "@cropskit/ui": file:./cropskit-ui.tgz

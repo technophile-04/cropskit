@@ -61,7 +61,11 @@ export async function serve(
 
 /** Serves files the way a static host or an IPFS gateway does. */
 export async function serveStatic(dir: string, onFinished: OnFinished): Promise<string> {
-  const types: Record<string, string> = { html: "text/html", js: "text/javascript" };
+  const types: Record<string, string> = {
+    html: "text/html",
+    js: "text/javascript",
+    css: "text/css",
+  };
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
     const file = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
@@ -144,6 +148,13 @@ export async function visit(
   page.on("request", (request) => {
     if (/^https?:/.test(request.url()) && !request.url().startsWith(url))
       complaints.push(`request to ${request.url()}`);
+  });
+  // The strictest style policy there is: no `<style>` tags and no `style` attributes in HTML. What
+  // breaks it ends up in the console.
+  await page.route(url, async (route) => {
+    const response = await route.fetch();
+    const headers = { ...response.headers(), "content-security-policy": "style-src 'self'" };
+    await route.fulfill({ response, headers });
   });
   await page.goto(url);
   return { page, complaints, statuses: () => page.evaluate("window.statuses") };

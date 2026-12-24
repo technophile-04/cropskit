@@ -5,7 +5,7 @@ import { settled } from "./app.tsx";
 /** Reads the QR code off the screen, the way a phone's camera does. */
 export async function scan(element: HTMLElement): Promise<string | undefined> {
   await settled();
-  const { base64 } = await page.elementLocator(element).screenshot({ base64: true });
+  const base64 = await page.elementLocator(element).screenshot({ save: false });
   const image = new Image();
   image.src = `data:image/png;base64,${base64}`;
   await image.decode();

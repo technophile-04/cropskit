@@ -59,4 +59,4 @@ Select these in tests and CSS. Anything else may change.
 - `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.
 - `data-group` on groups of wallets, and `data-availability` on wallets.
 
-It works under `style-src 'self'`. Blocks to copy and edit instead are in the project's shadcn registry; they use the same hooks and slots.
+It works under `style-src 'self'`. Blocks to copy and edit instead are in the project's shadcn registry; they use the same hooks and slots, but not `data-cropskit`, so this stylesheet leaves them alone.

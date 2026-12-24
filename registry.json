@@ -1,0 +1,57 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "cropskit",
+  "homepage": "https://www.npmjs.com/package/@cropskit/ui",
+  "items": [
+    {
+      "name": "cropskit-connect",
+      "type": "registry:block",
+      "title": "Connect wallet",
+      "description": "A connect button, dialog and account popover to own and edit, on the cropskit hooks.",
+      "dependencies": ["@cropskit/core", "@cropskit/react", "lucide-react", "viem@^2", "wagmi@^3"],
+      "registryDependencies": ["button", "dialog", "popover", "separator", "skeleton"],
+      "files": [
+        {
+          "path": "registry/cropskit-connect.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-connect.tsx"
+        },
+        {
+          "path": "registry/cropskit-account.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-account.tsx"
+        },
+        {
+          "path": "registry/cropskit-network.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-network.tsx"
+        },
+        {
+          "path": "packages/ui/src/blockie.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-blockie.tsx"
+        },
+        {
+          "path": "packages/ui/src/qr-code.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-qr.tsx"
+        }
+      ]
+    },
+    {
+      "name": "cropskit-network",
+      "type": "registry:block",
+      "title": "Network switcher",
+      "description": "Asks for the network that a form needs, and leaves the form alone.",
+      "dependencies": ["@cropskit/core", "@cropskit/react", "lucide-react", "viem@^2", "wagmi@^3"],
+      "registryDependencies": ["button"],
+      "files": [
+        {
+          "path": "registry/cropskit-network.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-network.tsx"
+        }
+      ]
+    }
+  ]
+}

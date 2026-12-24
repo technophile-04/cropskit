@@ -5,6 +5,7 @@
   "dependencies": {
     "@cropskit/core": "file:./cropskit-core.tgz",
     "@cropskit/react": "file:./cropskit-react.tgz",
+    "@cropskit/ui": "file:./cropskit-ui.tgz",
     "@tanstack/react-query": "5.108.9",
     "next": "16.5.3",
     "react": "19.3.1",

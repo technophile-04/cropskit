@@ -7,7 +7,8 @@ export default defineConfig({
     ignorePatterns: ["docs/adr/**", "GLOSSARY.md"],
   },
   lint: {
-    ignorePatterns: ["dist/**", "tests/tarball/fixtures/**"],
+    // The blocks import from the app they get copied into. A test compiles them there.
+    ignorePatterns: ["dist/**", "tests/tarball/fixtures/**", "registry/**"],
     options: { typeAware: true, typeCheck: true },
     jsPlugins: ["./tooling/oxlint/core-purity.ts"],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],

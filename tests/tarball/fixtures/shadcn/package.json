@@ -1,0 +1,30 @@
+{
+  "name": "fixture-shadcn",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@cropskit/core": "file:./cropskit-core.tgz",
+    "@cropskit/react": "file:./cropskit-react.tgz",
+    "@cropskit/ui": "file:./cropskit-ui.tgz",
+    "@tanstack/react-query": "5.108.9",
+    "class-variance-authority": "0.7.1",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "shadcn": "4.24.1",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.5.0",
+    "viem": "2.58.15",
+    "wagmi": "3.7.12"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  },
+  "packageManager": "pnpm@12.30.1"
+}

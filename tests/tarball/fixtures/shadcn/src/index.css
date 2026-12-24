@@ -1,0 +1,49 @@
+/* Before Tailwind, so that its reset does not win over the kit. */
+@layer theme, base, cropskit, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@cropskit/ui/styles.css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+}
+
+/* The app's own theme, which both the kit and the blocks have to pick up. */
+:root {
+  color-scheme: light;
+  --background: rgb(253, 251, 247);
+  --foreground: rgb(28, 25, 23);
+  --popover: rgb(255, 253, 250);
+  --popover-foreground: rgb(28, 25, 23);
+  --primary: rgb(154, 52, 18);
+  --primary-foreground: rgb(255, 247, 237);
+  --muted: rgb(245, 240, 232);
+  --muted-foreground: rgb(87, 83, 78);
+  --destructive: rgb(185, 28, 28);
+  --border: rgb(231, 225, 215);
+  --input: rgb(231, 225, 215);
+  --ring: rgb(154, 52, 18);
+  --radius: 3px;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
