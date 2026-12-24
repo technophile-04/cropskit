@@ -23,10 +23,12 @@ type ConnectedWallet = Extract<WalletState, { address: unknown }>;
 export function NetworkSwitcher({ chainId }: NetworkSwitcherProps): ReactNode {
   const wallet = useWallet();
   if (!("address" in wallet)) return null;
+  // Starts over for another account, which has nothing to do with what the last one said.
+  const { address } = wallet;
   return chainId === undefined ? (
-    <NetworkList wallet={wallet} />
+    <NetworkList key={address} wallet={wallet} />
   ) : (
-    <NetworkNotice wallet={wallet} chainId={chainId} />
+    <NetworkNotice key={address} wallet={wallet} chainId={chainId} />
   );
 }
 

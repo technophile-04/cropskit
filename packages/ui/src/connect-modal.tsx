@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { CropsKitErrorCode } from "@cropskit/core";
+import { warmUp } from "@cropskit/core/pairing";
 import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
@@ -18,7 +19,7 @@ import {
   useState,
 } from "react";
 import { CopyButton } from "./copy-button.tsx";
-import { Icon, Picture, WalletIcon } from "./icon.tsx";
+import { Icon, WalletIcon } from "./icon.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { Notice, Panel, type PortalContainer } from "./surface.tsx";
 
@@ -109,20 +110,17 @@ function screenOf(view: ConnectView): string {
 
 /** Failures that the user can do something about, in their words. */
 const ADVICE: Partial<
-  Record<CropsKitErrorCode, { title: string; status: (wallet: string) => string }>
+  Record<CropsKitErrorCode, (wallet: string) => [title: string, status: string]>
 > = {
-  E_USER_REJECTED: {
-    title: "Connection declined",
-    status: () => "You declined the request. Try again when you’re ready.",
-  },
-  E_WALLET_LOCKED: {
-    title: "Unlock your wallet",
-    status: (wallet) => `Open ${wallet}, unlock it, then try again.`,
-  },
-  E_CONNECT_TIMEOUT: {
-    title: "Wallet didn’t respond",
-    status: (wallet) => `Open ${wallet} and check for an existing request.`,
-  },
+  E_USER_REJECTED: () => [
+    "Connection declined",
+    "You declined the request. Try again when you’re ready.",
+  ],
+  E_WALLET_LOCKED: (wallet) => ["Unlock your wallet", `Open ${wallet}, unlock it, then try again.`],
+  E_CONNECT_TIMEOUT: (wallet) => [
+    "Wallet didn’t respond",
+    `Open ${wallet} and check for an existing request.`,
+  ],
 };
 
 function titleOf(view: ConnectView): string {
@@ -137,8 +135,10 @@ function titleOf(view: ConnectView): string {
       return "Didn’t open?";
     case "expired":
       return "Pairing code expired";
+    case "empty":
+      return "No wallet found";
     case "error":
-      return ADVICE[view.error.code]?.title ?? "Couldn’t connect";
+      return ADVICE[view.error.code]?.(view.connector.name)[0] ?? "Couldn’t connect";
     case "connected":
       return "Connected";
     default:
@@ -159,14 +159,14 @@ function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
       return <Picker view={view} dialog={dialog} last={last} onLeave={onLeave} />;
     case "empty":
       return (
-        <>
-          <div data-slot="empty">
-            <Icon name="wallet" />
-            <p data-slot="status">No wallet found</p>
-            <p>Install a wallet in this browser, or open this page in your wallet’s browser.</p>
-          </div>
-          <Onboarding />
-        </>
+        <Notice icon={<Icon name="wallet" />}>
+          <p data-slot="status">
+            Install one in this browser, or open this page in your wallet’s browser.
+          </p>
+          <ExternalLink slot="get-wallet" href="https://ethereum.org/wallets/find-wallet/">
+            Get a wallet
+          </ExternalLink>
+        </Notice>
       );
     case "pending":
     case "error":
@@ -253,10 +253,16 @@ function Group({ group, children }: { group: WalletGroup; children: ReactNode })
   );
 }
 
-type OptionProps = { option: WalletOption; group: string; isLast: boolean; onChoose: () => void };
+type OptionProps = {
+  option: WalletOption;
+  group: string;
+  isLast: boolean;
+  onChoose: () => void;
+};
 
 function Option({ option, group, isLast, onChoose }: OptionProps): ReactNode {
   const { connector, isRecent } = option;
+  const warm = (): void => warmUp(connector);
   const pairs = connector.type === "pairing";
   return (
     <button
@@ -264,17 +270,11 @@ function Option({ option, group, isLast, onChoose }: OptionProps): ReactNode {
       data-slot={pairs ? "pairing-option" : "wallet-option"}
       data-availability={group === "installed" ? "installed" : "available"}
       data-return={isLast ? "" : undefined}
+      onPointerEnter={warm}
+      onFocus={warm}
       onClick={onChoose}
     >
-      {pairs ? (
-        <span data-slot="wallet-icon" aria-hidden="true">
-          <Picture src={connector.icon}>
-            <Icon name="qr" />
-          </Picture>
-        </span>
-      ) : (
-        <WalletIcon {...connector} />
-      )}
+      <WalletIcon {...connector}>{pairs && <Icon name="qr" />}</WalletIcon>
       <span data-slot="wallet-name">{pairs ? "Scan QR code" : connector.name}</span>
       {pairs && <span data-slot="wallet-hint">{connector.name}</span>}
       {isRecent && <span data-slot="recent">Recent</span>}
@@ -324,11 +324,24 @@ function Onboarding(): ReactNode {
   return (
     <p data-slot="onboarding">
       New to Ethereum?{" "}
-      <a href="https://ethereum.org/wallets/" target="_blank" rel="noreferrer">
-        Learn about wallets
-        <Icon name="external" />
-      </a>
+      <ExternalLink href="https://ethereum.org/wallets/">Learn about wallets</ExternalLink>
     </p>
+  );
+}
+
+type ExternalLinkProps = {
+  /** Makes it the main thing to do on this screen. */
+  slot?: string;
+  href: string;
+  children: ReactNode;
+};
+
+function ExternalLink({ slot, href, children }: ExternalLinkProps): ReactNode {
+  return (
+    <a data-slot={slot} data-primary={slot && ""} href={href} target="_blank" rel="noreferrer">
+      {children}
+      <Icon name="external" />
+    </a>
   );
 }
 
@@ -342,7 +355,7 @@ type AttemptProps = {
 function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNode {
   const { name } = view.connector;
   const error = view.name === "error" ? view.error : undefined;
-  const advice = error && ADVICE[error.code];
+  const advice = error && ADVICE[error.code]?.(name)[1];
   const isDelayed = view.name === "pending" && view.delayed;
   const waiting = isDelayed
     ? "Still waiting? Unlock your wallet and check for a hidden prompt."
@@ -354,7 +367,7 @@ function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNod
     >
       {error ? (
         <div key="failed" role="alert">
-          <p data-slot="status">{advice?.status(name) ?? error.message}</p>
+          <p data-slot="status">{advice ?? error.message}</p>
           {!advice && <p data-slot="remediation">{error.remediation}</p>}
         </div>
       ) : (
@@ -378,21 +391,14 @@ function Pairing({ view, isConnected = false }: PairingProps): ReactNode {
   const { connector, uri, expiresAt } = view;
   return (
     <div data-slot="notice">
-      {uri === undefined ? (
-        <div data-slot="qr-placeholder" role="status">
-          Preparing code…
-        </div>
-      ) : (
-        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
-          {isConnected ? <Icon name="check" /> : connector.icon && <WalletIcon {...connector} />}
-        </QrCode>
-      )}
+      <p data-visually-hidden="" role="status">
+        {!uri && "Preparing pairing code"}
+      </p>
+      <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+        {isConnected ? <Icon name="check" /> : connector.icon && <WalletIcon {...connector} />}
+      </QrCode>
       <p data-slot="status">Scan this code with the wallet on your phone.</p>
-      {(uri === undefined || expiresAt !== undefined) && (
-        <p data-slot="expiry">
-          Expires in {expiresAt === undefined ? "–:––" : <Countdown until={expiresAt} />}
-        </p>
-      )}
+      <p data-slot="expiry">{expiresAt !== undefined && <Countdown until={expiresAt} />}</p>
       <div data-slot="exits">
         <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">
           Copy link
@@ -410,8 +416,11 @@ function Countdown({ until }: { until: number }): ReactNode {
   }, []);
   const seconds = Math.max(0, Math.round((until - now) / 1_000));
   return (
-    <span role="timer">
-      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    <span>
+      Expires in{" "}
+      <span role="timer">
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      </span>
     </span>
   );
 }
@@ -436,10 +445,9 @@ function Handoff({ view, isConnected = false, dialog }: HandoffProps): ReactNode
           : "Approve the connection there, then come back to this page."}
       </p>
       {isStuck && installUrl !== undefined && (
-        <a data-slot="install" data-primary="" href={installUrl} target="_blank" rel="noreferrer">
+        <ExternalLink slot="install" href={installUrl}>
           Install {wallet.name}
-          <Icon name="external" />
-        </a>
+        </ExternalLink>
       )}
       <a
         data-slot="mobile-link"

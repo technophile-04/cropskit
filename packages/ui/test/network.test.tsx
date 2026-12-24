@@ -17,6 +17,7 @@ import {
 beforeEach(() => page.viewport(1024, 768));
 
 const button = (name: string | RegExp) => page.getByRole("button", { name });
+const BOB = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const declined = Object.assign(new Error("User rejected the request."), { code: 4001 });
 
 /** A wallet on Base whose user answers requests to switch when the test says so. */
@@ -172,6 +173,19 @@ describe("a form on another network than the wallet", () => {
     wallet.connector.emitChainChanged(base.id);
     await expect.element(page.getByText("You’re on Base")).toBeVisible();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  });
+
+  test("forgets what the last account said about a switch", async () => {
+    const wallet = walletOnBase();
+    const { expectUntouched } = await sendForm(wallet.connector);
+    await button("Switch to Ethereum").click();
+    await expect.poll(wallet.asked).toBe(1);
+    wallet.decline();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    wallet.connector.emitAccountsChanged([BOB]);
+    await expect.element(page.getByText("You’re on Base")).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    expectUntouched();
   });
 
   test("names no network that the app does not know", async () => {

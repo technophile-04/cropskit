@@ -224,10 +224,13 @@
     :where([data-slot="avatar"] img) {
       object-fit: cover;
     }
-    :where([data-slot="fingerprint"], [data-slot="full-address"], [role="timer"]) {
+    :where([data-slot="fingerprint"], [data-slot="full-address"]) {
       font-family: var(--_mono);
       font-variant-numeric: tabular-nums slashed-zero;
       unicode-bidi: isolate;
+    }
+    :where([role="timer"]) {
+      font-variant-numeric: tabular-nums;
     }
     :where([data-slot="chain-badge"]) {
       display: grid;
@@ -566,9 +569,6 @@
     :where([data-slot="onboarding"] [data-icon]) {
       inline-size: 14px;
     }
-    :where([data-slot="empty"] > [data-icon]) {
-      margin-block-end: 2px;
-    }
     :where([data-slot="empty"]) {
       display: grid;
       justify-items: center;
@@ -602,10 +602,10 @@
       position: relative;
       margin-block: 4px;
     }
-    :where([data-slot="notice-icon"]:has(> [data-icon="qr"])) {
+    :where([data-slot="notice-icon"]:has(> :is([data-icon="qr"], [data-icon="wallet"]))) {
       background: var(--_muted);
     }
-    :where([data-slot="notice-icon"] > [data-icon="qr"]) {
+    :where([data-slot="notice-icon"] > :is([data-icon="qr"], [data-icon="wallet"])) {
       inline-size: 28px;
       block-size: 28px;
     }
@@ -627,6 +627,15 @@
     }
     :where([data-slot="notice-icon"][data-outcome="failed"]) {
       animation: cropskit-shake 360ms ease-in-out;
+    }
+    /* The user changed their mind, which is nothing to be alarmed about. */
+    &:where([data-error-code="E_USER_REJECTED"]) {
+      :where([data-slot="notice-icon"]) {
+        animation: none;
+      }
+      :where([data-slot="progress"] rect + rect) {
+        stroke: var(--_line);
+      }
     }
     /* It worked. */
     :where([data-slot="notice-icon"] > [data-icon="check"], [data-slot="qr-badge"] > [data-icon]) {
@@ -687,10 +696,14 @@
       flex: none;
       inline-size: 100%;
     }
-    :where([data-primary]) {
+    /* Without a wallet in this browser, a phone is the best way in. */
+    :where([data-primary], [data-slot="empty"] ~ * [data-slot="pairing-option"]) {
       border-color: transparent;
       background: var(--_p);
       color: var(--_on);
+    }
+    :where([data-slot="empty"] ~ * [data-slot="wallet-hint"]) {
+      color: inherit;
     }
     :where([data-slot="pairing-qr"], [data-slot="qr-placeholder"], [data-slot="receive-qr"]) {
       display: grid;
@@ -711,9 +724,74 @@
       outline-offset: 4px;
       transition: outline-color 200ms var(--_out);
     }
-    :where([data-slot="qr-placeholder"]) {
-      background: var(--_muted);
-      color: var(--_dim);
+    /*
+     * The outline of a code until the relay sends one, on the grid of the usual one: 57 modules and
+     * a border of 4, so that its eyes stay where they are. Drawn without images, which a Content
+     * Security Policy could forbid.
+     */
+    :where([data-slot="qr-skeleton"]) {
+      --_eye: #dfe0e1;
+      --_dot: #dcdde1 80%, #0000;
+      position: relative;
+      grid-area: 1 / 1;
+      inline-size: calc(5700% / 65);
+      aspect-ratio: 1;
+      transition: opacity 160ms var(--_out);
+    }
+    :where([data-slot="qr-skeleton"])::before {
+      position: absolute;
+      inset: 0;
+      /* Room for the mark and the three eyes, then ten dots in every five by five modules. */
+      background:
+        linear-gradient(#fff 0 0) center / calc(1100% / 57) calc(1100% / 57) no-repeat,
+        linear-gradient(#fff 0 0) 0 0 / calc(800% / 57) calc(800% / 57) no-repeat,
+        linear-gradient(#fff 0 0) 100% 0 / calc(800% / 57) calc(800% / 57) no-repeat,
+        linear-gradient(#fff 0 0) 0 100% / calc(800% / 57) calc(800% / 57) no-repeat,
+        radial-gradient(7.6% 7.6% at 10% 10%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 70% 10%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 30% 30%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 90% 30%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 10% 50%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 50% 50%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 30% 70%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 70% 70%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 50% 90%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
+        radial-gradient(7.6% 7.6% at 90% 90%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57);
+      content: "";
+      animation: cropskit-pulse 1200ms ease-in-out infinite alternate;
+    }
+    :where([data-slot="qr-skeleton"] > i) {
+      position: absolute;
+      inset: 0 auto auto 0;
+      inline-size: calc(700% / 57);
+      aspect-ratio: 1;
+      border-radius: 36%;
+      background: var(--_eye);
+    }
+    :where([data-slot="qr-skeleton"] > i + i) {
+      inset: 0 0 auto auto;
+    }
+    :where([data-slot="qr-skeleton"] > i + i + i) {
+      inset: auto auto 0 0;
+    }
+    :where([data-slot="qr-skeleton"] > i)::before,
+    :where([data-slot="qr-skeleton"] > i)::after {
+      position: absolute;
+      inset: calc(100% / 7);
+      border-radius: 30%;
+      background: #fff;
+      content: "";
+    }
+    :where([data-slot="qr-skeleton"] > i)::after {
+      inset: calc(200% / 7);
+      border-radius: 17%;
+      background: var(--_eye);
+    }
+    :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"]) {
+      opacity: 0;
+    }
+    :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"])::before {
+      animation: none;
     }
     :where([data-slot="receive-qr"]) {
       inline-size: 196px;
@@ -726,10 +804,18 @@
       overflow: hidden;
       inline-size: 100%;
       border-radius: inherit;
-      transition: opacity 200ms var(--_out);
+      transition: opacity 220ms var(--_out);
+    }
+    /* There from the start, so that nothing moves once we know how long the code lasts. */
+    :where([data-slot="expiry"]) {
+      min-block-size: 1.1875rem;
+    }
+    :where([data-slot="expiry"] > span) {
+      transition: opacity 220ms var(--_out);
     }
     /* Smaller than the hole that the code leaves for it. */
     :where([data-slot="qr-badge"]) {
+      position: relative;
       display: grid;
       place-items: center;
       inline-size: 14%;
@@ -1009,6 +1095,7 @@
     }
     :where(
       [data-cropskit] [data-primary]:hover,
+      [data-cropskit] [data-slot="empty"] ~ * [data-slot="pairing-option"]:hover,
       [data-cropskit][data-slot="connect-button"][data-state="disconnected"]:hover
     ) {
       background: color-mix(in srgb, var(--_on) 7%, var(--_p));
@@ -1049,6 +1136,12 @@
     ) {
       opacity: 0;
       transform: scale(0.5);
+    }
+    :where(
+      [data-cropskit] [data-slot="pairing-qr"] > [data-slot="qr-modules"],
+      [data-cropskit] [data-slot="expiry"] > span
+    ) {
+      opacity: 0;
     }
     :where([data-cropskit][data-notice]) {
       grid-template-rows: 0fr;
@@ -1103,6 +1196,9 @@
         opacity 150ms linear,
         background-color 150ms linear,
         color 150ms linear;
+    }
+    :where([data-cropskit] [data-slot="qr-skeleton"])::before {
+      opacity: 0.75;
     }
     :where([data-cropskit] :is(button, a), button[data-cropskit]):where(:active),
     :where(

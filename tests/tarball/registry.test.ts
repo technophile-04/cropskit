@@ -11,6 +11,7 @@ let workDir: string;
 let browser: Browser;
 let extension: string;
 let phone: string;
+let stubborn: string;
 
 /** A phone on a network the app does not know, with one wallet for each way that connecting can go. */
 const PHONE = `import { lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
@@ -21,16 +22,26 @@ for (const wallet of [
   rejectingWallet({ rdns: "org.example.rejecting" }),
 ]) wallet.announce();`;
 
+/** Its user never wants another network, and picks the account in it with `pickAccount`. */
+const STUBBORN = `import { mockWallet } from "@cropskit/testing";
+const declined = Object.assign(new Error("User rejected the request."), { code: 4001 });
+const wallet = mockWallet({ name: "Stubborn", rdns: "org.example.stubborn",
+  onSwitchChain: () => Promise.reject(declined) });
+wallet.announce();
+window.pickAccount = (...accounts) => wallet.emitAccountsChanged(accounts);`;
+const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "cropskit-registry-"));
   await Promise.all([
     packAll(workDir),
     exec(shadcn, "build", "--output", join(workDir, "registry")),
   ]);
-  [browser, extension, phone] = await Promise.all([
+  [browser, extension, phone, stubborn] = await Promise.all([
     chromium.launch(),
     bundleExtension(),
     bundleExtension(PHONE),
+    bundleExtension(STUBBORN),
   ]);
 });
 afterAll(async () => {
@@ -52,6 +63,7 @@ async function build(style: string): Promise<string> {
   await cp(join(repo, "tests/tarball/fixtures/shadcn"), app, { recursive: true });
   const config = await readFile(join(app, "components.json"), "utf8");
   await writeFile(join(app, "components.json"), config.replace("base-nova", style));
+  await cp(join(repo, "packages/ui/test/ens.ts"), join(app, "src/ens.ts"));
   for (const tarball of TARBALLS) await cp(join(workDir, tarball), join(app, tarball));
   await pnpm(app, "install", "--no-frozen-lockfile");
   await exec(shadcn, "add", join(workDir, "registry/cropskit-connect.json"), "--yes", "--cwd", app);
@@ -199,4 +211,56 @@ describe.concurrent("the shadcn registry", () => {
       expect(complaints.filter((complaint) => !isScrollLock(complaint))).toEqual([]);
     },
   );
+
+  test("shows a name only to whom it belongs, the balance, and a link that works", async ({
+    onTestFinished,
+  }) => {
+    const url = await serveStatic(join(await appIn("base-nova"), "dist"), onTestFinished);
+    for (const owner of [EXTENSION.address, OTHER]) {
+      const { page } = await visit(browser, url, extension, onTestFinished);
+      await page.goto(`${url}?owner=${owner}`);
+      const block = page.locator("main");
+      const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
+      await block.getByRole("button", { name: "Connect wallet" }).click();
+      await slot("wallet-option").click();
+      await slot("connect-modal").waitFor({ state: "detached" });
+      const button = block.locator('[data-slot="connect-button"]');
+      await button.click();
+      await slot("balance").filter({ hasText: "1.5 ETH" }).waitFor();
+      await button
+        .locator('[data-slot="fingerprint"], [data-slot="ens"]')
+        .filter({ hasText: owner === OTHER ? "0xf39F…2266" : "alice.eth" })
+        .waitFor();
+      expect(await slot("explorer").getAttribute("href")).toBe(
+        `https://explorer.example/address/${EXTENSION.address}`,
+      );
+    }
+  });
+
+  test("forgets a declined switch once there is another account, or none", async ({
+    onTestFinished,
+  }) => {
+    const url = await serveStatic(join(await appIn("base-nova"), "dist"), onTestFinished);
+    const { page } = await visit(browser, url, stubborn, onTestFinished);
+    const block = page.locator("main");
+    const connect = async (): Promise<void> => {
+      await block.getByRole("button", { name: "Connect wallet" }).click();
+      await page.locator('[data-slot="wallet-option"]').click();
+      await page.locator('[data-slot="connect-modal"]').waitFor({ state: "detached" });
+    };
+    const decline = async (): Promise<void> => {
+      await block.getByRole("button", { name: "Switch to Base" }).click();
+      await block.getByText("Switch declined").waitFor();
+    };
+    await connect();
+    await decline();
+    await page.evaluate(`pickAccount("${OTHER}")`);
+    await block.getByText("0x7099…79C8").waitFor();
+    await block.getByText("You’re on Ethereum").waitFor({ timeout: 5_000 });
+    await decline();
+    await page.evaluate("pickAccount()");
+    await connect();
+    await block.getByText("You’re on Ethereum").waitFor({ timeout: 5_000 });
+    expect(await block.getByText("Switch declined").count()).toBe(0);
+  });
 });

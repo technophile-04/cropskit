@@ -4,10 +4,11 @@ import { ConnectButton as Kit } from "@cropskit/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createConfig, http, WagmiProvider } from "wagmi";
+import { createConfig, custom, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 import { ConnectButton } from "@/components/cropskit-connect";
 import { NetworkSwitcher } from "@/components/cropskit-network";
+import { ens } from "./ens";
 
 /** Nobody ever scans its codes, and they do not last. */
 const phone = pairingConnector({
@@ -29,11 +30,27 @@ const missing = {
   website: "https://missing.example/",
 };
 
+/** With `?owner=0x…`, a chain where every account claims `alice.eth`, which belongs to that one. */
+const owner = new URLSearchParams(location.search).get("owner");
+const hasNames = owner !== null;
+const names = ens({ claims: "alice.eth", owner: owner as `0x${string}` });
+const inMemory = custom({
+  request: async (request) =>
+    request.method === "eth_getBalance" ? "0x14d1120d7b160000" : names(request),
+});
+/** Some chains end the address of their explorer with a slash. */
+const ethereum = {
+  ...mainnet,
+  blockExplorers: { default: { name: "Explorer", url: "https://explorer.example/" } },
+};
+
 const config = createConfig({
-  chains: [mainnet, base],
+  chains: [ethereum, base],
   connectors: [phone],
+  // The chain in memory answers plain requests, not a multicall.
+  batch: { multicall: !hasNames },
   ssr: true,
-  transports: { [mainnet.id]: http(), [base.id]: http() },
+  transports: { [mainnet.id]: hasNames ? inMemory : http(), [base.id]: http() },
 });
 const queryClient = new QueryClient();
 const root = document.getElementById("root");
@@ -47,7 +64,7 @@ createRoot(root).render(
           <Kit mobileWallets={[missing]} />
         </header>
         <main>
-          <ConnectButton mobileWallets={[missing]} />
+          <ConnectButton mobileWallets={[missing]} resolveEns={hasNames} showBalance={hasNames} />
           <NetworkSwitcher chainId={base.id} />
         </main>
       </QueryClientProvider>

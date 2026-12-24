@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, KeyRound, LoaderCircle, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import type { Chain } from "viem";
 import { CHAIN_MARKS } from "@/components/cropskit-chain-marks";
 import { Button } from "@/components/ui/button";
@@ -112,8 +112,8 @@ export function WalletIcon({ name, icon }: { name: string; icon?: string | undef
 }
 
 type NoticeIconProps = {
-  /** Whether the user waits for this wallet, or what came of that. */
-  progress: "waiting" | "connected" | "failed" | undefined;
+  /** Whether the user waits for this wallet, or what came of that. A user may also say no. */
+  progress: "waiting" | "connected" | "failed" | "declined" | undefined;
   children: ReactNode;
 };
 
@@ -123,7 +123,9 @@ export function NoticeIcon({ progress, children }: NoticeIconProps) {
     <div
       className="relative mx-auto grid size-20 place-items-center *:data-[slot=wallet-icon]:size-12"
       data-slot="notice-icon"
-      data-outcome={progress === "waiting" ? undefined : progress}
+      data-outcome={
+        progress === "waiting" ? undefined : progress === "declined" ? "failed" : progress
+      }
     >
       {children}
       {progress === "waiting" && (
@@ -140,6 +142,41 @@ export function NoticeIcon({ progress, children }: NoticeIconProps) {
         <TriangleAlert className="absolute right-1 bottom-1 size-6 rounded-full bg-destructive p-1 text-background" />
       )}
     </div>
+  );
+}
+
+/** Where the three eyes of a code are, on a grid of 57 modules. That is the usual size of one. */
+const EYES = [
+  [0, 0],
+  [50, 0],
+  [0, 50],
+];
+/** Ten dots in every five by five modules. */
+const DOTS = [0, 3, 6, 9, 10, 12, 16, 18, 22, 24];
+
+/** A code in the making. Its eyes are where those of the real one will be. */
+export function QrOutline({ className }: { className: string }) {
+  const id = useId();
+  return (
+    <svg viewBox="-4 -4 65 65" className={className} aria-hidden="true">
+      <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse">
+        {DOTS.map((dot) => (
+          <circle key={dot} cx={(dot % 5) + 0.5} cy={Math.floor(dot / 5) + 0.5} r="0.35" />
+        ))}
+      </pattern>
+      <g className="animate-pulse fill-[#dcdde1] motion-reduce:animate-none">
+        <rect width="57" height="57" fill={`url(#${id})`} />
+      </g>
+      <rect x="23" y="23" width="11" height="11" className="fill-white" />
+      {EYES.map(([x = 0, y = 0]) => (
+        <g key={`${x} ${y}`} transform={`translate(${x} ${y})`} className="fill-[#dfe0e1]">
+          <rect x="-1" y="-1" width="9" height="9" className="fill-white" />
+          <rect width="7" height="7" rx="2.5" />
+          <rect x="1" y="1" width="5" height="5" rx="1.5" className="fill-white" />
+          <rect x="2" y="2" width="3" height="3" rx="0.5" />
+        </g>
+      ))}
+    </svg>
   );
 }
 

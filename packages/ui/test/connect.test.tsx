@@ -113,11 +113,21 @@ describe("connecting", () => {
   test("tells a user who has no wallet where to get one", async () => {
     render(<ConnectButton />);
     await connectButton.click();
-    await expect.element(page.getByText("No wallet found")).toBeVisible();
+    await expect.element(dialog).toHaveAccessibleName("No wallet found");
     expect(slot("connect-modal").dataset["view"]).toBe("empty");
-    await expect
-      .element(page.getByRole("link", { name: /Learn about wallets/ }))
-      .toHaveAttribute("href", "https://ethereum.org/wallets/");
+    const link = page.getByRole("link", { name: "Get a wallet" });
+    await expect.element(link).toHaveAttribute("href", "https://ethereum.org/wallets/find-wallet/");
+    expect(slot("get-wallet").dataset["primary"]).toBe("");
+    await expectAccessible();
+    await expectTouchable();
+  });
+
+  test("puts the phone first for a user without a wallet in this browser", async () => {
+    const mobile = phone();
+    render(<ConnectButton />, [mobile.connector]);
+    await connectButton.click();
+    await expect.element(page.getByText("No browser wallets found")).toBeVisible();
+    expect(getComputedStyle(slot("pairing-option")).backgroundColor).toBe("rgb(80, 68, 200)");
     await expectAccessible();
   });
 });
@@ -203,20 +213,26 @@ describe("from asking to an answer", () => {
     expect(seen).toEqual(["connected", "true", "connected"]);
   });
 
-  test("the same ring turns red when it says no", async () => {
-    render(<ConnectButton />, [
-      mockWallet({
-        connectDelayMs: 100,
-        failOnConnect: Object.assign(new Error("No"), { code: 4001 }),
-      }),
-    ]);
+  test.each([
+    { why: "breaks", code: 4900, title: "Couldn’t connect", isRed: true },
+    { why: "is declined", code: 4001, title: "Connection declined", isRed: false },
+  ])("the same ring settles when it $why", async ({ code, title, isRed }) => {
+    const failOnConnect = Object.assign(new Error("No"), { code });
+    render(<ConnectButton />, [mockWallet({ connectDelayMs: 100, failOnConnect })]);
     await connectButton.click();
     await row("Mock Wallet").click();
     await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
     const icon = slot("notice-icon");
-    await expect.element(dialog).toHaveAccessibleName("Connection declined");
+    await expect.element(dialog).toHaveAccessibleName(title);
     expect(slot("notice-icon")).toBe(icon);
     expect(icon.dataset["outcome"]).toBe("failed");
+    // Red and a shake are for what went wrong, not for a user who changed their mind.
+    expect(getComputedStyle(icon).animationName).toBe(isRed ? "cropskit-shake" : "none");
+    await settled();
+    const [line, ring] = icon.querySelectorAll("rect");
+    if (!line || !ring) throw new Error("There is no ring.");
+    const isCalm = getComputedStyle(ring).stroke === getComputedStyle(line).stroke;
+    expect(isCalm).toBe(!isRed);
   });
 
   test("the title stays where it is when a way back appears", async () => {
@@ -238,6 +254,7 @@ describe("a wallet on a phone", () => {
     render(<ConnectButton />, [
       pairingConnector({
         name: "Slow relay",
+        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
         transport: {
           id: "slow",
           connect: ({ onUri }) =>
@@ -249,15 +266,75 @@ describe("a wallet on a phone", () => {
     ]);
     await connectButton.click();
     await page.getByRole("button", { name: /Scan QR code/ }).click();
-    await expect.element(page.getByText("Preparing code…")).toBeVisible();
+    // A code in the making, from the very first frame: white, with its eyes and the wallet's mark.
+    const frame = slot("qr-placeholder");
+    for (const theme of ["light", "dark"]) {
+      document.documentElement.className = theme;
+      expect(getComputedStyle(frame).backgroundColor, theme).toBe("rgb(255, 255, 255)");
+    }
+    document.documentElement.className = "";
+    expect(frame.querySelectorAll("[data-slot=qr-skeleton] > i")).toHaveLength(3);
+    const mark = slot("qr-badge");
+    const { x, y, width, height } = mark.getBoundingClientRect();
+    expect(mark.contains(document.elementFromPoint(x + width / 2, y + height / 2))).toBe(true);
+    await expect.element(page.getByText("Preparing pairing code")).toBeInTheDocument();
+    expect(page.getByRole("img", { name: "Pairing QR code" }).query()).toBeNull();
     await expect.element(row("Copy link")).toBeDisabled();
-    await expect.element(page.getByText("Expires in –:––")).toBeVisible();
+    // Nothing is known about the time yet, so the line is there and says nothing.
+    expect(slot("expiry").textContent).toBe("");
     await expectAccessible();
     const before = await place("connect-modal");
     answer?.(`wc:1@2?expiryTimestamp=${Math.floor(Date.now() / 1_000) + 300}&symKey=abc`);
     await expect.element(row("Copy link")).toBeEnabled();
+    await expect.element(page.getByText(/^Expires in [45]:\d\d$/)).toBeVisible();
     expect(await place("connect-modal")).toEqual(before);
+    // The frame and the mark never left, so only the code itself fades in.
+    expect(slot("pairing-qr")).toBe(frame);
+    expect(slot("qr-badge")).toBe(mark);
+    expect(getComputedStyle(slot("qr-skeleton")).opacity).toBe("0");
+    expect(page.getByText("Preparing pairing code").query()).toBeNull();
   });
+
+  test("keeps the line for the time when a code does not say how long it lasts", async () => {
+    render(<ConnectButton />, [
+      pairingConnector({
+        name: "Timeless",
+        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
+        transport: {
+          id: "timeless",
+          connect: ({ onUri }) => new Promise(() => onUri("wc:1@2?symKey=abc")),
+        },
+      }),
+    ]);
+    await connectButton.click();
+    await page.getByRole("button", { name: /Scan QR code/ }).click();
+    await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
+    expect(slot("expiry").textContent).toBe("");
+    expect(slot("expiry").getBoundingClientRect().height).toBeGreaterThan(15);
+  });
+
+  test.each(["pointer", "keyboard"])(
+    "gets ready when a %s reaches it, and not before",
+    async (by) => {
+      const warm = vi.fn();
+      render(<ConnectButton />, [
+        mockWallet(),
+        pairingConnector({
+          name: "Phone",
+          transport: { id: "phone", warm, connect: () => new Promise(() => {}) },
+        }),
+      ]);
+      await connectButton.click();
+      const option = page.getByRole("button", { name: /Scan QR code/ });
+      await expect.element(option).toBeVisible();
+      await row("Mock Wallet").hover();
+      expect(warm).not.toHaveBeenCalled();
+      if (by === "pointer") await option.hover();
+      else slot("pairing-option").focus();
+      await vi.waitFor(() => expect(warm).toHaveBeenCalled());
+      expect(slot("connect-modal").dataset["view"]).toBe("picker");
+    },
+  );
 
   test("says so when the browser refuses to copy the link", async () => {
     const refusal = vi

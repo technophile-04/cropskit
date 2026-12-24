@@ -43,6 +43,8 @@ Props, all optional:
 
 `resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo. The networks most apps start with have their official one built in, gray for a testnet, and any other shows its initial.
 
+Pointing at or focusing `pairing-option` in the open dialog lets its connector get ready, so that the code shows at once. `@cropskit/walletconnect` then downloads its SDK and starts it. Before the user opens the dialog, nothing does.
+
 ## Theme
 
 These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, `--cropskit-radius`. The others are `--cropskit-` plus `background`, `foreground`, `popover`, `popover-foreground`, `muted`, `muted-foreground`, `border`, `ring`, `destructive`, `warning`, `success`, `backdrop`, `shadow`, `font-sans`, `font-mono`, `ease-out`, `ease-in-out`, `ease-drawer`.

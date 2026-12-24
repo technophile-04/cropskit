@@ -1,6 +1,6 @@
 "use client";
 
-import { CropsKitError, normalizeError } from "@cropskit/core";
+import { CropsKitError, normalizeError, type WalletState } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
 import { Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -21,8 +21,18 @@ type NetworkSwitcherProps = {
 const SWITCH_MS = 5 * 60_000;
 
 /** Asks the wallet to change network. Put it next to a form, so that what the user typed stays. */
-export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
+export function NetworkSwitcher(props: NetworkSwitcherProps) {
   const wallet = useWallet();
+  if (!("address" in wallet)) return null;
+  // Starts over for another account or wallet, which has nothing to do with what the last one said.
+  return <Switcher key={`${wallet.connector.uid} ${wallet.address}`} wallet={wallet} {...props} />;
+}
+
+type SwitcherProps = NetworkSwitcherProps & {
+  wallet: Extract<WalletState, { address: unknown }>;
+};
+
+function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
   const chains = useChains();
   const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
   const [isOverdue, setIsOverdue] = useState(false);
@@ -34,7 +44,6 @@ export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
       setIsOverdue(false);
     };
   }, [status, submittedAt]);
-  if (!("address" in wallet)) return null;
 
   const current = wallet.status === "connected" ? wallet.chain : undefined;
   if (chainId !== undefined && current?.id === chainId) return null;

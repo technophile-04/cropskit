@@ -11,6 +11,8 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Fragment, type RefObject, useRef, useState } from "react";
+import { formatUnits } from "viem";
+import { useBalance, useEnsAddress, useEnsAvatar, useEnsName } from "wagmi";
 import { Blockie } from "@/components/cropskit-blockie";
 import { NetworkSwitcher } from "@/components/cropskit-network";
 import { ChainLogo, CopyButton, Frame } from "@/components/cropskit-parts";
@@ -29,14 +31,52 @@ const TITLES: Record<View, string> = {
   network: "Switch network",
 };
 
-type AccountProps = { buttonRef: RefObject<HTMLButtonElement | null>; onConnect: () => void };
+export type AccountOptions = {
+  /** A name you already looked up. It is shown as it is, so check that it belongs to the address. */
+  ensName?: string;
+  /** An image you already looked up. */
+  ensAvatar?: string;
+  /** Looks the name and avatar up through your `wagmi` transport for Ethereum. Off by default. */
+  resolveEns?: boolean;
+  /** Reads the balance through your `wagmi` transport while the account is open. Off by default. */
+  showBalance?: boolean;
+};
+
+const MAINNET = 1;
+type Identity = { name: string | undefined; avatar: string | undefined };
+
+/** Who an address is. A name counts only if it points back at the address, as anyone can claim one. */
+function useIdentity(address: `0x${string}` | undefined, options: AccountOptions): Identity {
+  const { ensName, ensAvatar, resolveEns = false } = options;
+  const isWanted = resolveEns && address !== undefined && ensName === undefined;
+  const { data: claimed } = useEnsName({ address, chainId: MAINNET, query: { enabled: isWanted } });
+  const { data: owner } = useEnsAddress({
+    name: claimed ?? undefined,
+    chainId: MAINNET,
+    query: { enabled: isWanted && Boolean(claimed) },
+  });
+  const isProven = isWanted && owner?.toLowerCase() === address.toLowerCase();
+  const name = ensName ?? (isProven ? (claimed ?? undefined) : undefined);
+  const { data: avatar } = useEnsAvatar({
+    name,
+    chainId: MAINNET,
+    query: { enabled: resolveEns && name !== undefined && ensAvatar === undefined },
+  });
+  return { name, avatar: ensAvatar ?? avatar ?? undefined };
+}
+
+type AccountProps = AccountOptions & {
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onConnect: () => void;
+};
 
 /** The button in the page. It stays the same element, so the focus has somewhere to return to. */
-export function Account({ buttonRef, onConnect }: AccountProps) {
+export function Account({ buttonRef, onConnect, ...options }: AccountProps) {
   const wallet = useWallet();
   const [wantsOpen, setWantsOpen] = useState(false);
   const [view, setView] = useState<View>("account");
   const connected = "address" in wallet ? wallet : undefined;
+  const identity = useIdentity(connected?.address, options);
   if (wantsOpen && !connected) setWantsOpen(false);
   const titleRef = useRef<HTMLParagraphElement>(null);
   const goTo = (next: View) => {
@@ -70,10 +110,20 @@ export function Account({ buttonRef, onConnect }: AccountProps) {
       >
         {connected ? (
           <>
-            <Avatar address={connected.address} className="size-6 rounded-full" />
-            <span className="font-mono text-xs" data-slot="fingerprint">
-              {shorten(connected.address)}
-            </span>
+            <Avatar
+              address={connected.address}
+              src={identity.avatar}
+              className="size-6 rounded-full"
+            />
+            {identity.name === undefined ? (
+              <span className="font-mono text-xs" data-slot="fingerprint">
+                {shorten(connected.address)}
+              </span>
+            ) : (
+              <span className="max-w-40 truncate" data-slot="ens">
+                {identity.name}
+              </span>
+            )}
             <span
               className="flex items-center gap-1.5 text-xs text-muted-foreground"
               data-slot="chain-badge"
@@ -115,8 +165,17 @@ export function Account({ buttonRef, onConnect }: AccountProps) {
           {TITLES[view]}
         </p>
         <Frame>
-          {connected && view === "account" && <Overview wallet={connected} onView={goTo} />}
-          {connected && view === "receive" && <Receive address={connected.address} />}
+          {connected && view === "account" && (
+            <Overview
+              wallet={connected}
+              identity={identity}
+              showBalance={options.showBalance}
+              onView={goTo}
+            />
+          )}
+          {connected && view === "receive" && (
+            <Receive address={connected.address} avatar={identity.avatar} />
+          )}
           {view === "network" && <NetworkSwitcher onSwitched={() => goTo("account")} />}
         </Frame>
       </PopoverContent>
@@ -137,16 +196,26 @@ function ChainIcon({ wallet }: { wallet: Connected }) {
 
 const ROW = "h-11 justify-start gap-3 px-2";
 
-type OverviewProps = { wallet: Connected; onView: (view: View) => void };
+type OverviewProps = {
+  wallet: Connected;
+  identity: Identity;
+  showBalance: boolean | undefined;
+  onView: (view: View) => void;
+};
 
-function Overview({ wallet, onView }: OverviewProps) {
+function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
   const disconnect = useDisconnectWallet();
   const explorer =
     wallet.status === "connected" ? wallet.chain.blockExplorers?.default.url : undefined;
   return (
     <>
       <div className="flex flex-col items-center gap-1">
-        <Avatar address={wallet.address} className="size-16 rounded-2xl" />
+        <Avatar address={wallet.address} src={identity.avatar} className="size-16 rounded-2xl" />
+        {identity.name !== undefined && (
+          <p className="max-w-full truncate font-medium" data-slot="ens">
+            {identity.name}
+          </p>
+        )}
         <CopyButton
           slot="copy-address"
           text={wallet.address}
@@ -156,6 +225,9 @@ function Overview({ wallet, onView }: OverviewProps) {
           <span className="sr-only">Copy address </span>
           {shorten(wallet.address)}
         </CopyButton>
+        {showBalance && wallet.status === "connected" && (
+          <Balance address={wallet.address} chainId={wallet.chain.id} />
+        )}
         <Button
           variant="ghost"
           size="lg"
@@ -184,7 +256,7 @@ function Overview({ wallet, onView }: OverviewProps) {
         {explorer !== undefined && (
           <a
             className={buttonVariants({ variant: "ghost", size: "lg", className: ROW })}
-            href={`${explorer}/address/${wallet.address}`}
+            href={`${explorer.replace(/\/$/, "")}/address/${wallet.address}`}
             target="_blank"
             rel="noreferrer"
             data-slot="explorer"
@@ -209,15 +281,27 @@ function Overview({ wallet, onView }: OverviewProps) {
   );
 }
 
+function Balance({ address, chainId }: { address: `0x${string}`; chainId: number }) {
+  const { data, isError } = useBalance({ address, chainId });
+  const amount = data && Number(formatUnits(data.value, data.decimals));
+  return (
+    <p className="text-muted-foreground" data-slot="balance">
+      {amount !== undefined &&
+        `${amount.toLocaleString(undefined, { maximumSignificantDigits: 5 })} ${data?.symbol}`}
+      {amount === undefined && (isError ? "Balance unavailable" : "Loading balance…")}
+    </p>
+  );
+}
+
 /** Where each group of four digits starts, not counting the `0x` that goes with the first. */
 const GROUP_STARTS = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
 
-function Receive({ address }: { address: string }) {
+function Receive({ address, avatar }: { address: string; avatar: string | undefined }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
       <div className="size-48 rounded-xl border bg-white [&_[data-slot=qr-badge]]:size-[12%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=receive-qr]]:grid [&_[data-slot=receive-qr]]:place-items-center [&_[data-slot=receive-qr]>*]:[grid-area:1/1]">
         <QrCode slot="receive-qr" label="QR code of your address" text={address}>
-          <Avatar address={address} className="rounded-full" />
+          <Avatar address={address} src={avatar} className="rounded-full" />
         </QrCode>
       </div>
       <p className="max-w-56 font-mono text-xs select-all" data-slot="full-address">
@@ -236,13 +320,21 @@ function Receive({ address }: { address: string }) {
   );
 }
 
-function Avatar({ address, className }: { address: string; className: string }) {
+type AvatarProps = { address: string; src: string | undefined; className: string };
+
+function Avatar({ address, src, className }: AvatarProps) {
+  const [broken, setBroken] = useState<string>();
   return (
     <span
-      className={`${className} block shrink-0 overflow-hidden [&_svg]:size-full!`}
+      className={`${className} block shrink-0 overflow-hidden [&_svg]:size-full! [&>img]:size-full [&>img]:object-cover`}
       data-slot="avatar"
+      aria-hidden="true"
     >
-      <Blockie address={address} />
+      {src && src !== broken ? (
+        <img src={src} alt="" onError={() => setBroken(src)} />
+      ) : (
+        <Blockie address={address} />
+      )}
     </span>
   );
 }

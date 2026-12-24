@@ -1,6 +1,7 @@
 "use client";
 
 import type { CropsKitErrorCode } from "@cropskit/core";
+import { warmUp } from "@cropskit/core/pairing";
 import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
@@ -10,8 +11,8 @@ import {
 } from "@cropskit/react";
 import { ChevronLeft, QrCode as QrGlyph } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Account } from "@/components/cropskit-account";
-import { CopyButton, Frame, NoticeIcon, WalletIcon } from "@/components/cropskit-parts";
+import { Account, type AccountOptions } from "@/components/cropskit-account";
+import { CopyButton, Frame, NoticeIcon, QrOutline, WalletIcon } from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,13 +24,13 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type ConnectButtonProps = {
+type ConnectButtonProps = AccountOptions & {
   /** Wallet apps to open from a phone, such as entries of `@cropskit/walletconnect/catalog`. */
   mobileWallets?: readonly MobileWallet[];
 };
 
 /** Connects a wallet, then shows the account. */
-export function ConnectButton({ mobileWallets }: ConnectButtonProps) {
+export function ConnectButton({ mobileWallets, ...options }: ConnectButtonProps) {
   const wallet = useWallet();
   const dialog = useConnectDialog({ mobileWallets });
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -54,7 +55,7 @@ export function ConnectButton({ mobileWallets }: ConnectButtonProps) {
           <Skeleton className="h-2 w-24" data-slot="skeleton" />
         </Button>
       ) : (
-        <Account buttonRef={buttonRef} onConnect={() => dialog.setOpen(true)} />
+        <Account buttonRef={buttonRef} onConnect={() => dialog.setOpen(true)} {...options} />
       )}
       <ConnectDialog dialog={dialog} />
     </>
@@ -93,8 +94,8 @@ function describe(view: ConnectView): [title: string, text: string] {
   switch (view.name) {
     case "empty":
       return [
-        "Connect wallet",
-        "No wallet found. Install one in this browser, or open this page in your wallet’s browser.",
+        "No wallet found",
+        "Install one in this browser, or open this page in your wallet’s browser.",
       ];
     case "pending":
       return [
@@ -200,6 +201,7 @@ function Body({ view, dialog }: BodyProps) {
   const isConnected = view.name === "connected";
   const shown = isConnected ? view.from : view;
   const waiting = isConnected ? "connected" : "waiting";
+  const hasDeclined = shown.name === "error" && shown.error.code === "E_USER_REJECTED";
   switch (shown.name) {
     case "picker":
       return <Picker view={shown} dialog={dialog} />;
@@ -207,7 +209,9 @@ function Body({ view, dialog }: BodyProps) {
     case "error":
       return (
         <>
-          <NoticeIcon progress={shown.name === "error" ? "failed" : waiting}>
+          <NoticeIcon
+            progress={hasDeclined ? "declined" : shown.name === "error" ? "failed" : waiting}
+          >
             <WalletIcon {...shown.connector} />
           </NoticeIcon>
           {shown.name === "error" && (
@@ -229,7 +233,16 @@ function Body({ view, dialog }: BodyProps) {
     case "fallback":
       return <Handoff view={shown} progress={waiting} dialog={dialog} />;
     default:
-      return <Onboarding />;
+      return (
+        <Link
+          slot="get-wallet"
+          href="https://ethereum.org/wallets/find-wallet/"
+          isExternal
+          isPrimary
+        >
+          Get a wallet
+        </Link>
+      );
   }
 }
 
@@ -240,21 +253,26 @@ function Pairing({ view: { connector, uri, expiresAt }, isConnected }: PairingPr
   return (
     <>
       <div
-        className={`mx-auto grid aspect-square w-64 max-w-full rounded-xl border bg-white transition-opacity [&_[data-slot=pairing-qr]]:grid [&_[data-slot=pairing-qr]]:place-items-center [&_[data-slot=pairing-qr]>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full ${isConnected ? "opacity-20" : ""}`}
+        className={`mx-auto grid aspect-square w-64 max-w-full rounded-xl border bg-white transition-opacity *:[grid-area:1/1] [&>div]:relative [&>div]:grid [&>div]:place-items-center [&>div>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=qr-modules]]:animate-in [&_[data-slot=qr-modules]]:fade-in-0 [&_[data-slot=qr-modules]]:duration-220 motion-reduce:[&_[data-slot=qr-modules]]:animate-none ${isConnected ? "opacity-20" : ""}`}
       >
-        {uri === undefined ? (
-          <Skeleton className="size-full" data-slot="qr-placeholder" />
-        ) : (
-          <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
-            {connector.icon && <WalletIcon {...connector} />}
-          </QrCode>
-        )}
+        <QrOutline
+          className={`size-full transition-opacity duration-160 ${uri === undefined ? "" : "opacity-0"}`}
+        />
+        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+          {connector.icon && <WalletIcon {...connector} />}
+        </QrCode>
       </div>
-      {(uri === undefined || expiresAt !== undefined) && (
-        <p className="text-center text-xs text-muted-foreground" data-slot="expiry">
-          Expires in {expiresAt === undefined ? "–:––" : <Countdown until={expiresAt} />}
-        </p>
-      )}
+      <p role="status" className="sr-only">
+        {uri === undefined && "Preparing pairing code"}
+      </p>
+      {/* There from the start, so that nothing moves once we know how long the code lasts. */}
+      <p className="h-4 text-center text-xs text-muted-foreground" data-slot="expiry">
+        {expiresAt !== undefined && (
+          <span className="animate-in fade-in-0 duration-220 motion-reduce:animate-none">
+            Expires in <Countdown until={expiresAt} />
+          </span>
+        )}
+      </p>
       <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">
         Copy link
       </CopyButton>
@@ -330,8 +348,16 @@ const HEADINGS: Partial<Record<string, string>> = {
 type PickerProps = { view: ConnectView & { name: "picker" }; dialog: ConnectDialogState };
 
 function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
+  // A phone is then the best way in.
+  const isMissing =
+    links.length === 0 && !groups.some(({ group }) => group === "installed" || group === "other");
   return (
     <>
+      {isMissing && (
+        <p className="text-center text-muted-foreground" data-slot="empty">
+          No browser wallets found
+        </p>
+      )}
       {groups.map(({ group, wallets }) => (
         <div
           key={group}
@@ -373,14 +399,17 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
             ))}
           {wallets.map(({ connector, isRecent }) => {
             const pairs = connector.type === "pairing";
+            const warm = () => warmUp(connector);
             return (
               <Button
                 key={connector.uid}
-                variant="secondary"
+                variant={pairs && isMissing ? "default" : "secondary"}
                 size="lg"
                 className="h-14 justify-start gap-3 px-3"
                 data-slot={pairs ? "pairing-option" : "wallet-option"}
                 data-availability={group === "installed" ? "installed" : "available"}
+                onPointerEnter={warm}
+                onFocus={warm}
                 onClick={() => dialog.choose(connector)}
               >
                 {pairs && !connector.icon ? (
@@ -427,18 +456,22 @@ type LinkProps = {
   slot: string;
   href: string | undefined;
   isExternal?: boolean;
+  isPrimary?: boolean;
   onClick?: () => void;
   children: ReactNode;
 };
 
 /** A real link, because phones only open an app from one of those. */
-function Link({ slot, href, isExternal = false, onClick, children }: LinkProps) {
+function Link({ slot, href, isExternal, isPrimary, onClick, children }: LinkProps) {
+  const color = isPrimary
+    ? "bg-primary text-primary-foreground hover:bg-primary/90"
+    : "bg-secondary text-secondary-foreground hover:bg-secondary/80";
   return (
     <a
       href={href}
       target={isExternal ? "_blank" : undefined}
       rel={isExternal ? "noreferrer" : undefined}
-      className="flex min-h-11 items-center justify-center gap-3 rounded-lg bg-secondary px-3 font-medium has-[>[data-slot=wallet-icon]]:min-h-14 has-[>[data-slot=wallet-icon]]:justify-start text-secondary-foreground hover:bg-secondary/80 data-[availability=preparing]:opacity-50"
+      className={`flex min-h-11 items-center justify-center gap-3 rounded-lg px-3 font-medium has-[>[data-slot=wallet-icon]]:min-h-14 has-[>[data-slot=wallet-icon]]:justify-start data-[availability=preparing]:opacity-50 ${color}`}
       data-slot={slot}
       data-availability={href === undefined ? "preparing" : "available"}
       onClick={onClick}

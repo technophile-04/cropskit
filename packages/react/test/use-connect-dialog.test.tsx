@@ -130,7 +130,9 @@ describe("choosing a wallet", () => {
     const success = { name: "connected", from: { name: "pending", connector: { id: "mock" } } };
     expect(app.dialog().isOpen).toBe(true);
     expect(app.view()).toMatchObject(success);
-    await wait(400);
+    await wait(500);
+    expect(app.view()).toMatchObject(success);
+    await wait(50);
     expect(app.dialog().isOpen).toBe(false);
     expect(app.view()).toMatchObject(success);
 
