@@ -1,9 +1,10 @@
-import { normalizeError, type WalletState } from "@cropskit/core";
+import { CropsKitError, normalizeError, type WalletState } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useChains, useSwitchChain } from "wagmi";
 import { ChainLogo } from "./chain-logo.tsx";
 import { Icon, Progress } from "./icon.tsx";
+import { useElapsed } from "./use-elapsed.ts";
 
 export type NetworkSwitcherProps = {
   /**
@@ -29,17 +30,25 @@ export function NetworkSwitcher({ chainId }: NetworkSwitcherProps): ReactNode {
   );
 }
 
+/** When to stop waiting for the wallet. As long as a Connection Attempt gets. */
+const SWITCH_MS = 5 * 60_000;
+
 /** One request at a time to change network, and what became of it. */
 function useNetwork(wallet: ConnectedWallet) {
-  const { mutate, reset, variables, error, status } = useSwitchChain();
+  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
+  const isOverdue = useElapsed(status === "pending" && submittedAt, SWITCH_MS);
   const current = wallet.status === "connected" ? wallet.chain : undefined;
   const target = variables?.chainId;
   // The wallet has the last word: it may have moved without answering us.
-  const isWaiting = status === "pending" && target !== current?.id;
-  const failure = error && target !== current?.id ? normalizeError(error) : undefined;
+  const isUnmet = target !== current?.id;
+  const reason = isOverdue
+    ? new CropsKitError("E_CONNECT_TIMEOUT")
+    : error && normalizeError(error);
+  const failure = isUnmet ? reason : undefined;
+  const isWaiting = isUnmet && status === "pending" && !failure;
   const position = current ? "supported" : "unsupported";
   const state = isWaiting ? "pending" : failure ? "failed" : "idle";
-  const hasSwitched = status !== "idle" && target === current?.id;
+  const hasSwitched = status !== "idle" && !isUnmet;
 
   const root = useRef<HTMLDivElement>(null);
   const shownState = useRef(state);
@@ -61,6 +70,8 @@ function useNetwork(wallet: ConnectedWallet) {
     cancel: reset,
     attributes: {
       ref: root,
+      role: "group",
+      "aria-label": "Network",
       tabIndex: -1,
       "data-cropskit": "",
       "data-slot": "network-switcher",
@@ -77,15 +88,16 @@ const FOLD_MS = 200;
 
 /** Keeps the notice around while it folds away. */
 function useFolding(isMet: boolean): "open" | "folding" | "gone" {
-  const [stage, setStage] = useState<"open" | "folding" | "gone">(isMet ? "gone" : "open");
-  if (!isMet && stage !== "open") setStage("open");
-  if (isMet && stage === "open") setStage("folding");
-  useEffect(() => {
-    if (stage !== "folding") return undefined;
-    const timer = setTimeout(() => setStage("gone"), FOLD_MS);
-    return () => clearTimeout(timer);
-  }, [stage]);
-  return stage;
+  const [wasMet, setWasMet] = useState(isMet);
+  /** A new object each time that it starts to fold. */
+  const [fold, setFold] = useState<object>();
+  if (isMet !== wasMet) {
+    setWasMet(isMet);
+    setFold(isMet ? {} : undefined);
+  }
+  const isFolded = useElapsed(fold, FOLD_MS);
+  if (!isMet) return "open";
+  return fold && !isFolded ? "folding" : "gone";
 }
 
 type NoticeProps = { wallet: ConnectedWallet; chainId: number };
@@ -101,8 +113,6 @@ function NetworkNotice({ wallet, chainId }: NoticeProps): ReactNode {
       {...network.attributes}
       data-notice={stage}
       data-visually-hidden={stage === "gone" ? "" : undefined}
-      role="group"
-      aria-label="Network"
     >
       <div data-slot="notice-fold">
         <div data-slot="notice-body">
@@ -161,7 +171,7 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
   const { current, target, isWaiting, failure, attributes } = network;
   const chains = useChains();
   return (
-    <div {...attributes} role="group" aria-label="Network">
+    <div {...attributes}>
       {chains.map((chain) => {
         const isCurrent = chain.id === current?.id;
         return (

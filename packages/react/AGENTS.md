@@ -78,7 +78,7 @@ export function Wallet() {
 From `@cropskit/react/capabilities`:
 
 - `useCapabilities({ chainId })`: `atomic`, `hasPaymaster` and the raw `capabilities` once `ready`.
-- `useAtomicCalls()`: `batch`, `send({ calls })` and `reset()`. A `sent` batch has the `id` for `wagmi`'s `useWaitForCallsStatus`.
+- `useAtomicCalls({ timeoutMs })`: `batch`, `send({ calls })` and `reset()`. It gives up after 5 minutes unless told otherwise. A `sent` batch has the `id` for `wagmi`'s `useWaitForCallsStatus`.
 - `useDelegation({ chainId })`: whether the account runs a contract's code through EIP-7702.
 
 `useSiwe(adapter)` from `@cropskit/react/siwe` signs the user in with your server. Components that pass the same adapter share one session, so create it outside of them.

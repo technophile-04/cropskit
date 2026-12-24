@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Icon } from "./icon.tsx";
+import { useElapsed } from "./use-elapsed.ts";
 
 type Props = {
   slot: string;
@@ -16,12 +17,7 @@ type Props = {
 export function CopyButton({ slot, text, announcement, onRefused, children }: Props): ReactNode {
   /** A new object for each click, so that the last one decides how long it shows. */
   const [result, setResult] = useState<{ outcome: "copied" | "failed" }>();
-  useEffect(() => {
-    if (!result) return undefined;
-    const timer = setTimeout(() => setResult(undefined), 1_500);
-    return () => clearTimeout(timer);
-  }, [result]);
-  const outcome = result?.outcome;
+  const outcome = useElapsed(result, 1_500) ? undefined : result?.outcome;
 
   const copy = async (): Promise<void> => {
     if (text === undefined) return;

@@ -3,7 +3,7 @@ import { useAtomicCalls, useCapabilities, useDelegation } from "@cropskit/react/
 import { eip5792Wallet, mockWallet, type MockWallet } from "@cropskit/testing";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { connect, disconnect, switchConnection } from "wagmi/actions";
 import { mainnet, sepolia } from "wagmi/chains";
 import { type App, browser, deferred, find, Providers } from "./app.tsx";
@@ -100,6 +100,8 @@ describe("useCapabilities", () => {
   });
 });
 
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
 describe("useAtomicCalls", () => {
   const calls = [{ to: BOB }] as const;
   const atomic = { "0x0": { atomic: { status: "ready" } } };
@@ -157,6 +159,59 @@ describe("useAtomicCalls", () => {
     expect(result.current.batch).toEqual({ status: "idle" });
     await act(async () => approval.resolve({ id: "0x1" }));
     expect(result.current.batch).toEqual({ status: "idle" });
+  });
+
+  test("gives up on a wallet that says nothing, but not on what it did after all", async () => {
+    const approvals = [deferred<{ id: string }>(), deferred<{ id: string }>()];
+    let asked = 0;
+    const { result, use } = await open(
+      () => useAtomicCalls({ timeoutMs: 1_000 }),
+      mockWallet({
+        eip5792Capabilities: atomic,
+        answers: { wallet_sendCalls: () => approvals[asked++]?.promise },
+      }),
+    );
+    await use("mock");
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    act(() => result.current.send({ calls }));
+    await wait(999);
+    expect(result.current.batch).toEqual({ status: "pending" });
+    await wait(1);
+    expect(result.current.batch).toMatchObject({
+      status: "failed",
+      error: { code: "E_CONNECT_TIMEOUT" },
+    });
+    // Without this, a user who approves late would be told to send it all again.
+    await act(async () => approvals[0]?.resolve({ id: "0x1" }));
+    await wait(0);
+    expect(result.current.batch).toEqual({ status: "sent", id: "0x1" });
+
+    act(() => result.current.send({ calls }));
+    await wait(0);
+    await act(async () => approvals[1]?.resolve({ id: "0x2" }));
+    await wait(1_000);
+    expect(result.current.batch).toEqual({ status: "sent", id: "0x2" });
+  });
+
+  test("can be sent again after it took too long, and then follows the new batch only", async () => {
+    const approvals = [deferred<{ id: string }>(), deferred<{ id: string }>()];
+    const wallet_sendCalls = vi.fn(
+      () => approvals[wallet_sendCalls.mock.calls.length - 1]?.promise,
+    );
+    const { result, use } = await open(
+      () => useAtomicCalls({ timeoutMs: 20 }),
+      mockWallet({ eip5792Capabilities: atomic, answers: { wallet_sendCalls } }),
+    );
+    await use("mock");
+    act(() => result.current.send({ calls }));
+    await waitFor(() => expect(result.current.batch).toMatchObject({ status: "failed" }));
+    act(() => result.current.send({ calls }));
+    await waitFor(() => expect(wallet_sendCalls).toHaveBeenCalledTimes(2));
+    await act(async () => approvals[0]?.resolve({ id: "0x1" }));
+    expect(result.current.batch).not.toMatchObject({ status: "sent" });
+    await act(async () => approvals[1]?.resolve({ id: "0x2" }));
+    await waitFor(() => expect(result.current.batch).toEqual({ status: "sent", id: "0x2" }));
   });
 
   test("asks again what the wallet can do, because the batch may have upgraded the account", async () => {

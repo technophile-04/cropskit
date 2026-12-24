@@ -1,8 +1,9 @@
 "use client";
 
-import { normalizeError } from "@cropskit/core";
+import { CropsKitError, normalizeError } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
 import { Check, LoaderCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useChains, useSwitchChain } from "wagmi";
 import { ChainLogo } from "@/components/cropskit-parts";
 import { Button } from "@/components/ui/button";
@@ -16,19 +17,32 @@ type NetworkSwitcherProps = {
   onSwitched?: () => void;
 };
 
+/** When to stop waiting for the wallet. */
+const SWITCH_MS = 5 * 60_000;
+
 /** Asks the wallet to change network. Put it next to a form, so that what the user typed stays. */
 export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
   const wallet = useWallet();
   const chains = useChains();
-  const { mutate, reset, variables, error, status } = useSwitchChain();
+  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
+  const [isOverdue, setIsOverdue] = useState(false);
+  useEffect(() => {
+    if (status !== "pending") return undefined;
+    const timer = setTimeout(() => setIsOverdue(true), SWITCH_MS);
+    return () => {
+      clearTimeout(timer);
+      setIsOverdue(false);
+    };
+  }, [status, submittedAt]);
   if (!("address" in wallet)) return null;
 
   const current = wallet.status === "connected" ? wallet.chain : undefined;
   if (chainId !== undefined && current?.id === chainId) return null;
   // The wallet has the last word: it may have moved without answering us.
   const isUnmet = variables?.chainId !== current?.id;
-  const isWaiting = status === "pending" && isUnmet;
-  const failure = error && isUnmet ? normalizeError(error) : undefined;
+  const reason = isOverdue ? new CropsKitError("E_CONNECT_TIMEOUT") : error;
+  const failure = isUnmet && reason ? normalizeError(reason) : undefined;
+  const isWaiting = isUnmet && status === "pending" && !failure;
   const isDeclined = failure?.code === "E_USER_REJECTED";
   const position = current ? "supported" : "unsupported";
   const needed = chains.find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;

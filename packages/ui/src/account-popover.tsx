@@ -276,8 +276,8 @@ function Balance({ address, chainId }: BalanceProps): ReactNode {
   );
 }
 
-/** Where each group of four digits starts, not counting the `0x` that goes with the first. */
-const GROUP_STARTS = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
+/** Four digits each, with the `0x` in the first. */
+const GROUPS = /^0x.{4}|.{4}/g;
 
 type ReceiveProps = { address: string; avatar: string | undefined; isSelected: boolean };
 
@@ -293,9 +293,9 @@ function Receive({ address, avatar, isSelected }: ReceiveProps): ReactNode {
       </QrCode>
       <p ref={textRef} data-slot="full-address">
         {/* In groups that eyes can compare. Copying them by hand still gives the bare address. */}
-        {GROUP_STARTS.map((start) => (
-          <Fragment key={start}>
-            <span>{address.slice(start && start + 2, start + 6)}</span>
+        {[...address.matchAll(GROUPS)].map(({ 0: group, index }) => (
+          <Fragment key={index}>
+            <span>{group}</span>
             <wbr />
           </Fragment>
         ))}

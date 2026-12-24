@@ -1,6 +1,6 @@
 import { mockWallet, wrongChainWallet } from "@cropskit/testing";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
-import { beforeEach, describe, expect, onTestFinished, test } from "vite-plus/test";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { connect } from "wagmi/actions";
 import { base, mainnet } from "wagmi/chains";
@@ -145,6 +145,33 @@ describe("a form on another network than the wallet", () => {
     await expect.element(button("Switch to Ethereum")).toBeVisible();
     wallet.approve();
     await expect.element(button(`${ALICE_SHORT} Ethereum`)).toBeVisible();
+  });
+
+  test("gives up on a wallet that says nothing, and still follows it", async () => {
+    const wallet = walletOnBase();
+    const { expectUntouched } = await sendForm(wallet.connector);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    for (const asked of [1, 2]) {
+      await button(asked === 1 ? "Switch to Ethereum" : "Try again").click();
+      await expect.element(page.getByText("Confirm in your wallet…")).toBeVisible();
+      await expect.poll(wallet.asked).toBe(asked);
+      vi.advanceTimersByTime(5 * 60_000);
+      await expect.element(page.getByRole("alert")).toMatchTextContent(/Couldn’t switch network/);
+      expect(slot("network-switcher").dataset).toMatchObject({
+        state: "failed",
+        errorCode: "E_CONNECT_TIMEOUT",
+      });
+    }
+    vi.useRealTimers();
+    expectUntouched();
+    wallet.approve();
+    await expect.element(button(`${ALICE_SHORT} Ethereum`)).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+    // The user moves back in the wallet, long after. That is no failure to switch.
+    wallet.connector.emitChainChanged(base.id);
+    await expect.element(page.getByText("You’re on Base")).toBeVisible();
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
 
   test("names no network that the app does not know", async () => {

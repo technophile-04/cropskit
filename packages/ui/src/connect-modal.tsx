@@ -55,6 +55,7 @@ type ConnectDialogProps = {
 export function ConnectDialog(props: ConnectDialogProps): ReactNode {
   const { dialog, trigger, finalFocus, portalContainer } = props;
   const { view } = dialog;
+  const state = STATES[view.name];
   const titleRef = useRef<HTMLHeadingElement>(null);
   /** The wallet to focus when the user comes back to the picker. */
   const [last, setLast] = useState<string>();
@@ -66,7 +67,7 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
         <Dialog.Popup
           data-cropskit=""
           data-slot="connect-modal"
-          data-state={STATES[view.name]}
+          data-state={state}
           data-view={view.name}
           data-error-code={view.name === "error" ? view.error.code : undefined}
           initialFocus={titleRef}
@@ -78,7 +79,7 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
             titleRef={titleRef}
             view={view.name}
             screen={screenOf(view)}
-            onBack={HAS_BACK.has(view.name) ? dialog.back : undefined}
+            onBack={state === "pending" || state === "failed" ? dialog.back : undefined}
           >
             <Body view={view} dialog={dialog} last={last} onLeave={setLast} />
           </Panel>
@@ -99,15 +100,6 @@ const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed" | "conne
   error: "failed",
   connected: "connected",
 };
-
-const HAS_BACK = new Set<ConnectView["name"]>([
-  "pending",
-  "qr",
-  "handoff",
-  "fallback",
-  "expired",
-  "error",
-]);
 
 /** A wallet's answer changes the screen that asked for it, and does not replace it. */
 function screenOf(view: ConnectView): string {
