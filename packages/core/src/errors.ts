@@ -15,6 +15,10 @@ export type CropsKitErrorCode =
   | "E_STORAGE_UNAVAILABLE"
   | "E_SESSION_RESTORE_FAILED"
   | "E_DISCONNECT_FAILED"
+  | "E_METHOD_UNSUPPORTED"
+  | "E_ATOMIC_UNSUPPORTED"
+  | "E_UPGRADE_REJECTED"
+  | "E_SIGN_IN_FAILED"
   | "E_INTERNAL";
 
 type CatalogEntry = { message: string; remediation: string };
@@ -34,7 +38,7 @@ const CATALOG: Record<CropsKitErrorCode, CatalogEntry> = {
       "Ask the user to open their wallet, unlock it, and finish or dismiss the open request.",
   },
   E_CONNECT_TIMEOUT: {
-    message: "The wallet did not answer the connection request in time.",
+    message: "The wallet did not answer in time.",
     remediation: "Ask the user to check their wallet for a prompt, then try again.",
   },
   E_RECONNECT_TIMEOUT: {
@@ -97,6 +101,24 @@ const CATALOG: Record<CropsKitErrorCode, CatalogEntry> = {
     remediation:
       "The app is disconnected and will not restore this session. To revoke access too, remove the site inside the wallet.",
   },
+  E_METHOD_UNSUPPORTED: {
+    message: "The wallet does not support this request.",
+    remediation: "Hide the feature for this wallet, or do it in a way that every wallet supports.",
+  },
+  E_ATOMIC_UNSUPPORTED: {
+    message: "The wallet cannot run these calls as one all-or-nothing batch on this chain.",
+    remediation:
+      "Ask the user for another wallet. Send the calls one by one only if it is safe for the later ones to fail.",
+  },
+  E_UPGRADE_REJECTED: {
+    message: "The user declined the account upgrade that batching needs.",
+    remediation: "Explain what the upgrade is for, then let the user try again.",
+  },
+  E_SIGN_IN_FAILED: {
+    message: "The app's server did not complete the sign-in.",
+    remediation:
+      "Let the user try again. If it keeps failing, check that the server expects this page's host and a nonce it issued itself. The `cause` holds its answer.",
+  },
   E_INTERNAL: {
     message: "Something unexpected went wrong.",
     remediation: "Inspect `cause` for the original error. If cropskit caused it, open an issue.",
@@ -149,13 +171,19 @@ function describe(cause: unknown): string {
   return typeof message === "string" ? message : "Unknown cause";
 }
 
-/** EIP-1193, EIP-1474 and EIP-3085 codes, which every wallet and library agrees on. */
+/** EIP-1193, EIP-1474, EIP-3085 and EIP-5792 codes, which every wallet and library agrees on. */
 const BY_RPC_CODE: Partial<Record<string, CropsKitErrorCode>> = {
   4001: "E_USER_REJECTED",
+  4200: "E_METHOD_UNSUPPORTED",
   4900: "E_PROVIDER_UNAVAILABLE",
   4901: "E_UNSUPPORTED_CHAIN",
   4902: "E_UNSUPPORTED_CHAIN",
+  5710: "E_UNSUPPORTED_CHAIN",
+  5750: "E_UPGRADE_REJECTED",
+  5760: "E_ATOMIC_UNSUPPORTED",
   "-32002": "E_WALLET_LOCKED",
+  "-32004": "E_METHOD_UNSUPPORTED",
+  "-32601": "E_METHOD_UNSUPPORTED",
 };
 
 /** Errors that carry no code, by the `name` that DOM, viem, wagmi and `pairingConnector` give them. */
@@ -166,6 +194,7 @@ const BY_NAME: Partial<Record<string, CropsKitErrorCode>> = {
   PairingExpiredError: "E_PAIRING_EXPIRED",
   ProviderNotFoundError: "E_PROVIDER_UNAVAILABLE",
   ConnectorNotFoundError: "E_CONNECTOR_NOT_FOUND",
+  ConnectorNotConnectedError: "E_SESSION_EXPIRED",
   ConnectorUnavailableReconnectingError: "E_SESSION_RESTORE_FAILED",
   ChainNotConfiguredError: "E_UNSUPPORTED_CHAIN",
   ConnectorChainMismatchError: "E_UNSUPPORTED_CHAIN",
@@ -191,10 +220,10 @@ export function normalizeError(error: unknown): CropsKitError {
   for (let link = error; link !== undefined && !seen.has(link);) {
     if (isCropsKitError(link)) return link;
     seen.add(link);
-    code =
-      BY_RPC_CODE[String(property(link, "code"))] ??
-      BY_NAME[String(property(link, "name"))] ??
-      code;
+    const found =
+      BY_RPC_CODE[String(property(link, "code"))] ?? BY_NAME[String(property(link, "name"))];
+    // That a method is missing says less than what the library around it was trying to do.
+    if (found && (found !== "E_METHOD_UNSUPPORTED" || code === "E_INTERNAL")) code = found;
     // MetaMask Mobile puts the wallet's error in `data.originalError` instead of `cause`.
     link = property(link, "cause") ?? property(property(link, "data"), "originalError");
   }

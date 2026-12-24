@@ -18,7 +18,7 @@ The wallet is locked or already has a request open.
 
 ## E_CONNECT_TIMEOUT
 
-The wallet did not answer the connection request in time.
+The wallet did not answer in time.
 
 **What to do:** Ask the user to check their wallet for a prompt, then try again.
 
@@ -99,6 +99,30 @@ The previous wallet session could not be restored.
 The wallet did not confirm that it disconnected.
 
 **What to do:** The app is disconnected and will not restore this session. To revoke access too, remove the site inside the wallet.
+
+## E_METHOD_UNSUPPORTED
+
+The wallet does not support this request.
+
+**What to do:** Hide the feature for this wallet, or do it in a way that every wallet supports.
+
+## E_ATOMIC_UNSUPPORTED
+
+The wallet cannot run these calls as one all-or-nothing batch on this chain.
+
+**What to do:** Ask the user for another wallet. Send the calls one by one only if it is safe for the later ones to fail.
+
+## E_UPGRADE_REJECTED
+
+The user declined the account upgrade that batching needs.
+
+**What to do:** Explain what the upgrade is for, then let the user try again.
+
+## E_SIGN_IN_FAILED
+
+The app's server did not complete the sign-in.
+
+**What to do:** Let the user try again. If it keeps failing, check that the server expects this page's host and a nonce it issued itself. The `cause` holds its answer.
 
 ## E_INTERNAL
 

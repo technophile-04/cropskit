@@ -1,10 +1,14 @@
 import {
+  ConnectorNotConnectedError,
   ConnectorNotFoundError,
   ConnectorUnavailableReconnectingError,
   ProviderNotFoundError,
 } from "@wagmi/core";
 import { CropsKitError, normalizeError } from "@cropskit/core";
 import {
+  AtomicityNotSupportedError,
+  AtomicReadyWalletRejectedUpgradeError,
+  MethodNotFoundRpcError,
   ResourceUnavailableRpcError,
   SwitchChainError,
   TimeoutError,
@@ -60,6 +64,28 @@ describe("normalizeError", () => {
     ["a wallet's 4902", walletError(4902), "E_UNSUPPORTED_CHAIN"],
     ["a wallet's 4901", walletError(4901), "E_UNSUPPORTED_CHAIN"],
     ["a wallet's 4900", walletError(4900), "E_PROVIDER_UNAVAILABLE"],
+    ["EIP-1193's unsupported method", walletError(4200), "E_METHOD_UNSUPPORTED"],
+    ["JSON-RPC's unknown method", walletError(-32601), "E_METHOD_UNSUPPORTED"],
+    ["EIP-1474's unsupported method", walletError(-32004), "E_METHOD_UNSUPPORTED"],
+    ["EIP-5792's unsupported chain", walletError(5710), "E_UNSUPPORTED_CHAIN"],
+    ["EIP-5792's rejected upgrade", walletError(5750), "E_UPGRADE_REJECTED"],
+    ["EIP-5792's missing atomicity", walletError(5760), "E_ATOMIC_UNSUPPORTED"],
+    [
+      "viem's rejected upgrade",
+      new AtomicReadyWalletRejectedUpgradeError(new Error("No.")),
+      "E_UPGRADE_REJECTED",
+    ],
+    [
+      "viem's missing atomicity",
+      new AtomicityNotSupportedError(new Error("No.")),
+      "E_ATOMIC_UNSUPPORTED",
+    ],
+    [
+      "viem's unknown method",
+      new MethodNotFoundRpcError(new Error("No."), { method: "wallet_sendCalls" }),
+      "E_METHOD_UNSUPPORTED",
+    ],
+    ["wagmi's missing connection", new ConnectorNotConnectedError(), "E_SESSION_EXPIRED"],
     [
       "viem's rejection",
       new UserRejectedRequestError(new Error("User rejected.")),
@@ -97,6 +123,11 @@ describe("normalizeError", () => {
   test("finds the wallet's reason under the wrappers libraries add", () => {
     const wrapped = new SwitchChainError(new UnknownRpcError(walletError(4001)));
     expect(normalizeError(wrapped).code).toBe("E_USER_REJECTED");
+  });
+
+  test("keeps what was being tried when the wallet only says that it lacks the method", () => {
+    const wrapped = new SwitchChainError(new UnknownRpcError(walletError(4200)));
+    expect(normalizeError(wrapped).code).toBe("E_UNSUPPORTED_CHAIN");
   });
 
   test("finds the reason MetaMask Mobile nests under data.originalError", () => {
