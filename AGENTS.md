@@ -46,10 +46,11 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 
 ## Things the config won't tell you
 
-- **Two export maps.** `exports` points at `src`, so workspace imports resolve without a build. `publishConfig.exports` points at `dist`, and pnpm swaps it in when packing. A new entry point goes in both, and its source file in `pack.entry` in `vite.config.ts`.
+- **Two export maps.** `exports` points at `src`, so workspace imports resolve without a build. `publishConfig.exports` points at `dist`, and pnpm swaps it in when packing. A new entry point goes in both, its source file in `pack.entry` in `vite.config.ts`, and its budget in `scripts/check-size.ts`.
 - **`core` gets its environment injected.** The `cropskit/no-ambient-env` lint rule keeps browser globals and the clock in `packages/core/src/env-browser.ts`, so everything else runs deterministically in Node.
 - **`vp` is the toolchain.** It bundles Oxlint, Oxfmt, tsdown and Vitest. Import test helpers from `vite-plus/test` and lint-plugin helpers from `vite-plus/lint/plugins`.
 - **wagmi's own type errors are expected.** `scripts/check-types.ts` runs with `skipLibCheck: false` and tolerates errors only from the packages it names. Any other error is ours to fix.
+- **`tsconfig.lib-check.json` is `tsconfig.json` without the vendor adapters,** whose SDKs ship broken declarations. Only `pnpm built:pack` uses it; `vp check` still covers the adapters.
 - **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would. Each gets `shared/wallet.tsx`, and headless Chromium connects, reloads and disconnects in it. One app: `pnpm test:tarball -t Vite`.
 - **See the UI before you call it done.** `pnpm playground` has a shortcut to every view and wallet bug. `node scripts/shoot-playground.ts` takes a picture of each, and `node scripts/verify-ardia.mjs` tries it with real wallet extensions.
 - **The registry blocks are copies.** `registry/*.tsx` restates the ui for shadcn apps, on the same hooks. Change a slot or behavior in one, then in the other.

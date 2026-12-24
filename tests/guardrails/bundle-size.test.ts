@@ -1,7 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
+import { BUDGETS_KB } from "../../scripts/check-size.ts";
 import { scratchDir } from "./scratch.ts";
 
 const script = resolve(import.meta.dirname, "../../scripts/check-size.ts");
@@ -11,21 +13,12 @@ const moduleOf = (bytes: number): string =>
   `export const x = "${randomBytes(bytes).toString("base64")}";`;
 
 /** Runs the size budget over built packages, given as `{ core: { "index.js": source } }`. */
-function checkSize(dist: Record<string, Record<string, string>>): { ok: boolean; output: string } {
+function checkSize(
+  dist: Record<string, Record<string, string>>,
+  manifest: { private?: boolean } = {},
+): { ok: boolean; output: string } {
   const files: Record<string, string> = {};
-  for (const [name, built] of Object.entries({
-    core: {},
-    react: {},
-    ui: {},
-    walletconnect: {},
-    privy: {},
-    dynamic: {},
-    thirdweb: {},
-    para: {},
-    safe: {},
-    "base-account": {},
-    ...dist,
-  })) {
+  for (const [name, built] of Object.entries(dist)) {
     const sources: Record<string, string> = { "index.js": "export {};", ...built };
     const exports: Record<string, { default: string }> = {};
     for (const [file, source] of Object.entries(sources)) {
@@ -33,7 +26,11 @@ function checkSize(dist: Record<string, Record<string, string>>): { ok: boolean;
       const subpath = file === "index.js" ? "." : `./${file.replace(".js", "")}`;
       exports[subpath] = { default: `./dist/${file}` };
     }
-    files[`packages/${name}/package.json`] = JSON.stringify({ publishConfig: { exports } });
+    files[`packages/${name}/package.json`] = JSON.stringify({
+      name: `@cropskit/${name}`,
+      publishConfig: { exports },
+      ...manifest,
+    });
   }
   const run = spawnSync(process.execPath, [script, scratchDir(files)], { encoding: "utf8" });
   return { ok: run.status === 0, output: run.stdout + run.stderr };
@@ -106,4 +103,35 @@ test("leaves peers and sibling packages out of the count", () => {
   });
   expect(output).toMatch(/✓ @cropskit\/react 0\.\d+ kB/);
   expect(ok).toBe(true);
+});
+
+test("fails on an entry point that nobody gave a budget", () => {
+  const { ok, output } = checkSize({ core: { "brand-new.js": "export {};" } });
+  expect(output).toContain("✗ @cropskit/core/brand-new has no budget");
+  expect(ok).toBe(false);
+});
+
+test("fails on a package that nobody gave a budget, unless it is private", () => {
+  expect(checkSize({ unheard: {} })).toMatchObject({
+    ok: false,
+    output: expect.stringContaining("✗ @cropskit/unheard has no budget"),
+  });
+  expect(checkSize({ unheard: {} }, { private: true }).ok).toBe(true);
+});
+
+test("every JavaScript entry point we publish has a budget, and no other does", () => {
+  type Manifest = {
+    name: string;
+    private?: boolean;
+    publishConfig: { exports: Record<string, string | { default: string }> };
+  };
+  const repo = resolve(import.meta.dirname, "../..");
+  const published = globSync("packages/*/package.json", { cwd: repo }).flatMap((path) => {
+    const manifest: Manifest = JSON.parse(readFileSync(resolve(repo, path), "utf8"));
+    if (manifest.private) return [];
+    return Object.entries(manifest.publishConfig.exports)
+      .filter(([, to]) => (typeof to === "string" ? to : to.default).endsWith(".js"))
+      .map(([key]) => `${manifest.name}${key.slice(1)}`);
+  });
+  expect(Object.keys(BUDGETS_KB).toSorted()).toEqual(published.toSorted());
 });
