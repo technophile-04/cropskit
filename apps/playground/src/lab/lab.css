@@ -263,7 +263,7 @@ nav [aria-pressed="true"] {
 }
 .days li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   color: var(--dim);
@@ -301,7 +301,7 @@ nav [aria-pressed="true"] {
 }
 table {
   width: 100%;
-  min-width: 720px;
+  min-width: 600px;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -399,6 +399,31 @@ footer {
 @media (max-width: 636px) {
   .hero h1 {
     font-size: 2rem;
+  }
+  /* The labels stay, and next to them are always two whole kits, however narrow the screen. */
+  .table {
+    container-type: inline-size;
+    scroll-padding-inline-start: 36cqi;
+    scroll-snap-type: x mandatory;
+  }
+  table {
+    width: 164cqi;
+    min-width: 0;
+    table-layout: fixed;
+  }
+  tr > * {
+    width: 32cqi;
+    box-sizing: border-box;
+    padding-inline-end: 10px;
+    text-wrap: balance;
+    scroll-snap-align: start;
+  }
+  tr > :first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    width: 36cqi;
+    background: var(--page);
+    scroll-snap-align: none;
   }
   .bar {
     flex-wrap: wrap;

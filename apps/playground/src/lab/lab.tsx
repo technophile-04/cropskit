@@ -10,7 +10,7 @@ import {
   VIEWS,
 } from "../scenarios.ts";
 import { useReport } from "../use-report.ts";
-import { ADDED, Numbers } from "./numbers.tsx";
+import { ADDED, APPKIT_LICENSE, Numbers } from "./numbers.tsx";
 import { applyTheme, contrast, cssOf, DEFAULTS, JADE, type Scheme, type Theme } from "./theme.ts";
 
 type Start = { scenario: ScenarioId; run: number };
@@ -74,9 +74,21 @@ export function Lab(): ReactNode {
           <p className="facts">MIT · wagmi 3 · React 19</p>
           <h1>The wallet button for wagmi 3.</h1>
           <p>
-            RainbowKit still needs wagmi 2. AppKit moved to a proprietary license. cropskit is MIT,
-            adds {ADDED} to your page with WalletConnect included, and sends nothing anywhere until
-            someone asks to connect.
+            As of 24 Dec 2026,{" "}
+            <a href="https://github.com/rainbow-me/rainbowkit" target="_blank" rel="noreferrer">
+              RainbowKit still needs wagmi 2
+            </a>
+            , and{" "}
+            <a href={APPKIT_LICENSE} target="_blank" rel="noreferrer">
+              AppKit has a proprietary license
+            </a>
+            . cropskit is MIT, adds {ADDED} to your page with WalletConnect included, and sends
+            nothing anywhere until someone asks to connect.
+          </p>
+          <p>
+            <a href="https://github.com/technophile-04/cropskit" target="_blank" rel="noreferrer">
+              Get cropskit on GitHub
+            </a>
           </p>
         </section>
 

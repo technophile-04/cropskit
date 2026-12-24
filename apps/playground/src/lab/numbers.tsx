@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import results from "../../../../benchmarks/results.json";
 
+/** Where AppKit says what its license is. */
+export const APPKIT_LICENSE = "https://github.com/reown-com/appkit/blob/main/LICENSE.md";
+
 /** The kits side by side. All with WalletConnect, which the other three always bring along. */
 const KITS = [
   { name: "cropskit", app: results.apps["cropskit with WalletConnect"], license: "MIT" },
@@ -10,6 +13,7 @@ const KITS = [
     name: "AppKit 2.0.0",
     app: results.apps["@reown/appkit@2.0.0"],
     license: "Proprietary (Reown Community License)",
+    source: APPKIT_LICENSE,
   },
 ] as const;
 
@@ -18,6 +22,7 @@ const kB = (bytes: number): string =>
   `${(bytes / 1_000).toLocaleString("en", { maximumFractionDigits: 0 })} kB`;
 
 const ROWS: { label: string; of: (app: App) => string }[] = [
+  { label: "Runs on", of: ({ kitOnly }) => kitOnly.baseline },
   { label: "JavaScript the kit adds at page load", of: ({ kitOnly }) => kB(kitOnly.jsLoaded) },
   { label: "All the JavaScript it can load", of: ({ kitOnly }) => kB(kitOnly.jsTotal) },
   {
@@ -69,8 +74,16 @@ export function Numbers(): ReactNode {
             ))}
             <tr>
               <th scope="row">License</th>
-              {KITS.map(({ name, license }) => (
-                <td key={name}>{license}</td>
+              {KITS.map((kit) => (
+                <td key={kit.name}>
+                  {"source" in kit ? (
+                    <a href={kit.source} target="_blank" rel="noreferrer">
+                      {kit.license}
+                    </a>
+                  ) : (
+                    kit.license
+                  )}
+                </td>
               ))}
             </tr>
           </tbody>

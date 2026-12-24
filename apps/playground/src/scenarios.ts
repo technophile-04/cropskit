@@ -30,7 +30,7 @@ export const BREAKS = define<"three" | "hung" | "duplicate" | "locked" | "switch
   three: {
     title: "Three wallets, one Disconnect",
     elsewhere: "After a reload, more than one wallet comes back, and Disconnect does not end it.",
-    issues: [rainbowkit(2128), rainbowkit(2401), appkit(5748)],
+    issues: [rainbowkit(2128), rainbowkit(2401)],
     run: "Reload with three wallets",
     watch: "Only the wallet you used last comes back. One Disconnect and you’re out.",
     clicks: [button],
@@ -46,7 +46,7 @@ export const BREAKS = define<"three" | "hung" | "duplicate" | "locked" | "switch
   duplicate: {
     title: "The same wallet, listed twice",
     elsewhere: "A wallet that the app lists and the browser also has gets two rows.",
-    issues: [connectkit(430), appkit(4430)],
+    issues: [connectkit(430)],
     run: "Announce everything three times",
     watch: "Two wallets, six announcements, two rows.",
     clicks: [button],
@@ -61,7 +61,8 @@ export const BREAKS = define<"three" | "hung" | "duplicate" | "locked" | "switch
   },
   switch: {
     title: "Wrong network, half-filled form",
-    elsewhere: "Hand-rolled & AI-built buttons often unmount forms on wrong network.",
+    elsewhere:
+      "In hand-built wallet buttons, a wrong network often replaces the form and clears what you typed.",
     issues: [],
     run: "Break the switch",
     watch: "Type an amount, then try again. The amount is still there.",
@@ -90,7 +91,7 @@ export const DAYS = define<"declined" | "empty" | "unsupported", Day>({
     clicks: [button],
   },
   unsupported: {
-    title: "A network the app doesn’t have",
+    title: "Unsupported network",
     watch: "The wallet is on Polygon. One click gets it to Ethereum.",
     clicks: [],
   },

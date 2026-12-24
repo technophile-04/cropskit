@@ -154,10 +154,14 @@ describe.concurrent("the playground", () => {
     // Nobody can blame a kit without a link to where someone else did.
     for (const card of await page.locator(".card").all()) {
       const links = await card.getByRole("link").count();
-      expect((await card.innerText()).includes("Hand-rolled")).toBe(links === 0);
+      expect((await card.innerText()).includes("hand-built")).toBe(links === 0);
     }
     const numbers = page.getByRole("table");
     for (const [row, values] of [
+      [
+        "Runs on",
+        ["wagmi 3, React 19", "wagmi 2, React 19", "wagmi 2, React 18", "wagmi 3, React 19"],
+      ],
       ["JavaScript the kit adds at page load", ["93 kB", "568 kB", "597 kB", "748 kB"]],
       ["Requests in 10 idle seconds, before any click", ["0", "2", "45", "17"]],
       ["License", ["MIT", "MIT", "BSD-2-Clause", "Proprietary (Reown Community License)"]],
@@ -165,6 +169,34 @@ describe.concurrent("the playground", () => {
       expect(
         await numbers.getByRole("row").filter({ hasText: row }).getByRole("cell").allInnerTexts(),
       ).toEqual(values);
+  });
+
+  test("shows whole columns of the numbers on a phone, and never cuts a word", async ({
+    onTestFinished,
+  }) => {
+    const { page } = await openLab(onTestFinished);
+    const table = page.getByRole("region", { name: "Kits side by side" });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const { room, cells, isPageWider } = await table.evaluate((region) => ({
+        room: region.getBoundingClientRect(),
+        cells: [...region.querySelectorAll("thead > tr > *")].map((cell) =>
+          cell.getBoundingClientRect(),
+        ),
+        isPageWider: document.documentElement.scrollWidth > innerWidth,
+      }));
+      expect(isPageWider).toBe(false);
+      expect(cells.at(-1)?.right).toBeGreaterThan(room.right);
+      // The edge of the table is also the edge of a column.
+      expect(cells.some(({ right }) => Math.abs(right - room.right) < 1)).toBe(true);
+      expect(
+        await table
+          .locator("th, td")
+          .evaluateAll((all) =>
+            all.some(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth),
+          ),
+      ).toBe(false);
+    }
   });
 
   test("restores one wallet out of three, and forgets it for good", async ({ onTestFinished }) => {
@@ -459,7 +491,7 @@ describe.concurrent("the playground", () => {
 
   test("gets a user off a network that the app does not have", async ({ onTestFinished }) => {
     const { demo, press, says } = await openLab(onTestFinished);
-    await press("A network the app doesn’t have");
+    await press("Unsupported network");
     await says("unsupported-chain / form");
     await demo.getByRole("button", { name: "Switch network to send" }).waitFor();
     await demo.getByRole("button", { name: "Switch to Ethereum" }).click();
