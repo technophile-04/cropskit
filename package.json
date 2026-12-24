@@ -18,7 +18,8 @@
     "built:pack": "node scripts/check-types.ts packages/tsconfig.lib-check.json packages/tsconfig.dist.json tsconfig.lib-check.json && node scripts/check-pack.ts",
     "built:size": "node scripts/check-size.ts",
     "built:tarball": "playwright install --only-shell chromium && vp test run --project tarball",
-    "verify": "pnpm check && pnpm check:react && pnpm test && pnpm test:ui && vp pack && pnpm built:pack && pnpm built:size && pnpm built:tarball"
+    "verify": "pnpm check && pnpm check:react && pnpm test && pnpm test:ui && vp pack && pnpm built:pack && pnpm built:size && pnpm built:tarball",
+    "verify:fast": "vp pack && pnpm run --workspace-concurrency=7 \"/^(check|check:react|test|test:ui|built:.+)$/\""
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",

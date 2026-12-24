@@ -16,7 +16,8 @@ pnpm test:ui # after editing ui, a style or the playground: real Chromium, with 
 Finish gate, run before calling work done. Done means it exits 0:
 
 ```sh
-pnpm verify  # all of the above, check:pack, check:size, then real apps built from packed tarballs
+pnpm verify       # all of the above, check:pack, check:size, then real apps built from packed tarballs
+pnpm verify:fast  # the same checks side by side after one build; if one fails, repeat it by itself
 ```
 
 To repeat one gate without packing again: `pnpm built:pack`, `pnpm built:size` or `pnpm built:tarball -t Vite`.
