@@ -72,6 +72,28 @@ describe("a mock wallet used as a wagmi connector", () => {
     expect(getConnection(config)).toMatchObject({ address: BOB, chainId: 11155111 });
   });
 
+  test("stays on its chain when the user declines to switch", async () => {
+    const declined = Object.assign(new Error("Declined"), { code: 4001 });
+    const asked: number[] = [];
+    const config = appWith(
+      mockWallet({
+        onSwitchChain: async (chainId) => {
+          asked.push(chainId);
+          if (asked.length === 1) throw declined;
+        },
+      }),
+    );
+    await connectTo(config);
+
+    await expect(switchChain(config, { chainId: sepolia.id })).rejects.toMatchObject({
+      code: 4001,
+    });
+    expect(getConnection(config).chainId).toBe(mainnet.id);
+    await switchChain(config, { chainId: sepolia.id });
+    expect(getConnection(config).chainId).toBe(sepolia.id);
+    expect(asked).toEqual([sepolia.id, sepolia.id]);
+  });
+
   test("switches chain when wagmi asks", async () => {
     const config = appWith(mockWallet());
     await connectTo(config);

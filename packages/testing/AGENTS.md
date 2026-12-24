@@ -30,6 +30,7 @@ export async function connectAndSwitchChain(): Promise<void> {
 - The wallet keeps its state between configs. To simulate a reload, pass the same one to a second `createConfig` that shares `storage`.
 - `isAuthorized: true` starts it as already approved for this site.
 - To test EIP-6963 discovery, give it an `rdns` and call `wallet.announce()` instead of adding it to `connectors`. That needs a `window`; in Node, `new EventTarget()` is enough.
+- `onSwitchChain` answers a request to switch chain: resolve to approve it, or reject to decline.
 - It does not sign messages or send transactions. Those requests fail with code `4200`.
 
 ## Hostile Wallets

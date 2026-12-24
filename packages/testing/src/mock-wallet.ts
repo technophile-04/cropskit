@@ -27,6 +27,8 @@ export type MockWalletOptions = {
   connectDelayMs?: number;
   /** What the wallet rejects with instead of connecting. */
   failOnConnect?: Error;
+  /** Answers a request to switch chain: resolve to approve it, or reject as the wallet would. */
+  onSwitchChain?: (chainId: number) => Promise<void>;
   /** `wallet_getCapabilities` response by chain, with `"0x0"` for every chain. Unsupported if left out. */
   eip5792Capabilities?: Record<Hex, Record<string, unknown>>;
 };
@@ -126,6 +128,7 @@ function createWallet(options: MockWalletOptions) {
         setAccounts([]);
         return null;
       case "wallet_switchEthereumChain":
+        await options.onSwitchChain?.(Number(first.chainId));
         setChain(Number(first.chainId));
         return null;
       case "wallet_getCapabilities": {
