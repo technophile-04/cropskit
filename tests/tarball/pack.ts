@@ -9,9 +9,15 @@ export const run = promisify(execFile);
 export const PACKAGES = ["core", "react", "ui", "walletconnect"];
 export const TARBALLS = PACKAGES.map((name) => `cropskit-${name}.tgz`);
 
-export async function packAll(directory: string): Promise<void> {
+/** SDKs an app must never receive unless it asks for them. */
+const VENDOR_SDKS =
+  /^(@walletconnect|@reown|@metamask|@coinbase|@base-org|@safe-global|@privy-io|@dynamic-labs|@getpara|thirdweb|porto|accounts)\b/;
+export const vendorSdks = (installed: readonly string[]): string[] =>
+  installed.filter((name) => VENDOR_SDKS.test(name));
+
+export async function packAll(directory: string, packages = PACKAGES): Promise<void> {
   await Promise.all(
-    PACKAGES.map((name) =>
+    packages.map((name) =>
       run("pnpm", ["pack", "--out", join(directory, `cropskit-${name}.tgz`)], {
         cwd: join(repo, "packages", name),
       }),

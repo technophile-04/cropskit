@@ -1,0 +1,3 @@
+autoInstallPeers: false
+# Packages below wagmi 2 have build scripts, which pnpm would otherwise stop for.
+strictDepBuilds: false

@@ -15,6 +15,7 @@
     "check:pack": "vp pack && pnpm built:pack",
     "check:size": "vp pack && pnpm built:size",
     "test:tarball": "vp pack && pnpm built:tarball",
+    "test:evals": "vp pack && playwright install --only-shell chromium && vp test run --project evals",
     "built:pack": "node scripts/check-types.ts packages/tsconfig.lib-check.json packages/tsconfig.dist.json tsconfig.lib-check.json && node scripts/check-pack.ts",
     "built:size": "node scripts/check-size.ts",
     "built:tarball": "playwright install --only-shell chromium && vp test run --project tarball",

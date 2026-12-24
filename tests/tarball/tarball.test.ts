@@ -11,11 +11,7 @@ import {
   serveStatic,
   visit,
 } from "./browser.ts";
-import { exec, packAll, pnpm, repo, run, TARBALLS } from "./pack.ts";
-
-/** SDKs an app must never receive unless it asks for them. */
-const VENDOR_SDKS =
-  /^(@walletconnect|@reown|@metamask|@coinbase|@base-org|@safe-global|@privy-io|@dynamic-labs|@getpara|thirdweb|porto|accounts)\b/;
+import { exec, packAll, pnpm, repo, run, TARBALLS, vendorSdks } from "./pack.ts";
 
 type App = {
   name: string;
@@ -106,8 +102,8 @@ async function build({ name, fixtures, source, build: command, vendor }: App): P
 
   await pnpm(app, "install", "--no-frozen-lockfile");
   const installed = await readdir(join(app, "node_modules/.pnpm"));
-  const vendorSdks = installed.filter((dependency) => VENDOR_SDKS.test(dependency));
-  expect(vendorSdks.filter((sdk) => vendor === undefined || !sdk.startsWith(vendor))).toEqual([]);
+  const vendors = vendorSdks(installed);
+  expect(vendors.filter((sdk) => vendor === undefined || !sdk.startsWith(vendor))).toEqual([]);
 
   await pnpm(app, "exec", ...command);
   // After the build, because frameworks generate route types while they build.

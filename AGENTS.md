@@ -20,6 +20,8 @@ pnpm verify       # all of the above, check:pack, check:size, then real apps bui
 pnpm verify:fast  # the same checks side by side after one build; if one fails, repeat it by itself
 ```
 
+After editing `cli`, a guide or a skill, also run `pnpm test:evals`. It follows them step by step in fresh apps, with the packed tarballs behind a local npm registry.
+
 To repeat one gate without packing again: `pnpm built:pack`, `pnpm built:size` or `pnpm built:tarball -t Vite`.
 
 Commit with `git commit -s`. CI rejects commits without a DCO sign-off.

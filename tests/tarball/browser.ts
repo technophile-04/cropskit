@@ -22,9 +22,12 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-function stop(server: ChildProcess): void {
+async function stop(server: ChildProcess): Promise<void> {
+  if (server.pid === undefined || server.exitCode !== null) return;
+  const closed = new Promise((done) => server.once("close", done));
   // The whole group, because the framework runs its server in a child of its own.
-  if (server.pid !== undefined && server.exitCode === null) process.kill(-server.pid, "SIGTERM");
+  process.kill(-server.pid, "SIGTERM");
+  await closed;
 }
 
 /** Starts an app's own production server until the test ends, and returns its URL. */

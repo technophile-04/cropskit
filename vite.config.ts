@@ -12,7 +12,7 @@ export default defineConfig({
   },
   lint: {
     // The blocks import from the app they get copied into. A test compiles them there.
-    ignorePatterns: ["dist/**", "tests/tarball/fixtures/**", "registry/**"],
+    ignorePatterns: ["dist/**", "tests/tarball/fixtures/**", "evals/fixtures/**", "registry/**"],
     options: { typeAware: true, typeCheck: true },
     jsPlugins: ["./tooling/oxlint/core-purity.ts"],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
@@ -88,6 +88,15 @@ export default defineConfig({
         test: { name: "playground", include: ["tests/playground/*.test.ts"], testTimeout: 40_000 },
       },
       { test: { name: "tarball", include: ["tests/tarball/*.test.ts"], testTimeout: 300_000 } },
+      {
+        test: {
+          name: "evals",
+          include: ["evals/*.test.ts"],
+          testTimeout: 300_000,
+          hookTimeout: 120_000,
+          maxConcurrency: 7,
+        },
+      },
     ],
   },
   pack: [

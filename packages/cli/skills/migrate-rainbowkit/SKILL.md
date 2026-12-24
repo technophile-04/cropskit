@@ -8,7 +8,7 @@ description: Moves a React app from RainbowKit and wagmi v2 to cropskit and wagm
 ## 1. List what the app uses
 
 ```sh
-grep -rnE "@rainbow-me/rainbowkit|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next .
+grep -rnE "@rainbow-me/rainbowkit|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next --exclude='*-lock.*' --exclude='*.lock*' .
 ```
 
 Done when every hit has a row in the table of step 4, or a note saying what replaces it.
@@ -33,7 +33,7 @@ wagmi v3 renamed or removed these:
 ## 3. Replace the config and the providers
 
 ```diff
--import { getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
+-import { darkTheme, getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
 -import "@rainbow-me/rainbowkit/styles.css";
 +import { walletConnectWallet } from "@cropskit/walletconnect";
 +import { createConfig, http, injected } from "wagmi";
@@ -105,6 +105,6 @@ export function WalletButton() {
 Done when all of these hold:
 
 - `npx @cropskit/cli doctor --json` prints `"ok": true` and an empty `findings`.
-- The `grep` of step 1 finds nothing, lockfile included.
+- The `grep` of step 1 finds nothing.
 - The app typechecks and builds.
 - In a browser, connecting, reloading and disconnecting work. `devWallet()` from `@cropskit/dev` does this without an extension.

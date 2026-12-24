@@ -1,0 +1,2 @@
+# Marks the app as its own root. An app that lacks a peer has to find out from `cropskit doctor`.
+autoInstallPeers: false
