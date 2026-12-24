@@ -8,6 +8,11 @@ export type CropsKitErrorCode =
   | "E_PROVIDER_UNAVAILABLE"
   | "E_PAIRING_EXPIRED"
   | "E_PAIRING_CANCELLED"
+  | "E_PAIRING_DOMAIN_NOT_ALLOWED"
+  | "E_PAIRING_PROJECT_INVALID"
+  | "E_PAIRING_RELAY_UNREACHABLE"
+  | "E_SESSION_EXPIRED"
+  | "E_STORAGE_UNAVAILABLE"
   | "E_SESSION_RESTORE_FAILED"
   | "E_DISCONNECT_FAILED"
   | "E_INTERNAL";
@@ -58,6 +63,30 @@ const CATALOG: Record<CropsKitErrorCode, CatalogEntry> = {
   E_PAIRING_CANCELLED: {
     message: "Pairing was called off before a wallet connected.",
     remediation: "Start a new connection attempt and approve it in the mobile wallet.",
+  },
+  E_PAIRING_DOMAIN_NOT_ALLOWED: {
+    message: "The pairing relay refused this website's address.",
+    remediation:
+      "Add this page's exact origin, such as `https://app.example.com` or `http://localhost:3000`, to the allowed domains of your WalletConnect project at https://dashboard.reown.com, then reload.",
+  },
+  E_PAIRING_PROJECT_INVALID: {
+    message: "The pairing relay does not know this app's project id.",
+    remediation:
+      "Copy the `projectId` again from https://dashboard.reown.com, and check that the environment variable holding it is set in this build.",
+  },
+  E_PAIRING_RELAY_UNREACHABLE: {
+    message: "The pairing relay could not be reached.",
+    remediation:
+      "Check the internet connection, VPN, firewall and ad blocker. If the app sets a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src`. If only this website fails, check the project's allowed domains.",
+  },
+  E_SESSION_EXPIRED: {
+    message: "The session with the wallet has ended.",
+    remediation: "Disconnect, then connect again to start a new session.",
+  },
+  E_STORAGE_UNAVAILABLE: {
+    message: "The browser could not save or read the wallet session.",
+    remediation:
+      "Ask the user to free up storage or clear this website's data, close its other tabs, leave private browsing, then reload.",
   },
   E_SESSION_RESTORE_FAILED: {
     message: "The previous wallet session could not be restored.",
