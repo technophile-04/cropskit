@@ -1,0 +1,300 @@
+{
+  "date": "2026-12-24",
+  "environment": {
+    "node": "v24.18.1",
+    "platform": "darwin arm64",
+    "processor": "Apple M4 Pro",
+    "chromium": "161.0.8219.4"
+  },
+  "units": "bytes; js and css are minified and gzipped",
+  "idleSeconds": 10,
+  "notes": [
+    "kitOnly is the difference to the same page without a kit.",
+    "The WalletConnect project id is a placeholder, so its services refuse some requests.",
+    "Transitive dependencies are not pinned, and idle requests vary by one or two between runs."
+  ],
+  "innerLoop": {
+    "command": "vp check",
+    "medianMs": 1298,
+    "runsMs": [
+      1250,
+      1298,
+      1236,
+      1367,
+      1501
+    ]
+  },
+  "apps": {
+    "wagmi 3, React 19": {
+      "dependencies": {
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 92355,
+        "total": 92355
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 67514047,
+        "packages": 25
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      }
+    },
+    "wagmi 2, React 19": {
+      "dependencies": {
+        "wagmi": "2.19.5",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 92341,
+        "total": 92341
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 286570931,
+        "packages": 400
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      }
+    },
+    "wagmi 2, React 18": {
+      "dependencies": {
+        "wagmi": "2.19.5",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "18.3.1",
+        "react-dom": "18.3.1"
+      },
+      "js": {
+        "loaded": 69822,
+        "total": 69822
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 283205891,
+        "packages": 402
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      }
+    },
+    "cropskit": {
+      "dependencies": {
+        "@cropskit/core": "latest",
+        "@cropskit/react": "latest",
+        "@cropskit/ui": "latest",
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 180264,
+        "total": 182205
+      },
+      "css": {
+        "loaded": 5292,
+        "total": 5292
+      },
+      "nodeModules": {
+        "bytes": 80556680,
+        "packages": 37
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      },
+      "kitOnly": {
+        "baseline": "wagmi 3, React 19",
+        "jsLoaded": 87909,
+        "jsTotal": 89850,
+        "cssLoaded": 5292,
+        "nodeModulesBytes": 13042633,
+        "packages": 12
+      }
+    },
+    "cropskit with WalletConnect": {
+      "dependencies": {
+        "@cropskit/core": "latest",
+        "@cropskit/react": "latest",
+        "@cropskit/ui": "latest",
+        "@cropskit/walletconnect": "latest",
+        "@walletconnect/universal-provider": "2.26.2",
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 185348,
+        "total": 321606
+      },
+      "css": {
+        "loaded": 5292,
+        "total": 5292
+      },
+      "nodeModules": {
+        "bytes": 116730720,
+        "packages": 112
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      },
+      "kitOnly": {
+        "baseline": "wagmi 3, React 19",
+        "jsLoaded": 92993,
+        "jsTotal": 229251,
+        "cssLoaded": 5292,
+        "nodeModulesBytes": 49216673,
+        "packages": 87
+      }
+    },
+    "@rainbow-me/rainbowkit@2.2.11": {
+      "dependencies": {
+        "@rainbow-me/rainbowkit": "2.2.11",
+        "wagmi": "2.19.5",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 660484,
+        "total": 1326465
+      },
+      "css": {
+        "loaded": 4481,
+        "total": 4481
+      },
+      "nodeModules": {
+        "bytes": 302332305,
+        "packages": 429
+      },
+      "idle": {
+        "requests": 2,
+        "webSockets": 0,
+        "hosts": {
+          "api.web3modal.org": 1,
+          "pulse.walletconnect.org": 1
+        }
+      },
+      "kitOnly": {
+        "baseline": "wagmi 2, React 19",
+        "jsLoaded": 568143,
+        "jsTotal": 1234124,
+        "cssLoaded": 4481,
+        "nodeModulesBytes": 15761374,
+        "packages": 29
+      }
+    },
+    "@reown/appkit@2.0.0": {
+      "dependencies": {
+        "@reown/appkit": "2.0.0",
+        "@reown/appkit-adapter-wagmi": "2.0.0",
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 840148,
+        "total": 1106316
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 258655256,
+        "packages": 319
+      },
+      "idle": {
+        "requests": 17,
+        "webSockets": 0,
+        "hosts": {
+          "api.web3modal.org": 4,
+          "cca-lite.coinbase.com": 5,
+          "fonts.reown.com": 8
+        }
+      },
+      "kitOnly": {
+        "baseline": "wagmi 3, React 19",
+        "jsLoaded": 747793,
+        "jsTotal": 1013961,
+        "cssLoaded": 0,
+        "nodeModulesBytes": 191141209,
+        "packages": 294
+      }
+    },
+    "connectkit@1.9.2": {
+      "dependencies": {
+        "connectkit": "1.9.2",
+        "wagmi": "2.19.5",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "18.3.1",
+        "react-dom": "18.3.1"
+      },
+      "js": {
+        "loaded": 666514,
+        "total": 1187592
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 301919149,
+        "packages": 488
+      },
+      "idle": {
+        "requests": 45,
+        "webSockets": 0,
+        "hosts": {
+          "app.family.co": 42,
+          "cca-lite.coinbase.com": 2,
+          "static.cloudflareinsights.com": 1
+        }
+      },
+      "kitOnly": {
+        "baseline": "wagmi 2, React 18",
+        "jsLoaded": 596692,
+        "jsTotal": 1117770,
+        "cssLoaded": 0,
+        "nodeModulesBytes": 18713258,
+        "packages": 86
+      }
+    }
+  }
+}

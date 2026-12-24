@@ -7,12 +7,23 @@ const standIn = (path: string): string => resolve(import.meta.dirname, "packages
 
 export default defineConfig({
   fmt: {
-    // Not formatted: prose that we own by hand, and a file that a test generates.
-    ignorePatterns: ["docs/adr/**", "GLOSSARY.md", "packages/cli/src/recipes.json"],
+    // Not formatted: prose that we own by hand, and files that scripts write.
+    ignorePatterns: [
+      "docs/adr/**",
+      "GLOSSARY.md",
+      "packages/cli/src/recipes.json",
+      "benchmarks/results.json",
+    ],
   },
   lint: {
     // The blocks import from the app they get copied into. A test compiles them there.
-    ignorePatterns: ["dist/**", "tests/tarball/fixtures/**", "evals/fixtures/**", "registry/**"],
+    ignorePatterns: [
+      "dist/**",
+      "tests/tarball/fixtures/**",
+      "evals/fixtures/**",
+      "benchmarks/apps/**",
+      "registry/**",
+    ],
     options: { typeAware: true, typeCheck: true },
     jsPlugins: ["./tooling/oxlint/core-purity.ts"],
     plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],

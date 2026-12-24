@@ -6,6 +6,21 @@
     "declaration": false,
     "isolatedDeclarations": false
   },
-  "include": ["*.ts", "scripts", "tooling", "tests", "evals", "packages/*/test", "apps"],
-  "exclude": ["tests/tarball/fixtures", "evals/fixtures", "**/dist", "**/node_modules"]
+  "include": [
+    "*.ts",
+    "scripts",
+    "tooling",
+    "tests",
+    "evals",
+    "benchmarks",
+    "packages/*/test",
+    "apps"
+  ],
+  "exclude": [
+    "tests/tarball/fixtures",
+    "evals/fixtures",
+    "benchmarks/apps",
+    "**/dist",
+    "**/node_modules"
+  ]
 }

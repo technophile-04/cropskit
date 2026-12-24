@@ -22,6 +22,8 @@ pnpm verify:fast  # the same checks side by side after one build; if one fails, 
 
 After editing `cli`, a guide or a skill, also run `pnpm test:evals`. It follows them step by step in fresh apps, with the packed tarballs behind a local npm registry.
 
+`pnpm bench` compares the packed packages with other wallet kits and writes `benchmarks/results.json`. Quote sizes and counts from that file only.
+
 To repeat one gate without packing again: `pnpm built:pack`, `pnpm built:size` or `pnpm built:tarball -t Vite`.
 
 Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
