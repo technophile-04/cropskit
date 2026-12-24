@@ -43,6 +43,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Format, lint and typecheck
         run: pnpm check
+      - name: React Doctor
+        run: pnpm check:react
       - name: Unit and guardrail tests
         run: pnpm test
       - name: Package types, publint and attw
@@ -57,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [Turbopack, webpack, Vite]
+        app: [Turbopack, webpack, static export, TanStack Start, Vite]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -66,5 +68,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Install, typecheck and build the packed tarball
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Install, build, typecheck and drive the packed tarballs
         run: pnpm test:tarball -t "${{ matrix.app }}"

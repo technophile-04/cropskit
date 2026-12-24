@@ -1,0 +1,3 @@
+# Marks the app as its own root and turns any missing peer into an install failure.
+strictPeerDependencies: true
+autoInstallPeers: false

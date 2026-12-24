@@ -12,7 +12,7 @@
     "test:watch": "vp test watch --project unit",
     "check:pack": "vp pack && node scripts/check-types.ts packages . && node scripts/check-pack.ts",
     "check:size": "vp pack && node scripts/check-size.ts",
-    "test:tarball": "vp pack && vp test run --project tarball",
+    "test:tarball": "vp pack && playwright install --only-shell chromium && vp test run --project tarball",
     "verify": "pnpm check && pnpm check:react && pnpm test && pnpm check:pack && pnpm check:size && pnpm test:tarball"
   },
   "devDependencies": {
@@ -22,6 +22,7 @@
     "@cropskit/testing": "workspace:*",
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
+    "playwright": "^1.66.1",
     "publint": "^0.3.25",
     "react-doctor": "^0.9.23",
     "rolldown": "^1.5.1",
