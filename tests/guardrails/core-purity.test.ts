@@ -1,31 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { cpSync, symlinkSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { scratchDir } from "./scratch.ts";
-
-const repo = resolve(import.meta.dirname, "../..");
-/** Runs this repo's own `vp check` config over a workspace holding a single file. */
-function check(path: string, source: string): { ok: boolean; output: string } {
-  const dir = scratchDir({ [path]: source });
-  const sharedConfig = [
-    "package.json",
-    "pnpm-workspace.yaml",
-    "vite.config.ts",
-    "tooling",
-    "tsconfig.base.json",
-    "packages/tsconfig.json",
-  ];
-  for (const shared of sharedConfig)
-    cpSync(join(repo, shared), join(dir, shared), { recursive: true });
-  symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"));
-
-  const run = spawnSync("node_modules/.bin/vp", ["check", "--no-fmt", path], {
-    cwd: dir,
-    encoding: "utf8",
-  });
-  return { ok: run.status === 0, output: run.stdout + run.stderr };
-}
+import { check } from "./lint-workspace.ts";
 
 describe("core purity", () => {
   test.each([
@@ -53,6 +27,13 @@ describe("core purity", () => {
     ["Date.now()", "export const x: () => number = Date.now;"],
     ["localStorage", "export const x: Storage = (globalThis as unknown as Window).localStorage;"],
     ["Date.now()", "const { now } = Date;\nexport const x: number = now();"],
+    ["new Date()", "export const x: number = new Date().getTime();"],
+    ["new Date()", "export const x: number = new globalThis.Date().getTime();"],
+    ["Date()", "export const x: string = Date();"],
+    ["performance.now()", "export const x: number = performance.now();"],
+    ["performance.now()", "export const { now: x }: Performance = performance;"],
+    ["setTimeout", "export const x: unknown = setTimeout(() => {}, 1);"],
+    ["setInterval", "export const x: unknown = globalThis.setInterval(() => {}, 1);"],
   ])("rejects %s reached as: %s", (name, source) => {
     const { ok, output } = check("packages/core/src/probe.ts", source);
     expect(output).toContain(`\`${name}\` is off-limits in @cropskit/core`);

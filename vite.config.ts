@@ -8,16 +8,26 @@ export default defineConfig({
     ignorePatterns: ["dist/**", "tests/tarball/fixtures/**"],
     options: { typeAware: true, typeCheck: true },
     jsPlugins: ["./tooling/oxlint/core-purity.ts"],
+    plugins: ["eslint", "typescript", "unicorn", "oxc", "import"],
     categories: { correctness: "error", suspicious: "error" },
     rules: {
       // Its autofix empties `export {}` package shells, which then fail `no-empty-file`.
       "unicorn/require-module-specifiers": "off",
+      "import/no-cycle": "error",
     },
     overrides: [
       {
         files: ["packages/core/src/**"],
         excludeFiles: ["packages/core/src/env-browser.ts"],
         rules: { "cropskit/no-ambient-env": "error" },
+      },
+      {
+        files: ["packages/*/src/**", "packages/*/test/**"],
+        rules: { "cropskit/no-internal-imports": "error" },
+      },
+      {
+        files: ["packages/core/src/**", "packages/react/src/**"],
+        rules: { "cropskit/no-wallet-brands": "error" },
       },
     ],
   },
