@@ -1,0 +1,79 @@
+{
+  "base-account": {
+    "packages": [
+      "@cropskit/base-account",
+      "@cropskit/core",
+      "@base-org/account"
+    ],
+    "code": "import { baseAccountWallet } from \"@cropskit/base-account\";\nimport { createConfig, http } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [base, mainnet],\n  connectors: [baseAccountWallet({ appName: \"My app\" })],\n  transports: { [base.id]: http(), [mainnet.id]: http() },\n});\n"
+  },
+  "dev": {
+    "packages": [
+      "@cropskit/dev",
+      "@cropskit/core"
+    ],
+    "code": "import { devWallet } from \"@cropskit/dev\";\nimport { createConfig, http, injected } from \"wagmi\";\nimport { foundry } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [foundry],\n  connectors: [injected(), devWallet()],\n  ssr: true,\n  transports: { [foundry.id]: http(\"http://127.0.0.1:8545\") },\n});\n"
+  },
+  "dynamic": {
+    "packages": [
+      "@cropskit/dynamic",
+      "@cropskit/core",
+      "@cropskit/react",
+      "@dynamic-labs/sdk-react-core",
+      "@dynamic-labs/ethereum"
+    ],
+    "code": "\"use client\";\n\nimport { dynamicAdapter } from \"@cropskit/dynamic\";\nimport { CropsKitSession } from \"@cropskit/react\";\nimport { DynamicContextProvider } from \"@dynamic-labs/sdk-react-core\";\nimport { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport type { ReactNode } from \"react\";\nimport { createConfig, http, WagmiProvider } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nconst dynamic = dynamicAdapter();\nconst queryClient = new QueryClient();\nconst config = createConfig({\n  chains: [mainnet, base],\n  connectors: [dynamic.connector],\n  ssr: true,\n  transports: { [mainnet.id]: http(), [base.id]: http() },\n});\n\nexport function Providers({ children }: { children: ReactNode }) {\n  return (\n    <DynamicContextProvider settings={{ environmentId: \"YOUR_ENVIRONMENT_ID\" }}>\n      <WagmiProvider config={config} reconnectOnMount={false}>\n        <QueryClientProvider client={queryClient}>\n          <dynamic.Provider>\n            <CropsKitSession />\n            {children}\n          </dynamic.Provider>\n        </QueryClientProvider>\n      </WagmiProvider>\n    </DynamicContextProvider>\n  );\n}\n"
+  },
+  "para": {
+    "packages": [
+      "@cropskit/para",
+      "@cropskit/core",
+      "@cropskit/react",
+      "@getpara/react-sdk"
+    ],
+    "code": "\"use client\";\n\nimport { paraAdapter } from \"@cropskit/para\";\nimport { CropsKitSession } from \"@cropskit/react\";\nimport { Environment, ParaProvider } from \"@getpara/react-sdk\";\nimport { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport type { ReactNode } from \"react\";\nimport { createConfig, http, WagmiProvider } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nconst para = paraAdapter();\nconst queryClient = new QueryClient();\nconst config = createConfig({\n  chains: [mainnet, base],\n  connectors: [para.connector],\n  ssr: true,\n  transports: { [mainnet.id]: http(), [base.id]: http() },\n});\n\nexport function Providers({ children }: { children: ReactNode }) {\n  return (\n    <QueryClientProvider client={queryClient}>\n      <ParaProvider\n        paraClientConfig={{ apiKey: \"YOUR_API_KEY\", env: Environment.BETA }}\n        config={{ appName: \"My app\" }}\n      >\n        <WagmiProvider config={config} reconnectOnMount={false}>\n          <para.Provider>\n            <CropsKitSession />\n            {children}\n          </para.Provider>\n        </WagmiProvider>\n      </ParaProvider>\n    </QueryClientProvider>\n  );\n}\n"
+  },
+  "privy": {
+    "packages": [
+      "@cropskit/privy",
+      "@cropskit/core",
+      "@cropskit/react",
+      "@privy-io/react-auth"
+    ],
+    "code": "\"use client\";\n\nimport { privyAdapter } from \"@cropskit/privy\";\nimport { CropsKitSession } from \"@cropskit/react\";\nimport { PrivyProvider } from \"@privy-io/react-auth\";\nimport { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport type { ReactNode } from \"react\";\nimport { createConfig, http, WagmiProvider } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nconst privy = privyAdapter();\nconst queryClient = new QueryClient();\nconst config = createConfig({\n  chains: [mainnet, base],\n  connectors: [privy.connector],\n  ssr: true,\n  transports: { [mainnet.id]: http(), [base.id]: http() },\n});\n\nexport function Providers({ children }: { children: ReactNode }) {\n  return (\n    <PrivyProvider\n      appId=\"YOUR_PRIVY_APP_ID\"\n      config={{ embeddedWallets: { ethereum: { createOnLogin: \"users-without-wallets\" } } }}\n    >\n      <WagmiProvider config={config} reconnectOnMount={false}>\n        <QueryClientProvider client={queryClient}>\n          <privy.Provider>\n            <CropsKitSession />\n            {children}\n          </privy.Provider>\n        </QueryClientProvider>\n      </WagmiProvider>\n    </PrivyProvider>\n  );\n}\n"
+  },
+  "safe": {
+    "packages": [
+      "@cropskit/safe",
+      "@cropskit/core",
+      "@safe-global/safe-apps-sdk",
+      "@safe-global/safe-apps-provider"
+    ],
+    "code": "import { safeWallet } from \"@cropskit/safe\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [safeWallet({ allowedDomains: [/^https:\\/\\/app\\.safe\\.global$/] })],\n  transports: { [mainnet.id]: http() },\n});\n"
+  },
+  "thirdweb": {
+    "packages": [
+      "@cropskit/thirdweb",
+      "@cropskit/core",
+      "@cropskit/react",
+      "thirdweb"
+    ],
+    "code": "\"use client\";\n\nimport { thirdwebAdapter } from \"@cropskit/thirdweb\";\nimport { CropsKitSession } from \"@cropskit/react\";\nimport { QueryClient, QueryClientProvider } from \"@tanstack/react-query\";\nimport type { ReactNode } from \"react\";\nimport { createThirdwebClient } from \"thirdweb\";\nimport { ThirdwebProvider } from \"thirdweb/react\";\nimport { createConfig, http, WagmiProvider } from \"wagmi\";\nimport { base, mainnet } from \"wagmi/chains\";\n\nconst thirdweb = thirdwebAdapter({\n  client: createThirdwebClient({ clientId: \"YOUR_CLIENT_ID\" }),\n});\nconst queryClient = new QueryClient();\nconst config = createConfig({\n  chains: [mainnet, base],\n  connectors: [thirdweb.connector],\n  ssr: true,\n  transports: { [mainnet.id]: http(), [base.id]: http() },\n});\n\nexport function Providers({ children }: { children: ReactNode }) {\n  return (\n    <ThirdwebProvider>\n      <WagmiProvider config={config} reconnectOnMount={false}>\n        <QueryClientProvider client={queryClient}>\n          <thirdweb.Provider>\n            <CropsKitSession />\n            {children}\n          </thirdweb.Provider>\n        </QueryClientProvider>\n      </WagmiProvider>\n    </ThirdwebProvider>\n  );\n}\n"
+  },
+  "ui": {
+    "packages": [
+      "@cropskit/ui",
+      "@cropskit/core",
+      "@cropskit/react"
+    ],
+    "code": "import \"@cropskit/ui/styles.css\";\nimport { ConnectButton, NetworkSwitcher } from \"@cropskit/ui\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport function Header() {\n  return <ConnectButton resolveEns showBalance />;\n}\n\nexport function SendForm() {\n  return (\n    <form>\n      <NetworkSwitcher chainId={mainnet.id} />\n      <input name=\"amount\" />\n    </form>\n  );\n}\n"
+  },
+  "walletconnect": {
+    "packages": [
+      "@cropskit/walletconnect",
+      "@cropskit/core",
+      "@walletconnect/universal-provider"
+    ],
+    "code": "import { walletConnectWallet } from \"@cropskit/walletconnect\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [walletConnectWallet({ projectId: \"YOUR_PROJECT_ID\" })],\n  ssr: true,\n  transports: { [mainnet.id]: http() },\n});\n"
+  }
+}

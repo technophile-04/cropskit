@@ -15,7 +15,7 @@ const moduleOf = (bytes: number): string =>
 /** Runs the size budget over built packages, given as `{ core: { "index.js": source } }`. */
 function checkSize(
   dist: Record<string, Record<string, string>>,
-  manifest: { private?: boolean } = {},
+  manifest: { private?: boolean; publishConfig?: object } = {},
 ): { ok: boolean; output: string } {
   const files: Record<string, string> = {};
   for (const [name, built] of Object.entries(dist)) {
@@ -119,19 +119,32 @@ test("fails on a package that nobody gave a budget, unless it is private", () =>
   expect(checkSize({ unheard: {} }, { private: true }).ok).toBe(true);
 });
 
+test("holds a command to a budget too, under its own name", () => {
+  const publishConfig = { bin: { cropskit: "./dist/index.js" }, exports: {} };
+  const within = checkSize({ cli: { "index.js": moduleOf(10_000) } }, { publishConfig });
+  expect(within.output).toMatch(/✓ @cropskit\/cli bin cropskit 10\.\d+ kB gzip/);
+  expect(within.ok).toBe(true);
+  expect(checkSize({ cli: { "index.js": moduleOf(20_500) } }, { publishConfig }).ok).toBe(false);
+});
+
 test("every JavaScript entry point we publish has a budget, and no other does", () => {
   type Manifest = {
     name: string;
     private?: boolean;
-    publishConfig: { exports: Record<string, string | { default: string }> };
+    publishConfig: {
+      exports: Record<string, string | { default: string }>;
+      bin?: Record<string, string>;
+    };
   };
   const repo = resolve(import.meta.dirname, "../..");
   const published = globSync("packages/*/package.json", { cwd: repo }).flatMap((path) => {
     const manifest: Manifest = JSON.parse(readFileSync(resolve(repo, path), "utf8"));
     if (manifest.private) return [];
-    return Object.entries(manifest.publishConfig.exports)
+    const { exports, bin = {} } = manifest.publishConfig;
+    return Object.entries(exports)
       .filter(([, to]) => (typeof to === "string" ? to : to.default).endsWith(".js"))
-      .map(([key]) => `${manifest.name}${key.slice(1)}`);
+      .map(([key]) => `${manifest.name}${key.slice(1)}`)
+      .concat(Object.keys(bin).map((name) => `${manifest.name} bin ${name}`));
   });
   expect(Object.keys(BUDGETS_KB).toSorted()).toEqual(published.toSorted());
 });

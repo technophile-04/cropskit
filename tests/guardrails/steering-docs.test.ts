@@ -46,7 +46,9 @@ function checkTypes(files: Record<string, string>): { output: string } {
   return { output: stdout + stderr };
 }
 
-const packageGuides = globSync("packages/*/AGENTS.md", { cwd: repo });
+const packageGuides = globSync(["packages/*/AGENTS.md", "packages/*/skills/*/SKILL.md"], {
+  cwd: repo,
+});
 const guides = ["AGENTS.md", ...packageGuides];
 
 test.each(guides)("%s stays within 8 KiB", (doc) => {
@@ -68,7 +70,7 @@ test("every TypeScript example in the package guides compiles", () => {
   const examples = packageGuides.flatMap((doc) =>
     [...read(doc).matchAll(/```(tsx?)\n(.*?)```/gs)].map(
       ([, language = "", source = ""], index) => [
-        `${doc.split("/")[1]}-${index}.${language}`,
+        `${doc.replaceAll(/\W/g, "-")}-${index}.${language}`,
         source,
       ],
     ),
@@ -93,3 +95,25 @@ describe.each([...guides, "CODING_STANDARDS.md", "CONTRIBUTING.md", "NON-GOALS.m
     });
   },
 );
+
+describe("cropskit commands in the guides", () => {
+  const { stdout: help } = spawnSync(process.execPath, ["packages/cli/src/bin.ts", "--help"], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  const COMMAND = /(?:\bcropskit|@cropskit\/cli) ((?:add|doctor|dev)\b[^`\n]*|--\w+)/g;
+
+  test.each(guides)("%s names only those that exist", (doc) => {
+    const unknown = [...read(doc).matchAll(COMMAND)].flatMap(([, command = ""]) => {
+      const [name = "", subcommand = ""] = command.split(" ");
+      const verb = name === "dev" ? `dev ${subcommand}` : name;
+      return [verb, ...(command.match(/--[\w-]+/g) ?? [])].filter((word) => !help.includes(word));
+    });
+    expect(unknown).toEqual([]);
+  });
+
+  test("notices one that does not", () => {
+    expect(help).toContain("dev status");
+    expect(help).not.toContain("dev explode");
+  });
+});

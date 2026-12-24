@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { parseSync, Visitor } from "rolldown/utils";
 import { expect, test } from "vite-plus/test";
 
 // `import/no-cycle` covers files inside a package. This covers the edges between packages, which
@@ -8,13 +9,16 @@ import { expect, test } from "vite-plus/test";
 const packagesDir = resolve(import.meta.dirname, "../../packages");
 const names = globSync("*/package.json", { cwd: packagesDir }).map((path) => path.split("/")[0]);
 
-type Manifest = Partial<Record<"dependencies" | "peerDependencies", Record<string, string>>>;
+type Manifest = Partial<
+  Record<"dependencies" | "peerDependencies" | "devDependencies" | "bin", Record<string, string>>
+>;
 
 function declaredBy(name: string): string[] {
-  const manifest: Manifest = JSON.parse(
+  const { dependencies, peerDependencies, devDependencies, bin }: Manifest = JSON.parse(
     readFileSync(join(packagesDir, name, "package.json"), "utf8"),
   );
-  return Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies });
+  // The build of a command has its dev dependencies inside, so that nobody has to install them.
+  return Object.keys({ ...dependencies, ...peerDependencies, ...(bin && devDependencies) });
 }
 const siblingsOf = (name: string): string[] =>
   declaredBy(name)
@@ -35,14 +39,37 @@ test.each(names)("%s does not depend on itself through other packages", (name = 
   expect(findCycle([name])).toBeUndefined();
 });
 
+/** The packages that a module imports. Code inside a string, such as a snippet to print, is not one. */
+function importsOf(file: string, source: string): string[] {
+  const found: string[] = [];
+  const add = ({ source: from }: { source: object | null }): void => {
+    if (from && "value" in from && typeof from.value === "string") found.push(from.value);
+  };
+  new Visitor({
+    ImportDeclaration: add,
+    ExportNamedDeclaration: add,
+    ExportAllDeclaration: add,
+    ImportExpression: add,
+    TSImportType: add,
+  }).visit(parseSync(file, source).program);
+  return found.flatMap((specifier) => /^(?:@[^/]+\/)?[^./][^/]*/.exec(specifier)?.[0] ?? []);
+}
+
+test("sees every kind of import, and no snippet", () => {
+  const source = `import a from "a/b"; export * from "@b/c/d"; export { e } from "e"; import "f";
+    const lazy = () => import("g"); type H = import("h").H; import "./local";
+    const snippet = 'import "no"';`;
+  expect(importsOf("a.ts", source).toSorted()).toEqual(["@b/c", "a", "e", "f", "g", "h"]);
+});
+
 test.each(names)("%s declares every package its source imports", (name = "") => {
-  const imported = globSync("src/**/*.{ts,tsx}", { cwd: join(packagesDir, name) }).flatMap((file) =>
-    [
-      ...readFileSync(join(packagesDir, name, file), "utf8").matchAll(
-        /(?:from|import)\s*\(?\s*"((?:@[^/"]+\/)?[^./"][^/"]*)/g,
-      ),
-    ].map(([, dependency = ""]) => dependency),
+  const cwd = join(packagesDir, name);
+  const imported = globSync("src/**/*.{ts,tsx}", { cwd }).flatMap((file) =>
+    importsOf(file, readFileSync(join(cwd, file), "utf8")),
   );
   const declared = new Set(declaredBy(name));
-  expect(imported.filter((dependency) => !declared.has(dependency))).toEqual([]);
+  const missing = imported.filter(
+    (dependency) => !declared.has(dependency) && !dependency.startsWith("node:"),
+  );
+  expect(missing).toEqual([]);
 });

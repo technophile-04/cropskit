@@ -3,7 +3,7 @@
 Connects mobile wallets over WalletConnect, as a Pairing Transport for `@cropskit/core`. It draws no UI: show the pairing URI as a QR code or a deep link yourself.
 
 ```sh
-pnpm add @cropskit/walletconnect @walletconnect/universal-provider
+pnpm add @cropskit/walletconnect @cropskit/core @walletconnect/universal-provider
 ```
 
 ## Set up

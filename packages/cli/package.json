@@ -1,26 +1,36 @@
 {
   "name": "@cropskit/cli",
   "version": "0.0.0",
-  "private": true,
   "description": "Doctor and local-chain CLI for cropskit apps.",
   "license": "MIT",
+  "bin": {
+    "cropskit": "./src/bin.ts"
+  },
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md",
+    "skills"
   ],
   "type": "module",
-  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "bin": {
+      "cropskit": "./dist/bin.js"
+    },
     "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      },
       "./package.json": "./package.json"
     },
     "access": "public"
+  },
+  "dependencies": {
+    "oxc-parser": "^0.164.0"
+  },
+  "devDependencies": {
+    "@cropskit/dev": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

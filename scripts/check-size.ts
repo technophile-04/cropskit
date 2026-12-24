@@ -1,5 +1,5 @@
 /**
- * Fails when an entry point of a published package outgrows its gzip budget, or has none. Each one is
+ * Fails when an entry point or command of a published package outgrows its gzip budget, or has none. Each one is
  * measured by itself, with everything it pulls in, because that is what an app importing it pays.
  * Usage: node scripts/check-size.ts [repo root]   (needs a fresh build)
  */
@@ -42,25 +42,34 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   // These run in tests, so no visitor ever downloads them.
   "@cropskit/testing": 3,
   "@cropskit/testing/conformance": 3,
+  // With what its build has inside. Its one dependency, a parser, is not counted.
+  "@cropskit/cli bin cropskit": 12,
 };
 
 type Manifest = {
   name: string;
   private?: boolean;
-  publishConfig: { exports: Record<string, string | { default: string }> };
+  publishConfig: {
+    exports: Record<string, string | { default: string }>;
+    bin?: Record<string, string>;
+  };
 };
 type Entry = { specifier: string; file: string };
 
-/** The JavaScript entry points that the package in `packageDir` publishes. */
+/** The JavaScript entry points and commands that the package in `packageDir` publishes. */
 function entriesOf(packageDir: string): Entry[] {
   const manifest: Manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
   if (manifest.private) return [];
-  return Object.entries(manifest.publishConfig.exports)
-    .map(([key, target]) => ({
-      specifier: `${manifest.name}${key.slice(1)}`,
-      file: join(packageDir, typeof target === "string" ? target : target.default),
-    }))
-    .filter(({ file }) => file.endsWith(".js"));
+  const { exports, bin = {} } = manifest.publishConfig;
+  const entries = Object.entries(exports).map(([key, target]) => ({
+    specifier: `${manifest.name}${key.slice(1)}`,
+    file: join(packageDir, typeof target === "string" ? target : target.default),
+  }));
+  const commands = Object.entries(bin).map(([name, file]) => ({
+    specifier: `${manifest.name} bin ${name}`,
+    file: join(packageDir, file),
+  }));
+  return [...entries, ...commands].filter(({ file }) => file.endsWith(".js"));
 }
 
 /** Minified, tree-shaken gzip size of one entry point, with all bare imports left external. */

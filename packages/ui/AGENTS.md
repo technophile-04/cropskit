@@ -2,14 +2,17 @@
 
 Wallet UI for React 19, `wagmi` v3 and Base UI. Set up the `wagmi` config and providers as `@cropskit/react` describes.
 
+```sh
+pnpm add @cropskit/ui @cropskit/core @cropskit/react
+```
+
 ```tsx
 import "@cropskit/ui/styles.css";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
-import { rainbow } from "@cropskit/walletconnect/catalog";
 import { mainnet } from "wagmi/chains";
 
 export function Header() {
-  return <ConnectButton mobileWallets={[rainbow]} resolveEns showBalance />;
+  return <ConnectButton resolveEns showBalance />;
 }
 
 export function SendForm() {
@@ -32,7 +35,7 @@ export function SendForm() {
 
 Props, all optional:
 
-- `mobileWallets`: apps to open from a phone. Needs a connector that pairs, such as `walletConnectWallet`.
+- `mobileWallets`: apps to open from a phone, such as `rainbow` from `@cropskit/walletconnect/catalog`. Needs a connector that pairs, such as `walletConnectWallet`.
 - `ensName`, `ensAvatar`: identity you already verified. `resolveEns` looks it up through the config's Ethereum transport, and shows a name only if it points back at the address.
 - `showBalance`: reads the balance while the account is open.
 - `accountActions`: your own buttons and links in the account.

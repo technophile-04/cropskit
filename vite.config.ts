@@ -7,7 +7,8 @@ const standIn = (path: string): string => resolve(import.meta.dirname, "packages
 
 export default defineConfig({
   fmt: {
-    ignorePatterns: ["docs/adr/**", "GLOSSARY.md"],
+    // Not formatted: prose that we own by hand, and a file that a test generates.
+    ignorePatterns: ["docs/adr/**", "GLOSSARY.md", "packages/cli/src/recipes.json"],
   },
   lint: {
     // The blocks import from the app they get copied into. A test compiles them there.
@@ -48,7 +49,7 @@ export default defineConfig({
         },
       },
       {
-        test: { name: "integration", include: ["tests/integration/*.test.tsx"] },
+        test: { name: "integration", include: ["tests/integration/*.test.{ts,tsx}"] },
         // Every adapter at once, each on the stand-in for its vendor's SDK that its own tests use.
         resolve: {
           alias: {
@@ -89,17 +90,29 @@ export default defineConfig({
       { test: { name: "tarball", include: ["tests/tarball/*.test.ts"], testTimeout: 300_000 } },
     ],
   },
-  pack: {
-    workspace: ["packages/*"],
-    entry: [
-      "src/{index,config,capabilities,catalog,conformance,local-node,pairing,session,siwe}.ts",
-      "src/experimental/erc*.ts",
-    ],
-    format: "esm",
-    platform: "neutral",
-    target: "es2023",
-    dts: true,
-    // Only `@cropskit/ui` has these. It is plain CSS, so there is nothing to build.
-    copy: ({ cwd }) => globSync("src/styles.{css,d.ts}", { cwd }),
-  },
+  pack: [
+    {
+      workspace: ["packages/*", "!packages/cli"],
+      entry: [
+        "src/{index,config,capabilities,catalog,conformance,local-node,pairing,session,siwe}.ts",
+        "src/experimental/erc*.ts",
+      ],
+      format: "esm",
+      platform: "neutral",
+      target: "es2023",
+      dts: true,
+      // Only `@cropskit/ui` has these. It is plain CSS, so there is nothing to build.
+      copy: ({ cwd }) => globSync("src/styles.{css,d.ts}", { cwd }),
+    },
+    {
+      workspace: ["packages/cli"],
+      entry: ["src/bin.ts"],
+      format: "esm",
+      platform: "node",
+      // `.js`, like everything else we publish.
+      fixedExtension: false,
+      target: "es2023",
+      dts: false,
+    },
+  ],
 });

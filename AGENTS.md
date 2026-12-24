@@ -26,9 +26,7 @@ Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
 
 ## Layers
 
-`core` ← `react` ← `ui`. The adapters, `dev` and `testing` depend on `core` only. `ui` uses only what `core` and `react` export publicly, so any app can rebuild it.
-
-Packages marked `"private": true` are empty shells. The ticket that gives one its first public export also removes the flag and adds an `AGENTS.md` that ships in the tarball.
+`core` ← `react` ← `ui`. The adapters, `dev` and `testing` depend on `core` only. `ui` uses only what `core` and `react` export publicly, so any app can rebuild it. `cli` is a command that no app imports.
 
 ## Before you write
 
@@ -56,6 +54,7 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 - **See the UI before you call it done.** `pnpm playground` has a shortcut to every view and wallet bug. `node scripts/shoot-playground.ts` takes a picture of each, and `node scripts/verify-ardia.mjs` tries it with real wallet extensions.
 - **The registry blocks are copies.** `registry/*.tsx` restates the ui for shadcn apps, on the same hooks. Change a slot or behavior in one, then in the other.
 - **Error text has one source.** Edit the catalog in `packages/core/src/errors.ts`, then run `pnpm test error-docs -u` to regenerate `packages/core/docs/errors.md`.
+- **The guides are the source of what `cropskit add` prints.** After editing a snippet or an install line in `packages/*/AGENTS.md`, run `pnpm test recipes -u`.
 - **Test against scripted wallets.** `@cropskit/testing` has a wallet for each failure we know of. Every adapter also runs its Conformance Suite. For WalletConnect, `packages/walletconnect/test/browser.ts` runs the real SDK against an in-memory relay, with a second client as the phone.
 - **React needs both `ssr: true` and `reconnectOnMount={false}`.** [packages/react/AGENTS.md](packages/react/AGENTS.md) says why. Tests get them from `Providers` in `packages/react/test/app.tsx`.
 - **Guardrails are tested too.** When you change a script or lint rule, first add a case to `tests/guardrails` that fails.
