@@ -92,7 +92,7 @@ export default defineConfig({
   pack: {
     workspace: ["packages/*"],
     entry: [
-      "src/{index,config,capabilities,catalog,conformance,pairing,session,siwe}.ts",
+      "src/{index,config,capabilities,catalog,conformance,local-node,pairing,session,siwe}.ts",
       "src/experimental/erc*.ts",
     ],
     format: "esm",

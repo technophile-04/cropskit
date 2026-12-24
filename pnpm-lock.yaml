@@ -194,6 +194,9 @@ importers:
       '@cropskit/core':
         specifier: workspace:*
         version: link:packages/core
+      '@cropskit/dev':
+        specifier: workspace:*
+        version: link:packages/dev
       '@cropskit/dynamic':
         specifier: workspace:*
         version: link:packages/dynamic
@@ -338,10 +341,19 @@ importers:
         version: 1.4.0
 
   packages/dev:
-    dependencies:
+    devDependencies:
       '@cropskit/core':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../core
+      '@cropskit/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@wagmi/core':
+        specifier: ^3.6.10
+        version: 3.6.10(@tanstack/query-core@5.108.9)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)(use-sync-external-store@1.7.0(react@19.3.1))(viem@2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7))
+      viem:
+        specifier: ^2.58.15
+        version: 2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7)
 
   packages/dynamic:
     devDependencies:

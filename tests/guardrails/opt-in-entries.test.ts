@@ -46,6 +46,7 @@ const OPT_INS = [
   "react/src/siwe.ts",
   "ui/src/siwe.ts",
   "base-account/src/index.ts",
+  "dev/src/index.ts",
   "testing/src/index.ts",
   "walletconnect/src/index.ts",
 ];

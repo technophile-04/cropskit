@@ -37,6 +37,8 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/para": 3,
   "@cropskit/safe": 3,
   "@cropskit/base-account": 3,
+  "@cropskit/dev": 4,
+  "@cropskit/dev/local-node": 2,
   // These run in tests, so no visitor ever downloads them.
   "@cropskit/testing": 3,
   "@cropskit/testing/conformance": 3,

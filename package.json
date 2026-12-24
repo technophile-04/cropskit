@@ -25,6 +25,7 @@
     "@arethetypeswrong/cli": "^0.18.6",
     "@cropskit/base-account": "workspace:*",
     "@cropskit/core": "workspace:*",
+    "@cropskit/dev": "workspace:*",
     "@cropskit/dynamic": "workspace:*",
     "@cropskit/para": "workspace:*",
     "@cropskit/privy": "workspace:*",

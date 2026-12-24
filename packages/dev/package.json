@@ -1,16 +1,17 @@
 {
   "name": "@cropskit/dev",
   "version": "0.0.0",
-  "private": true,
   "description": "Dev Wallet for local Hardhat and Anvil chains.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./local-node": "./src/local-node.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -19,11 +20,23 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./local-node": {
+        "types": "./dist/local-node.d.ts",
+        "default": "./dist/local-node.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@wagmi/core": "^3.6.10",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@wagmi/core": ">=3",
+    "viem": ">=2"
   }
 }
