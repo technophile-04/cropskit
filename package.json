@@ -10,10 +10,13 @@
     "build": "vp pack",
     "test": "vp test run --project unit --project guardrails",
     "test:watch": "vp test watch --project unit",
-    "check:pack": "vp pack && node scripts/check-types.ts packages . && node scripts/check-pack.ts",
-    "check:size": "vp pack && node scripts/check-size.ts",
-    "test:tarball": "vp pack && playwright install --only-shell chromium && vp test run --project tarball",
-    "verify": "pnpm check && pnpm check:react && pnpm test && pnpm check:pack && pnpm check:size && pnpm test:tarball"
+    "check:pack": "vp pack && pnpm built:pack",
+    "check:size": "vp pack && pnpm built:size",
+    "test:tarball": "vp pack && pnpm built:tarball",
+    "built:pack": "node scripts/check-types.ts packages . && node scripts/check-pack.ts",
+    "built:size": "node scripts/check-size.ts",
+    "built:tarball": "playwright install --only-shell chromium && vp test run --project tarball",
+    "verify": "pnpm check && pnpm check:react && pnpm test && vp pack && pnpm built:pack && pnpm built:size && pnpm built:tarball"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",

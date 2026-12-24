@@ -54,12 +54,20 @@ export function eip5792Wallet(options: MockWalletOptions = {}): MockWallet {
 /**
  * An extension that injects slowly: nothing hears its EIP-6963 announcement until `announceAfterMs`
  * from now. `wagmi` discovers it by itself, so leave it out of `connectors`. Needs a `window`.
+ *
+ * Call `uninstall()` when the test ends, or later tests that share the `window` discover it too.
  */
 export function delayedDiscoveryWallet(
   options: MockWalletOptions & { announceAfterMs?: number } = {},
-): MockWallet {
+): MockWallet & { uninstall(): void } {
   const { announceAfterMs = 500, ...rest } = options;
   const wallet = mockWallet({ name: "Delayed Wallet", rdns: "org.cropskit.delayed", ...rest });
-  setTimeout(() => wallet.announce(), announceAfterMs);
-  return wallet;
+  let stopAnnouncing: (() => void) | undefined;
+  const timer = setTimeout(() => (stopAnnouncing = wallet.announce()), announceAfterMs);
+  return Object.assign(wallet, {
+    uninstall() {
+      clearTimeout(timer);
+      stopAnnouncing?.();
+    },
+  });
 }

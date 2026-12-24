@@ -40,7 +40,7 @@ Each takes the same options as `mockWallet`.
 - `lockedWallet`: shares nothing, and its unlock prompt stays open.
 - `rejectingWallet`: the user declines, with code `4001`.
 - `wrongChainWallet`: connects on a chain your app does not list.
-- `delayedDiscoveryWallet`: announces itself late. Leave it out of `connectors`.
+- `delayedDiscoveryWallet`: announces itself late. Leave it out of `connectors`, and call its `uninstall()` when the test ends.
 - `eip5792Wallet`: reports capabilities under `"0x0"` and `"0x1"`.
 
 ## Conformance Suite

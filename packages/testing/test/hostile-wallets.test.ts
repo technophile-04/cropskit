@@ -76,6 +76,20 @@ test("delayedDiscoveryWallet is announced only after its delay", async () => {
   expect(config.connectors).toHaveLength(1);
 });
 
+test("delayedDiscoveryWallet can be uninstalled, before or after it is announced", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const early = delayedDiscoveryWallet({ announceAfterMs: 800 });
+  early.uninstall();
+  await vi.advanceTimersByTimeAsync(800);
+  expect(appWith().config.connectors).toHaveLength(0);
+
+  const late = delayedDiscoveryWallet({ announceAfterMs: 800 });
+  await vi.advanceTimersByTimeAsync(800);
+  expect(appWith().config.connectors).toHaveLength(1);
+  late.uninstall();
+  expect(appWith().config.connectors).toHaveLength(0);
+});
+
 test("eip5792Wallet reports all-chain and per-chain capabilities", async () => {
   const wallet = eip5792Wallet({ isAuthorized: true });
   const [account] = await wallet.provider.request({ method: "eth_accounts" });
