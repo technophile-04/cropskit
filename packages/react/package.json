@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./session": "./src/session.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -23,6 +24,10 @@
       "./config": {
         "types": "./dist/config.d.ts",
         "default": "./dist/config.js"
+      },
+      "./session": {
+        "types": "./dist/session.d.ts",
+        "default": "./dist/session.js"
       },
       "./package.json": "./package.json"
     },

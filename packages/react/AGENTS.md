@@ -76,3 +76,38 @@ export function Wallet() {
 ## Vendor SDKs that only offer hooks
 
 `createSessionHandle<T>()` carries a hook's result to a connector. Call `handle.set(value)` in an effect below the vendor's provider, and `await handle.until(matches, { signal })` in the connector. Import it from `@cropskit/react/config` in files that the server loads.
+
+To write an adapter for such a vendor, use `createHookSession` from `@cropskit/react/session`. It turns what the hooks return into the `WalletSession` that `sessionConnector` in `@cropskit/core/session` takes.
+
+```tsx
+import { sessionConnector, type WalletSession } from "@cropskit/core/session";
+import { createHookSession } from "@cropskit/react/session";
+import { type ReactNode, useEffect } from "react";
+
+type Provider = Awaited<ReturnType<WalletSession["login"]>>;
+type VendorWallet = { address: string; provider: Provider };
+declare function useVendor(): {
+  isLoaded: boolean;
+  wallet: VendorWallet | null;
+  openLogin: () => void;
+  logOut: () => Promise<void>;
+};
+
+const session = createHookSession<VendorWallet>({
+  id: "vendor",
+  keyOf: ({ address }) => address,
+  toProvider: (wallet) => wallet().provider,
+});
+export const vendor = sessionConnector({ id: "vendor", name: "Vendor", session });
+
+export function VendorBridge({ children }: { children: ReactNode }): ReactNode {
+  const { isLoaded, wallet, openLogin, logOut } = useVendor();
+  useEffect(() => {
+    session.set({ wallet: isLoaded ? wallet : undefined, login: openLogin, logout: logOut });
+  }, [isLoaded, wallet, openLogin, logOut]);
+  return children;
+}
+```
+
+- `wallet` is `undefined` until the vendor knows whether there is a user, then a wallet or `null`.
+- Call `session.refuse()` when the vendor says that its window was closed, or `session.refuse(error)` when its login failed.
