@@ -31,6 +31,8 @@ type App = {
   serve: (app: string, onFinished: OnFinished) => Promise<string>;
   /** Whether the server renders each request from its cookies. */
   readsCookies: boolean;
+  /** The scope of the one vendor whose SDK this app asks for. */
+  vendor?: string;
 };
 
 const next = (name: string, bundler: string): App => ({
@@ -69,8 +71,14 @@ const apps: readonly App[] = [
   },
 ];
 
+const walletConnectApp: App = {
+  ...next("WalletConnect", "--turbopack"),
+  fixtures: ["next", "next-walletconnect"],
+  vendor: "@walletconnect+",
+};
+
 /** The packages under test, packed the way they are published. */
-const PACKAGES = ["core", "react"];
+const PACKAGES = ["core", "react", "walletconnect"];
 
 let workDir: string;
 let version: string;
@@ -117,7 +125,7 @@ async function exec(command: string, ...args: string[]): Promise<void> {
 const pnpm = (app: string, ...args: string[]): Promise<void> => exec("pnpm", "--dir", app, ...args);
 
 /** Copies an app out of the repo, installs the tarballs in it, builds it and typechecks it. */
-async function build({ name, fixtures, source, build: command }: App): Promise<string> {
+async function build({ name, fixtures, source, build: command, vendor }: App): Promise<string> {
   const app = join(workDir, name.replaceAll(/\W+/g, "-"));
   const fixture = (path: string): string => join(repo, "tests/tarball/fixtures", path);
   for (const layer of fixtures) await cp(fixture(layer), app, { recursive: true });
@@ -127,7 +135,8 @@ async function build({ name, fixtures, source, build: command }: App): Promise<s
 
   await pnpm(app, "install", "--no-frozen-lockfile");
   const installed = await readdir(join(app, "node_modules/.pnpm"));
-  expect(installed.filter((dependency) => VENDOR_SDKS.test(dependency))).toEqual([]);
+  const vendorSdks = installed.filter((dependency) => VENDOR_SDKS.test(dependency));
+  expect(vendorSdks.filter((sdk) => vendor === undefined || !sdk.startsWith(vendor))).toEqual([]);
 
   await pnpm(app, "exec", ...command);
   // After the build, because frameworks generate route types while they build.
@@ -193,4 +202,53 @@ describe.concurrent("the packed tarballs", () => {
       expect(complaints).toEqual([]);
     },
   );
+
+  test(`load the WalletConnect SDK only when the user asks, in ${walletConnectApp.name}`, async ({
+    onTestFinished,
+  }) => {
+    const app = await build(walletConnectApp);
+    const url = await walletConnectApp.serve(app, onTestFinished);
+    const { page, complaints, statuses } = await visit(browser, url, extension, onTestFinished);
+    // What the relay does to a domain that is not on the project's list: it lets the socket open,
+    // and closes it once the app says who it is.
+    const sockets: string[] = [];
+    await page.routeWebSocket(/^wss:/, (socket) => {
+      sockets.push(new URL(socket.url()).host);
+      socket.onMessage(
+        () => void socket.close({ code: 3000, reason: "Unauthorized: origin not allowed" }),
+      );
+    });
+    // The page that lets a wallet check which website is asking.
+    const verify = "https://verify.walletconnect.org/";
+    await page.route(`${verify}**`, (route) => route.fulfill({ body: "" }));
+    const scripts = (): Promise<number> =>
+      page.evaluate(
+        "performance.getEntriesByType('resource').filter((r) => /\\.js/.test(r.name)).length",
+      );
+    const button = page.getByRole("button", { name: "WalletConnect" });
+
+    // Once without a session, and once more with what a failed attempt leaves behind.
+    for (const visitNumber of [1, 2]) {
+      await page.reload({ waitUntil: "networkidle" });
+      await button.waitFor();
+      expect(await statuses()).toEqual(["loading", "disconnected"]);
+      expect(complaints, `visit ${visitNumber}`).toEqual([]);
+      expect(sockets).toEqual([]);
+      if (visitNumber === 1) expect(await page.evaluate("indexedDB.databases()")).toEqual([]);
+
+      const scriptsBefore = await scripts();
+      await button.click();
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "The pairing relay refused this website's address." })
+        .waitFor();
+      expect(await scripts()).toBeGreaterThan(scriptsBefore);
+      expect(new Set(sockets)).toEqual(new Set(["relay.walletconnect.org"]));
+      // The SDK logs the refusal itself. What matters is that it told nobody else.
+      const requests = complaints.filter((complaint) => complaint.startsWith("request to"));
+      expect(requests.filter((request) => !request.includes(verify))).toEqual([]);
+      complaints.length = 0;
+      sockets.length = 0;
+    }
+  });
 });

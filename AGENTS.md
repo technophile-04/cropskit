@@ -18,6 +18,8 @@ Finish gate, run before calling work done. Done means it exits 0:
 pnpm verify  # all of the above, check:pack, check:size, then real apps built from packed tarballs
 ```
 
+To repeat one gate without packing again: `pnpm built:pack`, `pnpm built:size` or `pnpm built:tarball -t Vite`.
+
 Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
 
 ## Layers
@@ -49,6 +51,6 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 - **wagmi's own type errors are expected.** `scripts/check-types.ts` runs with `skipLibCheck: false` and tolerates errors only from the packages it names. Any other error is ours to fix.
 - **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would. Each gets `shared/wallet.tsx`, and headless Chromium connects, reloads and disconnects in it. One app: `pnpm test:tarball -t Vite`.
 - **Error text has one source.** Edit the catalog in `packages/core/src/errors.ts`, then run `pnpm test error-docs -u` to regenerate `packages/core/docs/errors.md`.
-- **Test against scripted wallets.** `@cropskit/testing` has a wallet for each failure we know of. Every adapter also runs its Conformance Suite.
+- **Test against scripted wallets.** `@cropskit/testing` has a wallet for each failure we know of. Every adapter also runs its Conformance Suite. For WalletConnect, `packages/walletconnect/test/browser.ts` runs the real SDK against an in-memory relay, with a second client as the phone.
 - **React needs both `ssr: true` and `reconnectOnMount={false}`.** [packages/react/AGENTS.md](packages/react/AGENTS.md) says why. Tests get them from `Providers` in `packages/react/test/app.tsx`.
 - **Guardrails are tested too.** When you change a script or lint rule, first add a case to `tests/guardrails` that fails.
