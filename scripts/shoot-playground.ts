@@ -1,0 +1,99 @@
+/**
+ * Takes a picture of every view in the playground: desktop and phone, light and dark, plus the lab
+ * around them. Fails when a page logs an error or asks another website for something.
+ * Usage: node scripts/shoot-playground.ts [output directory]
+ */
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+import { type Browser, chromium, type Page } from "playwright";
+import { createServer } from "vite-plus";
+
+const output = resolve(process.argv[2] ?? ".artifacts/screenshots");
+const ORIGIN = "http://127.0.0.1:5198";
+const VIEWS = "form connect pending error qr account network empty three hung duplicate".split(" ");
+const DEVICES = {
+  desktop: { viewport: { width: 1024, height: 768 } },
+  mobile: {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)",
+  },
+  narrow: { viewport: { width: 320, height: 640 } },
+};
+const problems: string[] = [];
+
+/** Opens a page of the playground, looks at it once it is still, and saves what it sees. */
+async function shoot(
+  browser: Browser,
+  name: string,
+  path: string,
+  options: Parameters<Browser["newContext"]>[0],
+  prepare: (page: Page) => Promise<void> = async () => {},
+): Promise<void> {
+  const context = await browser.newContext({ deviceScaleFactor: 2, ...options });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
+  page.on("console", (message) => {
+    // The simulation keeps the WalletConnect SDK from asking its server about this website.
+    if (message.type() === "error" && !/frame-src|connect-src/.test(message.text()))
+      problems.push(`${name}: ${message.text()}`);
+  });
+  await context.route(
+    (url) => url.origin !== ORIGIN && url.protocol.startsWith("http"),
+    async (route) => {
+      problems.push(`${name}: request to ${route.request().url()}`);
+      await route.abort();
+    },
+  );
+  await page.goto(`${ORIGIN}${path}`);
+  await prepare(page);
+  await page.waitForTimeout(1_500);
+  await page.screenshot({ path: resolve(output, `${name}.png`) });
+  await context.close();
+}
+
+await mkdir(output, { recursive: true });
+const server = await createServer({
+  root: resolve(import.meta.dirname, "../apps/playground"),
+  server: { host: "127.0.0.1", port: 5198, strictPort: true },
+  // Of its own, so that it does not disturb a playground that is already running.
+  cacheDir: "node_modules/.vite-screenshots",
+  logLevel: "error",
+});
+await server.listen();
+const browser = await chromium.launch();
+try {
+  const schemes = ["light", "dark"] as const;
+  const shots = schemes.flatMap((colorScheme) => [
+    ...Object.entries(DEVICES).flatMap(([device, options]) =>
+      VIEWS.map((view) => async () => {
+        await shoot(
+          browser,
+          `${view}-${device}-${colorScheme}`,
+          `/preview.html?scenario=${view}`,
+          { ...options, colorScheme },
+          async (page) => {
+            // The lab normally does this.
+            await page.evaluate(`document.documentElement.className = "${colorScheme}"`);
+          },
+        );
+      }),
+    ),
+    () =>
+      shoot(browser, `lab-${colorScheme}`, `/?scenario=connect&theme=${colorScheme}`, {
+        viewport: { width: 1280, height: 1000 },
+      }),
+  ]);
+  // A few at a time, or timers in the pages run late.
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      for (let next = shots.shift(); next; next = shots.shift()) await next();
+    }),
+  );
+} finally {
+  await browser.close();
+  await server.close();
+}
+console.log(problems.length > 0 ? problems.join("\n") : `✓ screenshots in ${output}`);
+if (problems.length > 0) process.exitCode = 1;

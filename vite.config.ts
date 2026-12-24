@@ -65,6 +65,9 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
+      {
+        test: { name: "playground", include: ["tests/playground/*.test.ts"], testTimeout: 40_000 },
+      },
       { test: { name: "tarball", include: ["tests/tarball/*.test.ts"], testTimeout: 300_000 } },
     ],
   },

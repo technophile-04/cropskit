@@ -25,7 +25,7 @@
     );
     --_mono: var(
       --cropskit-font-mono,
-      var(--font-mono, ui-monospace, "SFMono-Regular", Consolas, monospace)
+      var(--font-mono, ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace)
     );
     --_shadow: var(
       --cropskit-shadow,
@@ -382,7 +382,14 @@
       min-inline-size: 0;
       overflow-wrap: anywhere;
     }
+    :where([data-slot="pairing-option"] > [data-slot="wallet-name"]) {
+      flex-shrink: 0;
+      flex-basis: auto;
+    }
     :where([data-slot="wallet-hint"]) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: var(--_dim);
       font-size: 0.8125rem;
       font-weight: 400;
@@ -397,7 +404,7 @@
     }
     :where([data-slot="mobile-links"]) {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
       gap: 4px;
     }
     :where([data-slot="mobile-links"] [data-slot="mobile-link"]) {
@@ -426,6 +433,10 @@
     :where([data-slot="onboarding"], [data-slot="links-failed"]) {
       color: var(--_dim);
       font-size: 0.8125rem;
+    }
+    /* The link is taller than its line, so that a finger can hit it. */
+    :where([data-slot="onboarding"]) {
+      margin-block: -10px;
     }
     :where([data-slot="onboarding"] a) {
       gap: 4px;
@@ -700,12 +711,14 @@
       color: var(--_warn);
     }
     :where([data-slot="notice-text"]) {
-      flex: 1 1 160px;
+      flex: 999 1 160px;
     }
     :where([role="alert"]) {
       padding: 0;
     }
+    /* Fills the row once it no longer fits next to the text. */
     :where(& > button) {
+      flex: 1 0 auto;
       justify-content: center;
       padding: 0 14px;
       border-color: var(--_control);

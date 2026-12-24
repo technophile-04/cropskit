@@ -6,6 +6,6 @@
     "declaration": false,
     "isolatedDeclarations": false
   },
-  "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test"],
-  "exclude": ["tests/tarball/fixtures"]
+  "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test", "apps"],
+  "exclude": ["tests/tarball/fixtures", "**/dist", "**/node_modules"]
 }

@@ -1,0 +1,29 @@
+{
+  "name": "@cropskit/playground",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview"
+  },
+  "dependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@cropskit/ui": "workspace:*",
+    "@cropskit/walletconnect": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@walletconnect/universal-provider": "^2.26.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.15",
+    "wagmi": "^3.7.12"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "vite-plus": "^1.11.1"
+  }
+}

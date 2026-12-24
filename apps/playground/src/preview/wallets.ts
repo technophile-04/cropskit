@@ -1,0 +1,149 @@
+import { wallet } from "@cropskit/core/config";
+import {
+  hungAuthorizedWallet,
+  lockedWallet,
+  mockWallet,
+  type MockWalletOptions,
+} from "@cropskit/testing";
+import { walletConnectWallet } from "@cropskit/walletconnect";
+import type { EIP1193Provider } from "viem";
+import { type CreateConnectorFn, injected } from "wagmi";
+import { base } from "wagmi/chains";
+import type { ScenarioId } from "../scenarios.ts";
+
+const icon = (color: string, path: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="${color}" d="M0 0h32v32H0z"/><path fill="#fff" d="${path}"/></svg>`,
+  )}`;
+
+const FERN: MockWalletOptions = {
+  name: "Fern",
+  rdns: "example.fern",
+  icon: icon("#1d7a55", "M16 5c6 4 8 9 8 13a8 8 0 0 1-7 8V15h-2v11a8 8 0 0 1-7-8c0-4 2-9 8-13z"),
+};
+const HARBOR: MockWalletOptions = {
+  name: "Harbor",
+  rdns: "example.harbor",
+  icon: icon("#1f4fd1", "M15 6h2v13h8c-1 5-4 7-9 7s-8-2-9-7h8zM18 8l6 9h-6zM14 10v7H9z"),
+};
+const EMBER: MockWalletOptions = {
+  name: "Ember",
+  rdns: "example.ember",
+  icon: icon("#c2491d", "M17 5c1 5 7 7 7 13a8 8 0 0 1-16 0c0-3 2-5 3-7 1 2 2 3 3 3 1-3 1-6 3-9z"),
+};
+const ACCOUNT = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+const DECLINED = Object.assign(new Error("User rejected the request."), { code: 4001 });
+
+/** What wallets remember about this site when the page loads again. */
+export type Memory = "approved" | "revoked" | undefined;
+
+/** Says no the first time, and yes from then on. */
+function declineOnce(): () => boolean {
+  let hasDeclined = false;
+  return () => {
+    const declines = !hasDeclined;
+    hasDeclined = true;
+    return declines;
+  };
+}
+
+function declinesConnection(): MockWalletOptions {
+  const declines = declineOnce();
+  return Object.defineProperty({ ...FERN, connectDelayMs: 600 }, "failOnConnect", {
+    get: () => (declines() ? DECLINED : undefined),
+  });
+}
+
+function declinesSwitch(): MockWalletOptions {
+  const declines = declineOnce();
+  return {
+    ...FERN,
+    isAuthorized: true,
+    chainId: base.id,
+    onSwitchChain: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      if (declines()) throw DECLINED;
+    },
+  };
+}
+
+/** Each wallet announces itself three times, and one is also where old apps look for a wallet. */
+function duplicates(): CreateConnectorFn[] {
+  for (const options of [FERN, HARBOR]) {
+    const announced = mockWallet(options);
+    for (let i = 0; i < 3; i += 1) announced.announce();
+    Object.assign(window, { ethereum: announced.provider satisfies EIP1193Provider });
+  }
+  return [injected()];
+}
+
+export type Wallets = {
+  connectors: CreateConnectorFn[];
+  /** The wallet that this browser used last, before the page loaded. */
+  recent?: string;
+  /** Lets `wagmi` look for browser extensions, real ones included. */
+  discovers?: boolean;
+};
+
+export function walletsFor(
+  scenario: ScenarioId,
+  projectId: string | undefined,
+  memory: Memory,
+): Wallets {
+  const installed = (options: MockWalletOptions): CreateConnectorFn => {
+    const simulated = mockWallet(options);
+    if (memory === "revoked") simulated.emitAccountsChanged([]);
+    if (memory === "approved") simulated.emitAccountsChanged([ACCOUNT]);
+    return wallet(simulated, { group: "installed" });
+  };
+  const others = [
+    installed(HARBOR),
+    walletConnectWallet({ projectId: projectId ?? "in-memory" }),
+    wallet(
+      mockWallet({
+        id: "passkey",
+        name: "Passkey",
+        accounts: ["0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"],
+      }),
+      { group: "social" },
+    ),
+  ];
+  const isAuthorized = true;
+  switch (scenario) {
+    case "empty":
+      return { connectors: [] };
+    case "pending":
+    case "locked":
+      return {
+        connectors: [
+          wallet(lockedWallet({ ...FERN, id: "locked" }), { group: "installed" }),
+          ...others,
+        ],
+      };
+    case "error":
+    case "declined":
+      return { connectors: [installed(declinesConnection()), ...others] };
+    case "account":
+      return {
+        connectors: [installed({ ...FERN, isAuthorized }), ...others],
+        recent: "example.fern",
+      };
+    case "network":
+    case "switch":
+      return { connectors: [installed(declinesSwitch()), ...others], recent: "example.fern" };
+    case "three":
+      return {
+        connectors: [FERN, HARBOR, EMBER].map((each) => installed({ ...each, isAuthorized })),
+        recent: "example.harbor",
+      };
+    case "hung":
+      return {
+        connectors: [wallet(hungAuthorizedWallet(), { group: "installed" }), ...others],
+        recent: "hung",
+      };
+    case "duplicate":
+      return { connectors: duplicates(), discovers: true };
+    default:
+      return { connectors: [installed(FERN), ...others] };
+  }
+}

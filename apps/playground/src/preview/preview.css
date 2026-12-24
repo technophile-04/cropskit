@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light;
+  --ink: light-dark(#191d2b, #f4f5fb);
+  --dim: light-dark(#565e73, #b1b9cd);
+  --line: light-dark(#dce0ea, #343a4c);
+  --card: light-dark(#fff, #191d27);
+  --page: light-dark(#f1f3f9, #11131a);
+  --dot: light-dark(#cfd5e4, #2a3040);
+  --accent: var(--cropskit-primary, light-dark(#5044c8, #b5aeff));
+  --on-accent: var(--cropskit-primary-foreground, light-dark(#fff, #171331));
+  --corner: var(--cropskit-radius, 10px);
+}
+:root.dark {
+  color-scheme: dark;
+}
+body {
+  min-height: 100dvh;
+  margin: 0;
+  background: radial-gradient(var(--dot) 1px, transparent 1px) 0 0 / 16px 16px var(--page);
+  color: var(--ink);
+  font:
+    0.875rem / 1.25rem system-ui,
+    sans-serif;
+}
+.app {
+  box-sizing: border-box;
+  max-width: 472px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.app header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.app header strong {
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+.app main {
+  display: grid;
+  gap: 12px;
+}
+.app form {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: calc(1.6 * var(--corner));
+  background: var(--card);
+}
+.app h1,
+.app form > p {
+  margin: 0;
+}
+.app h1 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.02em;
+}
+.app form > p {
+  color: var(--dim);
+  font-size: 0.8125rem;
+}
+.app label {
+  display: grid;
+  gap: 6px;
+  font-weight: 550;
+}
+.app input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid light-dark(#7d8498, #7c859c);
+  border-radius: var(--corner);
+  background: var(--page);
+  color: inherit;
+  font:
+    1rem / 1.5rem ui-monospace,
+    monospace;
+}
+.app input:focus-visible,
+.app form button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app form button {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--corner);
+  background: var(--accent);
+  color: var(--on-accent);
+  font:
+    550 0.875rem / 1.25rem system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.app form button:disabled {
+  background: light-dark(#e6e9f2, #252a38);
+  color: var(--dim);
+  cursor: not-allowed;
+}
