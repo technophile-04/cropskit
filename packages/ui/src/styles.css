@@ -203,11 +203,16 @@
 
   :where([data-cropskit]) {
     :where([data-slot="skeleton"]) {
+      display: inline-block;
       inline-size: 88px;
       block-size: 8px;
-      border-radius: calc(0.7 * var(--_r));
-      background: var(--_dim);
-      animation: cropskit-pulse 700ms ease-in-out infinite alternate;
+      border-radius: 99px;
+      background: var(--_line);
+      vertical-align: middle;
+      animation: cropskit-pulse 1200ms ease-in-out infinite alternate;
+    }
+    :where([data-slot="balance"] > [data-slot="skeleton"]) {
+      inline-size: 56px;
     }
     :where([data-slot="avatar"]) {
       display: block;
@@ -350,6 +355,11 @@
     block-size: fit-content;
     max-block-size: calc(100dvh - 32px);
     margin: auto;
+  }
+  /* Its top stays where it is from one view to the next, and so does the way out. */
+  :where([data-cropskit][data-slot="connect-modal"]) {
+    max-block-size: calc(86dvh - 16px);
+    margin: 14dvh auto auto;
   }
   :where([data-cropskit][data-slot="account-popover"]) {
     inline-size: min(344px, var(--available-width, 100vw));
@@ -790,8 +800,9 @@
     :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"]) {
       opacity: 0;
     }
+    /* Held where it is, because the dots would jump to full strength without it. */
     :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"])::before {
-      animation: none;
+      animation-play-state: paused;
     }
     :where([data-slot="receive-qr"]) {
       inline-size: 196px;
@@ -965,6 +976,13 @@
     :where([data-slot="account-actions"] > * > [data-icon]) {
       color: var(--_dim);
     }
+    /* Its arrow is at the end, and its words still line up with those of the other rows. */
+    :where([data-slot="account-actions"] > [data-slot="explorer"]) {
+      padding-inline-start: 40px;
+    }
+    :where([data-slot="explorer"] > [data-icon]) {
+      margin-inline-start: auto;
+    }
   }
 
   /* Networks: a list, or a notice next to a form. */
@@ -984,9 +1002,6 @@
     }
     :where([data-slot="chain-name"]) {
       flex: 1;
-    }
-    :where([aria-current]) {
-      background: var(--_muted);
     }
     :where([data-slot="switch"] > [data-slot="progress"]) {
       inline-size: 18px;
@@ -1082,9 +1097,6 @@
     }
     :where([data-cropskit] [aria-disabled="true"]:hover) {
       background: none;
-    }
-    :where([data-cropskit] [aria-current]:hover) {
-      background: var(--_muted);
     }
     :where([data-cropskit] [data-slot="disconnect"]:hover) {
       background: color-mix(in srgb, var(--_error) 8%, var(--_paper));

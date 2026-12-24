@@ -72,7 +72,7 @@ const CHOOSING: Path = { by: "choosing" };
 const NO_WALLETS: readonly MobileWallet[] = [];
 const FALLBACK_AFTER_MS = 2_000;
 /** Long enough to see that it worked, short enough not to wait for. */
-const CONNECTED_FOR_MS = 550;
+const CONNECTED_FOR_MS = 750;
 
 /** Named groups in a fixed order, with an app's own ones between them. Nobody can pay to move up. */
 const FIRST_GROUPS = ["installed", "other", "mobile", "social", "hardware"];

@@ -188,7 +188,32 @@ async function place(name: string) {
   return { x, y, width, height };
 }
 
+/** Where the way out of the dialog is, and how tall the dialog around it. */
+const look = async () => {
+  await settled();
+  const { height } = slot("connect-modal").getBoundingClientRect();
+  const { x, y } = slot("close").getBoundingClientRect();
+  return { height, close: { x, y } };
+};
+
 describe("from asking to an answer", () => {
+  test("keeps its way out in the same place, however tall the view", async () => {
+    render(<ConnectButton />, [lockedWallet(), phone().connector]);
+    await connectButton.click();
+    await expect.element(dialog).toBeVisible();
+    const picker = await look();
+    await page.getByRole("button", { name: /Scan QR code/ }).click();
+    await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
+    const code = await look();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByRole("button", { name: /Locked/ }).click();
+    await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
+    const pending = await look();
+    expect(new Set([picker.height, code.height, pending.height]).size).toBe(3);
+    expect(code.close).toEqual(picker.close);
+    expect(pending.close).toEqual(picker.close);
+  });
+
   test("the ring around the wallet closes when it says yes, and then the dialog leaves", async () => {
     render(<ConnectButton />, [mockWallet({ connectDelayMs: 300 })]);
     await connectButton.click();
@@ -292,6 +317,11 @@ describe("a wallet on a phone", () => {
     expect(slot("pairing-qr")).toBe(frame);
     expect(slot("qr-badge")).toBe(mark);
     expect(getComputedStyle(slot("qr-skeleton")).opacity).toBe("0");
+    // Without their animation, the dots would jump to full strength while they fade.
+    expect(getComputedStyle(slot("qr-skeleton"), "::before")).toMatchObject({
+      animationName: "cropskit-pulse",
+      animationPlayState: "paused",
+    });
     expect(page.getByText("Preparing pairing code").query()).toBeNull();
   });
 

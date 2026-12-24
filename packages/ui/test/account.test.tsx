@@ -242,6 +242,25 @@ describe("the account", () => {
     await expect.element(page.getByText("1.5 ETH")).toBeVisible();
   });
 
+  test("holds the place of the balance while it loads, and says so without showing words", async () => {
+    let answer: ((balance: string) => void) | undefined;
+    await connected(<ConnectButton showBalance />, undefined, async ({ method }) =>
+      method === "eth_getBalance" ? new Promise((resolve) => (answer = resolve)) : "0x1",
+    );
+    await trigger.click();
+    await expect.poll(() => answer).toBeDefined();
+    const line = slot("balance");
+    expect(line.textContent).toBe("Loading balance");
+    expect(line.querySelector("[data-visually-hidden]")?.textContent).toBe("Loading balance");
+    const bar = line.querySelector("[data-slot=skeleton]");
+    expect(bar && getComputedStyle(bar)).toMatchObject({ width: "56px", height: "8px" });
+    const { height } = getComputedStyle(line);
+    await expectAccessible();
+    answer?.("0x14d1120d7b160000");
+    await expect.element(page.getByText("1.5 ETH")).toBeVisible();
+    expect(getComputedStyle(line).height).toBe(height);
+  });
+
   test("admits it when the balance cannot be read", async () => {
     await connected(<ConnectButton showBalance />);
     await trigger.click();

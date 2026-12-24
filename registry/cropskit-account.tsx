@@ -20,6 +20,7 @@ import { QrCode } from "@/components/cropskit-qr";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "account" | "receive" | "network";
 type Connected = Extract<WalletState, { address: unknown }>;
@@ -255,14 +256,14 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
         </Button>
         {explorer !== undefined && (
           <a
-            className={buttonVariants({ variant: "ghost", size: "lg", className: ROW })}
+            className={buttonVariants({ variant: "ghost", size: "lg", className: `${ROW} pl-9` })}
             href={`${explorer.replace(/\/$/, "")}/address/${wallet.address}`}
             target="_blank"
             rel="noreferrer"
             data-slot="explorer"
           >
-            <ExternalLink />
             View on explorer
+            <ExternalLink className="ml-auto" />
           </a>
         )}
         {/* Room for your own actions. */}
@@ -288,7 +289,18 @@ function Balance({ address, chainId }: { address: `0x${string}`; chainId: number
     <p className="text-muted-foreground" data-slot="balance">
       {amount !== undefined &&
         `${amount.toLocaleString(undefined, { maximumSignificantDigits: 5 })} ${data?.symbol}`}
-      {amount === undefined && (isError ? "Balance unavailable" : "Loading balance…")}
+      {amount === undefined &&
+        (isError ? (
+          "Balance unavailable"
+        ) : (
+          <>
+            <Skeleton
+              className="inline-block h-2 w-14 rounded-full align-middle"
+              data-slot="skeleton"
+            />
+            <span className="sr-only">Loading balance</span>
+          </>
+        ))}
     </p>
   );
 }

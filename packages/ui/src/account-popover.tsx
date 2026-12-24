@@ -243,8 +243,8 @@ function Overview(props: ViewsProps): ReactNode {
             target="_blank"
             rel="noreferrer"
           >
-            <Icon name="external" />
             View on explorer
+            <Icon name="external" />
           </a>
         )}
         {typeof accountActions === "function" ? accountActions(onClose) : accountActions}
@@ -271,7 +271,15 @@ function Balance({ address, chainId }: BalanceProps): ReactNode {
     <p data-slot="balance">
       {amount !== undefined &&
         `${amount.toLocaleString(undefined, { maximumSignificantDigits: 5 })} ${data?.symbol}`}
-      {amount === undefined && (isError ? "Balance unavailable" : "Loading balance…")}
+      {amount === undefined &&
+        (isError ? (
+          "Balance unavailable"
+        ) : (
+          <>
+            <span data-slot="skeleton" />
+            <span data-visually-hidden="">Loading balance</span>
+          </>
+        ))}
     </p>
   );
 }
@@ -301,7 +309,7 @@ function Receive({ address, avatar, isSelected }: ReceiveProps): ReactNode {
         ))}
       </p>
       <CopyButton slot="copy-address" text={address} announcement="Address copied">
-        {isSelected ? "Copy selected address" : "Copy address"}
+        Copy address
       </CopyButton>
     </div>
   );
