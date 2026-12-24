@@ -15,13 +15,13 @@
   ],
   "innerLoop": {
     "command": "vp check",
-    "medianMs": 1298,
+    "medianMs": 1339,
     "runsMs": [
-      1250,
-      1298,
-      1236,
-      1367,
-      1501
+      1351,
+      1328,
+      1339,
+      1333,
+      1349
     ]
   },
   "apps": {
@@ -115,15 +115,15 @@
         "react-dom": "19.3.1"
       },
       "js": {
-        "loaded": 180264,
-        "total": 182205
+        "loaded": 180210,
+        "total": 182152
       },
       "css": {
-        "loaded": 5292,
-        "total": 5292
+        "loaded": 5731,
+        "total": 5731
       },
       "nodeModules": {
-        "bytes": 80556680,
+        "bytes": 80564421,
         "packages": 37
       },
       "idle": {
@@ -133,10 +133,10 @@
       },
       "kitOnly": {
         "baseline": "wagmi 3, React 19",
-        "jsLoaded": 87909,
-        "jsTotal": 89850,
-        "cssLoaded": 5292,
-        "nodeModulesBytes": 13042633,
+        "jsLoaded": 87855,
+        "jsTotal": 89797,
+        "cssLoaded": 5731,
+        "nodeModulesBytes": 13050374,
         "packages": 12
       }
     },
@@ -154,15 +154,15 @@
         "react-dom": "19.3.1"
       },
       "js": {
-        "loaded": 185348,
-        "total": 321606
+        "loaded": 185579,
+        "total": 321847
       },
       "css": {
-        "loaded": 5292,
-        "total": 5292
+        "loaded": 5731,
+        "total": 5731
       },
       "nodeModules": {
-        "bytes": 116730720,
+        "bytes": 116740200,
         "packages": 112
       },
       "idle": {
@@ -172,10 +172,10 @@
       },
       "kitOnly": {
         "baseline": "wagmi 3, React 19",
-        "jsLoaded": 92993,
-        "jsTotal": 229251,
-        "cssLoaded": 5292,
-        "nodeModulesBytes": 49216673,
+        "jsLoaded": 93224,
+        "jsTotal": 229492,
+        "cssLoaded": 5731,
+        "nodeModulesBytes": 49226153,
         "packages": 87
       }
     },

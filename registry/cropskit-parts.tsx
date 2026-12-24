@@ -159,12 +159,18 @@ export function QrOutline({ className }: { className: string }) {
   const id = useId();
   return (
     <svg viewBox="-4 -4 65 65" className={className} aria-hidden="true">
-      <pattern id={id} width="5" height="5" patternUnits="userSpaceOnUse">
+      <pattern
+        id={id}
+        width="5"
+        height="5"
+        patternUnits="userSpaceOnUse"
+        className="fill-[#dcdde1]"
+      >
         {DOTS.map((dot) => (
           <circle key={dot} cx={(dot % 5) + 0.5} cy={Math.floor(dot / 5) + 0.5} r="0.35" />
         ))}
       </pattern>
-      <g className="animate-pulse fill-[#dcdde1] motion-reduce:animate-none">
+      <g className="animate-pulse motion-reduce:animate-none">
         <rect width="57" height="57" fill={`url(#${id})`} />
       </g>
       <rect x="23" y="23" width="11" height="11" className="fill-white" />

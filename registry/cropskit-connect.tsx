@@ -253,7 +253,7 @@ function Pairing({ view: { connector, uri, expiresAt }, isConnected }: PairingPr
   return (
     <>
       <div
-        className={`mx-auto grid aspect-square w-64 max-w-full rounded-xl border bg-white transition-opacity *:[grid-area:1/1] [&>div]:relative [&>div]:grid [&>div]:place-items-center [&>div>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=qr-modules]]:animate-in [&_[data-slot=qr-modules]]:fade-in-0 [&_[data-slot=qr-modules]]:duration-220 motion-reduce:[&_[data-slot=qr-modules]]:animate-none ${isConnected ? "opacity-20" : ""}`}
+        className={`mx-auto grid aspect-square w-64 max-w-full overflow-hidden rounded-xl border bg-white transition-opacity *:[grid-area:1/1] [&>div]:relative [&>div]:grid [&>div]:place-items-center [&>div>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=qr-modules]]:animate-in [&_[data-slot=qr-modules]]:fade-in-0 [&_[data-slot=qr-modules]]:duration-220 motion-reduce:[&_[data-slot=qr-modules]]:animate-none ${isConnected ? "opacity-20" : ""}`}
       >
         <QrOutline
           className={`size-full transition-opacity duration-160 ${uri === undefined ? "" : "opacity-0"}`}
