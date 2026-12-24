@@ -6,13 +6,14 @@
   "scripts": {
     "check": "vp check",
     "fix": "vp check --fix",
+    "check:react": "node scripts/check-react.ts",
     "build": "vp pack",
     "test": "vp test run --project unit --project guardrails",
     "test:watch": "vp test watch --project unit",
     "check:pack": "vp pack && node scripts/check-types.ts packages . && node scripts/check-pack.ts",
     "check:size": "vp pack && node scripts/check-size.ts",
     "test:tarball": "vp pack && vp test run --project tarball",
-    "verify": "pnpm check && pnpm test && pnpm check:pack && pnpm check:size && pnpm test:tarball"
+    "verify": "pnpm check && pnpm check:react && pnpm test && pnpm check:pack && pnpm check:size && pnpm test:tarball"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.6",
@@ -22,6 +23,7 @@
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
     "publint": "^0.3.25",
+    "react-doctor": "^0.9.23",
     "rolldown": "^1.5.1",
     "typescript": "^7.1.2",
     "vite-plus": "^1.11.1"
