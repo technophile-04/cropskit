@@ -1,11 +1,12 @@
 {
   "name": "@cropskit/thirdweb",
   "version": "0.0.0",
-  "private": true,
   "description": "thirdweb adapter for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -23,7 +24,24 @@
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@tanstack/react-query": "^5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wagmi/core": "^3.6.10",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "thirdweb": "^5.122.1",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@cropskit/react": "workspace:^",
+    "react": ">=19",
+    "thirdweb": "^5.100.0"
   }
 }

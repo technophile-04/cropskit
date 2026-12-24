@@ -1,11 +1,12 @@
 {
   "name": "@cropskit/dynamic",
   "version": "0.0.0",
-  "private": true,
   "description": "Dynamic adapter for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -23,7 +24,24 @@
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@dynamic-labs/sdk-react-core": "^5.27.1",
+    "@tanstack/react-query": "^5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wagmi/core": "^3.6.10",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@cropskit/react": "workspace:^",
+    "@dynamic-labs/sdk-react-core": "^5.0.0",
+    "react": ">=19"
   }
 }

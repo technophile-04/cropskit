@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.base.json",
+  // What every package publishes. An error here would reach every app that uses the package.
+  "include": ["*/dist/*.d.ts"],
+  "exclude": []
+}

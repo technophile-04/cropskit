@@ -7,5 +7,16 @@
     "isolatedDeclarations": false
   },
   "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test", "apps"],
-  "exclude": ["tests/tarball/fixtures", "**/dist", "**/node_modules"]
+  // For the adapters, see `packages/tsconfig.json`.
+  "exclude": [
+    "tests/tarball/fixtures",
+    "packages/privy",
+    "packages/dynamic",
+    "packages/thirdweb",
+    "packages/para",
+    "packages/safe",
+    "packages/base-account",
+    "**/dist",
+    "**/node_modules"
+  ]
 }

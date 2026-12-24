@@ -29,6 +29,10 @@ function checkTypes(files: Record<string, string>): { output: string } {
     react: ["@tanstack", "@types", "react", "wagmi"],
     testing: ["@wagmi", "viem", "vitest"],
     ui: ["@base-ui"],
+    privy: ["@privy-io"],
+    dynamic: ["@dynamic-labs"],
+    thirdweb: ["thirdweb"],
+    para: ["@getpara"],
   };
   for (const [name, dependencies] of Object.entries(peers))
     for (const peer of dependencies)

@@ -1,5 +1,8 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx" },
-  "include": ["*/src"]
+  "include": ["*/src"],
+  // These import vendor SDKs, and dozens of packages below those have broken declarations. `vp check`
+  // covers their source, and `tsconfig.dist.json` what they publish.
+  "exclude": ["privy", "dynamic", "thirdweb", "para", "safe", "base-account"]
 }

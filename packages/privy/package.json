@@ -1,11 +1,11 @@
 {
   "name": "@cropskit/privy",
   "version": "0.0.0",
-  "private": true,
   "description": "Privy adapter for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -23,7 +23,24 @@
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@privy-io/react-auth": "^3.54.0",
+    "@tanstack/react-query": "^5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wagmi/core": "^3.6.10",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@cropskit/react": "workspace:^",
+    "@privy-io/react-auth": "^3.0.0",
+    "react": ">=19"
   }
 }

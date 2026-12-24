@@ -18,6 +18,12 @@ function checkSize(dist: Record<string, Record<string, string>>): { ok: boolean;
     react: {},
     ui: {},
     walletconnect: {},
+    privy: {},
+    dynamic: {},
+    thirdweb: {},
+    para: {},
+    safe: {},
+    "base-account": {},
     ...dist,
   })) {
     const sources: Record<string, string> = { "index.js": "export {};", ...built };

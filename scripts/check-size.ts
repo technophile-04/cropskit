@@ -9,7 +9,18 @@ import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
 
 /** What each package's main entry may weigh. */
-const BUDGETS_KB = { core: 5, react: 4, ui: 10, walletconnect: 3 };
+const BUDGETS_KB = {
+  core: 5,
+  react: 4,
+  ui: 10,
+  walletconnect: 3,
+  privy: 3,
+  dynamic: 3,
+  thirdweb: 3,
+  para: 3,
+  safe: 3,
+  "base-account": 3,
+};
 /** What any other entry of those packages may weigh, such as `/config`. */
 const SUBPATH_BUDGET_KB = 3;
 /** Entries that do more than a usual subpath, with a limit of their own. */

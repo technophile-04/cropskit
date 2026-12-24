@@ -1,11 +1,12 @@
 {
   "name": "@cropskit/safe",
   "version": "0.0.0",
-  "private": true,
   "description": "Safe Apps adapter for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md",
+    "THIRD-PARTY-NOTICES.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -23,7 +24,22 @@
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@safe-global/safe-apps-provider": "^0.18.6",
+    "@safe-global/safe-apps-sdk": "^9.1.0",
+    "@wagmi/core": "^3.6.10",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@safe-global/safe-apps-provider": "^0.18.0",
+    "@safe-global/safe-apps-sdk": "^9.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@safe-global/safe-apps-provider": {
+      "optional": true
+    }
   }
 }
