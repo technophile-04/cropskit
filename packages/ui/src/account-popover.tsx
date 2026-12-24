@@ -243,8 +243,8 @@ function Overview(props: ViewsProps): ReactNode {
             target="_blank"
             rel="noreferrer"
           >
-            View on explorer
             <Icon name="external" />
+            View on explorer
           </a>
         )}
         {typeof accountActions === "function" ? accountActions(onClose) : accountActions}

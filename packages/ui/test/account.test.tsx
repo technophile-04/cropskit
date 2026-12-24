@@ -281,6 +281,24 @@ describe("the account", () => {
     await expectAccessible();
   });
 
+  test("lines up the icons and the words of its rows", async () => {
+    await connected(<ConnectButton />);
+    await trigger.click();
+    await settled();
+    const rows = ["receive", "explorer", "disconnect"].map((name) => {
+      const row = slot(name);
+      const icon = row.querySelector("[data-icon]");
+      const words = document.createRange();
+      const text = [...row.childNodes].find(({ nodeType }) => nodeType === Node.TEXT_NODE);
+      if (!icon || !text) throw new Error(`The ${name} row has no icon or no words`);
+      words.selectNodeContents(text);
+      return { icon: icon.getBoundingClientRect().left, words: words.getBoundingClientRect().left };
+    });
+    const [first] = rows;
+    expect(rows).toEqual([first, first, first]);
+    expect(first?.icon).toBeLessThan(first?.words ?? 0);
+  });
+
   test("lets the app's own action close the account", async () => {
     const support = vi.fn();
     await connected(
@@ -340,6 +358,16 @@ describe("the account", () => {
         expect(part.isShown).toBe(true);
         expect(part.offCenter).toBeLessThan(0.6);
       }
+      // A round portrait, with the logo on a disc that stands out from the pill around it.
+      const [portrait] = slot("portrait").children;
+      const [badge] = control.children;
+      if (!portrait || !badge) throw new Error("No portrait, or no logo on it");
+      expect(getComputedStyle(portrait).borderRadius).toBe("50%");
+      const disc = getComputedStyle(badge);
+      const pill = getComputedStyle(control, "::before");
+      expect(disc.borderRadius).toBe("50%");
+      expect(disc.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(disc.backgroundColor).not.toBe(pill.backgroundColor);
       // Side by side, with as much room on the left as on the right.
       expect(chevron.left).toBeGreaterThanOrEqual(logo.right);
       expect(Math.abs(logo.left + chevron.right)).toBeLessThan(2.1);

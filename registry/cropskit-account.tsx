@@ -195,7 +195,11 @@ function ChainIcon({ wallet }: { wallet: Connected }) {
   );
 }
 
-const ROW = "h-11 justify-start gap-3 px-2";
+/** The link gets its classes unmerged, so the padding has to win over that of the button's size. */
+const ROW = "h-11 justify-start gap-3 px-2!";
+/** On the edge of the portrait. The pill is smaller than what a finger can hit around it. */
+const DOCKED =
+  "absolute -right-4 -bottom-3.5 isolate h-11 min-w-11 gap-px py-0 pr-1.25 pl-0.5 hover:bg-transparent dark:hover:bg-transparent before:absolute before:-inset-x-px before:inset-y-2 before:-z-10 before:rounded-full before:bg-muted before:shadow-[0_0_0_2.5px_var(--popover),0_3px_8px_2px_rgb(0_0_0/0.2)] before:transition-colors hover:before:bg-accent";
 
 type OverviewProps = {
   wallet: Connected;
@@ -211,7 +215,24 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
   return (
     <>
       <div className="flex flex-col items-center gap-1">
-        <Avatar address={wallet.address} src={identity.avatar} className="size-16 rounded-2xl" />
+        <div className="relative mb-3.5" data-slot="portrait">
+          <Avatar address={wallet.address} src={identity.avatar} className="size-16 rounded-full" />
+          <Button
+            variant="ghost"
+            className={DOCKED}
+            aria-label={`${chainOf(wallet)}. Switch network`}
+            data-slot="network-button"
+            onClick={() => onView("network")}
+          >
+            <span
+              className="grid size-5.5 place-items-center rounded-full bg-popover *:size-4"
+              data-slot="chain-badge"
+            >
+              <ChainIcon wallet={wallet} />
+            </span>
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </Button>
+        </div>
         {identity.name !== undefined && (
           <p className="max-w-full truncate font-medium" data-slot="ens">
             {identity.name}
@@ -229,18 +250,17 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
         {showBalance && wallet.status === "connected" && (
           <Balance address={wallet.address} chainId={wallet.chain.id} />
         )}
-        <Button
-          variant="ghost"
-          size="lg"
-          className="h-11"
-          aria-label={`${chainOf(wallet)}. Switch network`}
-          data-slot="network-button"
-          onClick={() => onView("network")}
-        >
-          <ChainIcon wallet={wallet} />
-          {chainOf(wallet)}
-          <ChevronDown />
-        </Button>
+        {wallet.status === "unsupported-chain" && (
+          <Button
+            variant="ghost"
+            size="lg"
+            className="h-11 gap-1 font-normal text-amber-700 dark:text-amber-400"
+            data-slot="switch-network"
+            onClick={() => onView("network")}
+          >
+            Unsupported network · <span className="font-medium underline">Switch</span>
+          </Button>
+        )}
       </div>
       <Separator />
       <div className="grid" data-slot="account-actions">
@@ -256,14 +276,14 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
         </Button>
         {explorer !== undefined && (
           <a
-            className={buttonVariants({ variant: "ghost", size: "lg", className: `${ROW} pl-9` })}
+            className={buttonVariants({ variant: "ghost", size: "lg", className: ROW })}
             href={`${explorer.replace(/\/$/, "")}/address/${wallet.address}`}
             target="_blank"
             rel="noreferrer"
             data-slot="explorer"
           >
+            <ExternalLink />
             View on explorer
-            <ExternalLink className="ml-auto" />
           </a>
         )}
         {/* Room for your own actions. */}

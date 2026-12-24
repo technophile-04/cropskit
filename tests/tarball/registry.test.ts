@@ -149,6 +149,7 @@ describe.concurrent("the shadcn registry", () => {
         expect(await button.getAttribute("data-network-status"), area).toBe("unsupported");
         expect(await button.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
         await button.click();
+        await page.locator('[data-slot="switch-network"]').waitFor();
         await page.locator('[data-slot="disconnect"]').click();
         await page.locator('[data-slot="account-popover"]').waitFor({ state: "detached" });
       }
@@ -231,6 +232,23 @@ describe.concurrent("the shadcn registry", () => {
         .locator('[data-slot="fingerprint"], [data-slot="ens"]')
         .filter({ hasText: owner === OTHER ? "0xf39F…2266" : "alice.eth" })
         .waitFor();
+      const lefts = await page
+        .locator('[data-slot="account-actions"] svg')
+        .evaluateAll((icons) => icons.map((icon) => icon.getBoundingClientRect().left));
+      expect(lefts).toHaveLength(3);
+      expect(new Set(lefts).size).toBe(1);
+      const portrait = slot("portrait");
+      const isRound = await portrait
+        .locator('[data-slot="avatar"]')
+        .evaluate(
+          (node) => parseFloat(getComputedStyle(node).borderRadius) >= node.clientWidth / 2,
+        );
+      expect(isRound).toBe(true);
+      // As laid out, because the popover is still growing.
+      const dock = await portrait
+        .locator('[data-slot="network-button"]')
+        .evaluate((node: HTMLElement) => Math.min(node.offsetWidth, node.offsetHeight));
+      expect(dock).toBeGreaterThanOrEqual(44);
       expect(await slot("explorer").getAttribute("href")).toBe(
         `https://explorer.example/address/${EXTENSION.address}`,
       );

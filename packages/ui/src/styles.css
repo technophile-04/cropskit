@@ -866,29 +866,42 @@
     }
     :where([data-slot="portrait"] > [data-slot="avatar"]) {
       inline-size: 64px;
-    }
-    :where([data-slot="portrait"] > [data-slot="avatar"]:not(:has(> img))) {
-      border-radius: calc(1.4 * var(--_r));
+      border-radius: 50%;
     }
     /* The pill is smaller than what a finger can hit around it. */
     :where([data-slot="network-button"]) {
       position: absolute;
-      inset: auto -22px -18px auto;
+      inset: auto -16px -14px auto;
       isolation: isolate;
-      gap: 2px;
-      padding: 0;
+      gap: 1px;
+      padding: 0 5px 0 2px;
     }
     :where([data-slot="network-button"])::before {
       position: absolute;
       z-index: -1;
-      inset: 9px 1px;
+      inset: 8px -1px;
       border-radius: 99px;
       background: var(--_muted);
-      box-shadow: 0 0 0 2px var(--_paper);
+      box-shadow:
+        0 0 0 2.5px var(--_paper),
+        0 3px 8px 2px light-dark(#16193129, #0008);
       content: "";
       transition: background-color 120ms var(--_out);
     }
-    :where([data-slot="network-button"] :is([data-slot="chain-badge"], [data-slot="chain-logo"])) {
+    /* A disc for the logo, which has a shape and colors of its own. */
+    :where([data-slot="network-button"] > [data-slot="chain-badge"]:not(:has(> [data-icon]))) {
+      background: var(--_paper);
+    }
+    :where([data-slot="network-button"] > [data-slot="chain-badge"]:has(> [data-icon])) {
+      inline-size: 18px;
+      block-size: 18px;
+      margin-inline: 2px;
+    }
+    :where([data-slot="network-button"] > [data-slot="chain-badge"] > [data-icon]) {
+      inline-size: 12px;
+      block-size: 12px;
+    }
+    :where([data-slot="network-button"] [data-slot="chain-logo"]) {
       inline-size: 16px;
       block-size: 16px;
     }
@@ -975,13 +988,6 @@
     }
     :where([data-slot="account-actions"] > * > [data-icon]) {
       color: var(--_dim);
-    }
-    /* Its arrow is at the end, and its words still line up with those of the other rows. */
-    :where([data-slot="account-actions"] > [data-slot="explorer"]) {
-      padding-inline-start: 40px;
-    }
-    :where([data-slot="explorer"] > [data-icon]) {
-      margin-inline-start: auto;
     }
   }
 
