@@ -68,6 +68,8 @@ Both functions return `undefined` when a wallet has nothing for that platform. L
 ## What it does and when
 
 - It downloads and starts the SDK only when the user connects, or when this browser has a session to restore. Before that it makes no request and does not open `indexedDB`, so it is safe to render on a server.
+- For a code that shows sooner, call `warmUp(connector)` from `@cropskit/core/pairing` when the user points at or focuses the wallet's button. It downloads and starts the SDK, and leaves the relay alone. `ConnectModal` in `@cropskit/ui` does this. Never call it on page load.
+- Accounts and methods count per chain. What a wallet approved on Ethereum only is refused on Base with code 4200.
 - Each `projectId` gets one client per page, also under React StrictMode and hot updates.
 - Telemetry is off. While connecting it contacts two hosts, which see the page's origin, the `projectId` and the user's IP address: `relay.walletconnect.org`, and `verify.walletconnect.org`, which lets wallets warn about impostor websites.
 - Signing goes to the wallet. Reads go to the `transports` of the `wagmi` config, never to WalletConnect's RPC.

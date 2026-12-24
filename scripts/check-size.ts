@@ -28,7 +28,7 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/react/siwe": 4,
   "@cropskit/ui": 10,
   "@cropskit/ui/siwe": 3,
-  "@cropskit/walletconnect": 3,
+  "@cropskit/walletconnect": 3.5,
   // All 15 icons at once. An app pays only for the wallets it imports.
   "@cropskit/walletconnect/catalog": 10,
   "@cropskit/privy": 3,
@@ -37,6 +37,8 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/para": 3,
   "@cropskit/safe": 3,
   "@cropskit/base-account": 3,
+  // Only types, so there is nothing to download.
+  "@cropskit/base-account/experimental": 1,
   "@cropskit/dev": 4,
   "@cropskit/dev/local-node": 2,
   // These run in tests, so no visitor ever downloads them.

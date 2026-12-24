@@ -28,18 +28,21 @@ const START = {
 };
 let state = START;
 const listeners = new Set<() => void>();
-const client = { isFullyLoggedIn: async () => state.wallets !== undefined };
+const client = { isFullyLoggedIn: () => para.onCheck() };
 
 /** What the user and the network do to Para. */
 export const para = {
   /** Called when Para opens its window. */
   onOpen: vi.fn(),
+  /** Called when the app asks whether the user finished logging in, which takes a request. */
+  onCheck: vi.fn<() => Promise<boolean>>(),
   update(next: Partial<typeof START>): void {
     state = { ...state, ...next };
     for (const listener of Array.from(listeners)) listener();
   },
   reset(): void {
     para.onOpen.mockReset().mockImplementation(() => para.logIn(ALICE));
+    para.onCheck.mockReset().mockImplementation(async () => para.isLoggedIn());
     para.update(START);
   },
   logIn: (...wallets: (Wallet | undefined)[]) =>

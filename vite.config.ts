@@ -114,7 +114,7 @@ export default defineConfig({
     {
       workspace: ["packages/*", "!packages/cli"],
       entry: [
-        "src/{index,config,capabilities,catalog,conformance,local-node,pairing,session,siwe}.ts",
+        "src/{index,config,capabilities,catalog,conformance,experimental,local-node,pairing,session,siwe}.ts",
         "src/experimental/erc*.ts",
       ],
       format: "esm",

@@ -13,13 +13,13 @@ import { mainnet } from "wagmi/chains";
 
 export const config = createConfig({
   chains: [mainnet],
-  connectors: [safeWallet({ allowedDomains: [/^https:\/\/app\.safe\.global$/] })],
+  connectors: [safeWallet()],
   ssr: true,
   transports: { [mainnet.id]: http() },
 });
 ```
 
-- `allowedDomains`: which sites may answer as Safe. By default any site that embeds the app may, so set it unless you support self-hosted Safe websites. Anchor the patterns with `^` and `$`.
+- `allowedDomains`: which sites may answer as Safe. By default only `https://app.safe.global`. To support a self-hosted Safe website, list its origin and Safe's own, such as `[/^https:\/\/app\.safe\.global$/, /^https:\/\/safe\.example\.org$/]`. Anchor the patterns with `^` and `$`, and never allow every site: any page can embed the app and claim to be a Safe.
 - `timeoutMs`: how long Safe may take to answer. Defaults to 1500.
 - Safe opens your app in an iframe. Serve `manifest.json` with CORS headers, and do not forbid framing by `https://app.safe.global`.
 

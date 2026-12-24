@@ -1,4 +1,5 @@
 import { getConnection } from "@wagmi/core";
+import { warmUp } from "@cropskit/core/pairing";
 import { walletConnectTransport, walletConnectWallet } from "@cropskit/walletconnect";
 import { base } from "viem/chains";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
@@ -59,6 +60,82 @@ describe("calling a pairing off", () => {
   });
 });
 
+describe("an attempt that another one replaced", () => {
+  test("cannot end the new session when its wallet approves after all", async () => {
+    const { page, phone } = open();
+    let approve: (() => void) | undefined;
+    phone.thinking = new Promise((resolve) => {
+      approve = resolve;
+    });
+    const first = codeOf(page.connector.connect());
+    await expect.poll(() => phone.prompts).toBe(1);
+
+    phone.thinking = undefined;
+    await page.login();
+    await expect(first).resolves.toBe("E_PAIRING_CANCELLED");
+    approve?.();
+
+    await expect.poll(() => phone.approvals()).toBe(2);
+    // The late session goes, and nothing that follows takes the new one along.
+    await expect.poll(() => phone.sessions()).toBeLessThan(2);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await expect(phone.sessions()).resolves.toBe(1);
+    expect(getConnection(page.config).status).toBe("connected");
+    const provider = await page.connector.getProvider();
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wagmi types every provider as `unknown`.
+    const wallet = provider as { request(args: { method: string }): Promise<unknown> };
+    await expect(wallet.request({ method: "personal_sign" })).resolves.toBe("0xsigned");
+  });
+
+  test("ends only its own session when it is called off just as the wallet approves", async () => {
+    const { browser, phone } = open();
+    const transport = walletConnectTransport({ projectId: unique("project"), chains: [base] });
+    const onUri = (uri: string): void => void phone.scan(uri);
+    const provider = await transport.connect({ onUri, signal: new AbortController().signal });
+    const kept = phone.topic();
+
+    const attempt = new AbortController();
+    const [sdk] = await Promise.all(browser.sdks);
+    // The approval is in, and what waits for it has yet to run.
+    sdk?.client.events.once("session_connect", () => queueMicrotask(() => attempt.abort()));
+    await expect(transport.connect({ onUri, signal: attempt.signal })).rejects.toThrow("aborted");
+
+    await expect.poll(() => phone.sessions()).toBe(1);
+    expect(sdk?.client.session.getAll().map(({ topic }) => topic)).toEqual([kept]);
+    await expect(provider.request({ method: "eth_chainId" })).resolves.toBe("0x2105");
+  });
+
+  test("does not take the place of the new session while its own is still opening", async () => {
+    const { browser, page, phone } = open();
+    const getItem = browser.storage.getItem.bind(browser.storage);
+    let release: (() => void) | undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let opening = 0;
+    browser.storage.getItem = async (key) => {
+      if (key === "cropskit.chain" && (opening += 1) === 1) await held;
+      return getItem(key);
+    };
+    warmUp(page.connector);
+    await expect.poll(() => browser.sdks.length).toBe(1);
+    const [sdk] = await Promise.all(browser.sdks);
+    const listeners = () => sdk?.client.events.listenerCount("session_event");
+    const before = listeners();
+
+    const first = codeOf(page.connector.connect());
+    await expect.poll(() => opening).toBe(1);
+    await page.login();
+    await expect(first).resolves.toBe("E_PAIRING_CANCELLED");
+    release?.();
+    await expect.poll(() => phone.sessions()).toBe(1);
+
+    await page.connector.disconnect();
+    // Every session that was opened has stopped listening, so none was forgotten.
+    expect(listeners()).toBe(before);
+  });
+});
+
 describe("the relay", () => {
   test.each([
     ["Unauthorized: origin not allowed", "E_PAIRING_DOMAIN_NOT_ALLOWED"],
@@ -106,11 +183,44 @@ describe("the browser's storage", () => {
 
   test("is reported when it never opens", async () => {
     vi.useFakeTimers();
-    const { page } = open();
+    const { browser, page } = open();
     sdkInit.mockReturnValue(new Promise(() => {}));
     const attempt = codeOf(page.login());
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(attempt).resolves.toBe("E_STORAGE_UNAVAILABLE");
+    vi.useRealTimers();
+
+    // A start that hangs must not be what the next try waits for.
+    browser.use();
+    await page.login();
+    expect(getConnection(page.config).status).toBe("connected");
+  });
+});
+
+describe("warming up", () => {
+  test("starts the SDK without a code, a session or the relay", async () => {
+    sdkInit.mockClear();
+    const { browser, page } = open();
+    const connections = relay.connections();
+    warmUp(page.connector);
+    await expect.poll(() => browser.sdks.length).toBe(1);
+    await browser.sdks[0];
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(relay.connections()).toBe(connections);
+    expect(page.uris).toEqual([]);
+
+    await page.login();
+    expect(browser.sdks).toHaveLength(1);
+    expect(getConnection(page.config).status).toBe("connected");
+  });
+
+  test("keeps quiet when the SDK cannot start, and leaves the login to say so", async () => {
+    const { page } = open();
+    sdkInit.mockRejectedValueOnce(new Error("IndexedDB is blocked."));
+    warmUp(page.connector);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await page.login();
+    expect(getConnection(page.config).status).toBe("connected");
   });
 });
 

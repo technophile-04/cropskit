@@ -37,12 +37,15 @@ async function signIn({ nonce, chainId, domain, uri }: SignInRequest) {
 export const baseAccount = {
   /** Called when the window opens. Reject to close it. */
   onOpen: vi.fn<(request: Record<string, unknown> | undefined) => unknown>(),
+  /** Called when the app checks who is logged in. Reject or wait to hold it up. */
+  onCheck: vi.fn<() => unknown>(),
   created: [] as Options[],
   account: undefined as string | undefined,
   /** Logs the user out from Base Account's side. */
   end: (): unknown => undefined,
   reset(): void {
     baseAccount.onOpen.mockReset();
+    baseAccount.onCheck.mockReset();
     baseAccount.created = [];
     baseAccount.account = undefined;
   },
@@ -67,7 +70,10 @@ export function createBaseAccountSDK(options: Options) {
       void listeners.get(event)?.delete(listener),
     async request({ method, params: [param] = [] }: Request) {
       if (method === "eth_chainId") return chainId;
-      if (method === "eth_accounts") return baseAccount.account ? [baseAccount.account] : [];
+      if (method === "eth_accounts") {
+        await baseAccount.onCheck();
+        return baseAccount.account ? [baseAccount.account] : [];
+      }
       if (method === "wallet_switchEthereumChain") {
         chainId = String(param?.["chainId"]);
         emit("chainChanged", chainId);

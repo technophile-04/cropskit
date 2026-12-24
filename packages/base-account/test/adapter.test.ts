@@ -26,24 +26,23 @@ const SIGNED = {
   signature: expect.stringMatching(/^0x/),
 };
 
+const signedWith = (nonce: string) => {
+  const message = expect.stringContaining(`Nonce: ${nonce}`);
+  return { accounts: [{ capabilities: { signInWithEthereum: { message } } }] };
+};
+
 runAdapterConformanceSuite("baseAccountWallet", (scenario) => {
   baseAccount.reset();
   if (scenario === "cancels") baseAccount.onOpen.mockImplementation(closeWindow);
-  let loads = 0;
+  if (scenario === "never-restores")
+    baseAccount.onCheck.mockImplementation(async () => {
+      // The first check after a reload takes longer than the app is willing to wait.
+      if (baseAccount.created.length < 2) return;
+      baseAccount.onCheck.mockReset();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
   return {
-    connector(config) {
-      loads += 1;
-      const connector = baseAccountWallet()(config);
-      if (scenario === "never-restores" && loads === 2) {
-        // After the reload, the SDK takes longer to load than the app is willing to wait.
-        const { isAuthorized } = connector;
-        connector.isAuthorized = async () => {
-          await new Promise((resolve) => setTimeout(resolve, 300));
-          return isAuthorized();
-        };
-      }
-      return connector;
-    },
+    connector: baseAccountWallet(),
     promptCount: () => baseAccount.onOpen.mock.calls.length,
     endSession: () => void baseAccount.end(),
   };
@@ -83,16 +82,14 @@ describe("baseAccountWallet", () => {
     expect(baseAccount.created).toEqual([]);
   });
 
-  test("turns telemetry off unless the app turns it on", async () => {
+  test("keeps telemetry off, whatever the app passes", async () => {
     await open({ appName: "My app" }).login();
     await open({ preference: { walletUrl: "https://keys.example" } }).connector.connect();
-    await open({ preference: JSON.parse("{}") }).connector.connect();
-    await open({ preference: { telemetry: true } }).connector.connect();
+    await open({ preference: JSON.parse('{ "telemetry": true }') }).connector.connect();
     expect(baseAccount.created).toMatchObject([
       { appName: "My app", appChainIds: [1, 8453], preference: { telemetry: false } },
       { preference: { telemetry: false, walletUrl: "https://keys.example" } },
       { preference: { telemetry: false } },
-      { preference: { telemetry: true } },
     ]);
   });
 
@@ -138,6 +135,49 @@ describe("baseAccountWallet", () => {
     expect(await connector.connect({ withCapabilities: true })).toMatchObject({
       accounts: [{ address: ALICE, capabilities: {} }],
     });
+  });
+
+  test("gives each of two overlapping sign-ins its own nonce, chain and signature", async () => {
+    const { connector } = open();
+    const windows: (() => void)[] = [];
+    baseAccount.onOpen.mockImplementation(() => new Promise<void>((done) => windows.push(done)));
+    const signIn = (nonce: string, chainId: number) => {
+      const capabilities = { signInWithEthereum: { nonce, chainId: "0x1" } };
+      const options = { chainId, withCapabilities: true, capabilities };
+      return connector.connect(options);
+    };
+    const [first, second] = [signIn("first123", mainnet.id), signIn("second12", base.id)];
+    await vi.waitFor(() => expect(windows).toHaveLength(2));
+    expect(baseAccount.onOpen.mock.calls).toMatchObject([
+      [
+        {
+          capabilities: { signInWithEthereum: { nonce: "first123" } },
+          chainIds: ["0x1", "0x2105"],
+        },
+      ],
+      [
+        {
+          capabilities: { signInWithEthereum: { nonce: "second12" } },
+          chainIds: ["0x2105", "0x1"],
+        },
+      ],
+    ]);
+
+    // Answered in the other order, so that nothing depends on who was last.
+    for (const close of windows.toReversed()) close();
+    await expect(first).resolves.toMatchObject(signedWith("first123"));
+    await expect(second).resolves.toMatchObject(signedWith("second12"));
+  });
+
+  test("stays connected when a connected user declines to sign in", async () => {
+    const { config, connector, login } = open();
+    await login();
+    baseAccount.onOpen.mockImplementation(closeWindow);
+    const options = { capabilities: { signInWithEthereum }, withCapabilities: true };
+    const error = await connector.connect(options).catch(normalizeError);
+    expect(error).toMatchObject({ code: "E_USER_REJECTED" });
+    expect(getConnection(config).status).toBe("connected");
+    await expect(connector.getAccounts()).resolves.toEqual([ALICE]);
   });
 
   test("ends the session in Base Account too, also right after a reload", async () => {

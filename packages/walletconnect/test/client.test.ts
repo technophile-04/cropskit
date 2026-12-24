@@ -2,7 +2,7 @@ import { type Connector, createConfig, http } from "@wagmi/core";
 import { restoreSession } from "@cropskit/core";
 import type * as Package from "@cropskit/walletconnect";
 import { mainnet } from "viem/chains";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, expect, onTestFinished, test, vi } from "vite-plus/test";
 
 /** Counts what the package does with the SDK, without any of the SDK itself. */
 const sdk = vi.hoisted(() => ({ imports: 0, init: vi.fn() }));
@@ -79,4 +79,32 @@ test("starts again after a failed start", async () => {
   await connect();
   await connect();
   expect(sdk.init).toHaveBeenCalledTimes(2);
+});
+
+test("gives a start that hangs ten seconds, then lets the user try again", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  sdk.init.mockReturnValueOnce(new Promise(() => {}));
+  const { connect } = await load("wedged");
+  const first = connect();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await first;
+  await connect();
+  expect(sdk.init).toHaveBeenCalledTimes(2);
+});
+
+test("uses a client that starts late in place of starting another", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  sdk.init.mockImplementationOnce(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 11_000));
+    return { client: {} };
+  });
+  const { connect } = await load("slow");
+  const first = connect();
+  await vi.advanceTimersByTimeAsync(10_000);
+  await first;
+  await vi.advanceTimersByTimeAsync(1_000);
+  await connect();
+  expect(sdk.init).toHaveBeenCalledTimes(1);
 });

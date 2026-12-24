@@ -50,19 +50,31 @@ function namespacesOf(client: Client, topic: string) {
   }
 }
 
-/** The EVM accounts and permissions of a session. Wallets key them `eip155` or `eip155:1`. */
+/**
+ * The EVM accounts and permissions of a session. Wallets key them `eip155`, or `eip155:1` for what
+ * holds on one chain only.
+ */
 export function permissionsOf(
   client: Client,
   topic: string,
-): { accounts: string[]; chainIds: Set<number>; methods: Set<string> } {
+): {
+  accounts: string[];
+  chainIds: Set<number>;
+  methodsOn: (chainId: number) => Set<string>;
+} {
   const granted = Object.entries(namespacesOf(client, topic))
     .filter(([key]) => key.split(":")[0] === "eip155")
-    .map(([, namespace]) => namespace);
+    .map(([key, { accounts, methods }]) => ({ key, accounts, methods }));
   const accounts = granted.flatMap((namespace) => namespace.accounts);
   return {
     accounts,
     chainIds: new Set(accounts.map(chainIdOf)),
-    methods: new Set(granted.flatMap(({ methods }) => methods)),
+    methodsOn(chainId) {
+      const here = granted.filter((entry) => entry.accounts.some((a) => chainIdOf(a) === chainId));
+      // A wallet can move to a chain that the session does not list. What it allows everywhere holds.
+      const general = granted.filter(({ key }) => key === "eip155");
+      return new Set((here.length > 0 ? here : general).flatMap(({ methods }) => methods));
+    },
   };
 }
 
@@ -79,8 +91,8 @@ export async function openSession(
   const [firstChainId = 1] = permissionsOf(client, topic).chainIds;
   const stored = await client.core.storage.getItem<StoredChain>(CHAIN_KEY).catch(() => undefined);
   let chainId = stored?.topic === topic ? stored.chainId : firstChainId;
-  /** The accounts that the wallet last switched to, which it need not write into the session. */
-  let selected: string[] | undefined;
+  /** The accounts that the user last picked on each chain. Wallets need not update the session. */
+  const selected = new Map<number, string[]>();
 
   function setChain(next: number): void {
     if (!next || next === chainId) return;
@@ -95,7 +107,8 @@ export async function openSession(
   }
 
   function accounts(): string[] {
-    if (selected) return selected;
+    const picked = selected.get(chainId);
+    if (picked) return picked;
     const all = permissionsOf(client, topic).accounts;
     const here = all.filter((account) => chainIdOf(account) === chainId);
     return [...new Set((here.length > 0 ? here : all).map(addressOf))];
@@ -108,20 +121,21 @@ export async function openSession(
 
   async function request({ method, params }: Request): Promise<unknown> {
     const granted = permissionsOf(client, topic);
+    const methods = granted.methodsOn(chainId);
     if (method === "eth_chainId") return `0x${chainId.toString(16)}`;
     if (method === "eth_accounts" || method === "eth_requestAccounts") return accounts();
     if (method === "wallet_switchEthereumChain") {
       const target = Array.isArray(params) ? chainIdOf(params[0]?.chainId) : Number.NaN;
       // The session covers the approved chains at once, so switching between them needs no prompt.
       if (!granted.chainIds.has(target)) {
-        if (!granted.methods.has(method))
+        if (!methods.has(method))
           throw refusal(4902, `The wallet did not approve chain ${target}.`);
         await askWallet(method, params);
       }
       setChain(target);
       return null;
     }
-    if (granted.methods.has(method)) return askWallet(method, params);
+    if (methods.has(method)) return askWallet(method, params);
     if (WALLET_ONLY.test(method)) throw refusal(4200, `The wallet did not approve ${method}.`);
     return readFromNode(chainId, { method, params });
   }
@@ -131,13 +145,17 @@ export async function openSession(
     const { event, chainId: from } = message.params;
     if (event.name === "chainChanged") setChain(chainIdOf(event.data) || chainIdOf(from));
     if (event.name === "accountsChanged" && Array.isArray(event.data)) {
-      selected = [...new Set(event.data.map((account) => addressOf(String(account))))];
-      emit("accountsChanged", selected);
+      const picked = event.data.map(String);
+      // Only accounts with a prefix (CAIP-10) name their own chain.
+      const [first = ""] = picked;
+      const chain = chainIdOf(first.startsWith("eip155:") ? first : from);
+      selected.set(chain, [...new Set(picked.map(addressOf))]);
+      if (chain === chainId) emit("accountsChanged", accounts());
     }
   };
   const onUpdate = (message: { topic: string }): void => {
     if (message.topic !== topic) return;
-    selected = undefined;
+    selected.clear();
     emit("accountsChanged", accounts());
   };
   const onEnd = (message: { topic: string }): void => {

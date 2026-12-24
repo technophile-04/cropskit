@@ -59,6 +59,8 @@ async function openClient(
 export function paraAdapter({ name = "Para", icon = ICON }: ParaAdapterOptions = {}): ParaAdapter {
   let app: WagmiConfig | undefined;
   let closing: ReturnType<typeof setTimeout> | undefined;
+  /** Counts logins, so that what one of them waits for cannot end the next. */
+  let latest = 0;
   const session = createHookSession<Wallet>({
     id: "para",
     keyOf: ({ address }) => address,
@@ -70,9 +72,15 @@ export function paraAdapter({ name = "Para", icon = ICON }: ParaAdapterOptions =
 
   /** Para closes its window the same way for a user who is done and one who gave up. */
   async function onClosed(para: Para): Promise<void> {
-    if (await para.isFullyLoggedIn())
-      closing = setTimeout(() => session.refuse(new Error(NO_WALLET)), GRACE_MS);
-    else session.refuse();
+    const login = latest;
+    try {
+      const isLoggedIn = await para.isFullyLoggedIn();
+      if (login !== latest) return;
+      if (isLoggedIn) closing = setTimeout(() => session.refuse(new Error(NO_WALLET)), GRACE_MS);
+      else session.refuse();
+    } catch (error) {
+      if (login === latest) session.refuse(error);
+    }
   }
 
   function Provider({ children }: { children?: ReactNode }): ReactNode {
@@ -94,6 +102,7 @@ export function paraAdapter({ name = "Para", icon = ICON }: ParaAdapterOptions =
         wallet: isSettled ? (address ? { para, address } : null) : undefined,
         logout: () => logoutAsync(),
         login() {
+          latest += 1;
           clearTimeout(closing);
           if (isConnected) throw new Error(NO_WALLET);
           openModal();

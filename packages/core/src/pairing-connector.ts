@@ -15,6 +15,12 @@ export type PairingTransport = {
   /** Becomes the id of the connector, so keep it the same between releases. */
   id: string;
   /**
+   * Gets ready for `connect`, such as by downloading an SDK, when the user seems about to choose this
+   * transport. Do not show UI, ask for a code or contact a relay yet, and keep failures quiet:
+   * `connect` runs into them too, and can say why.
+   */
+  warm?(): void;
+  /**
    * Pairs with a wallet, after the user asked for it. Pass each code to show to `onUri`.
    *
    * Reject with a `TimeoutError` when the code expires. When `signal` aborts, make the code useless
@@ -37,6 +43,15 @@ export type PairingConnectorOptions = {
   /** Shown in the picker: a URL or a data URI. */
   icon?: string;
 };
+
+/**
+ * Lets a pairing connector get ready before the user chooses it, so that its code shows sooner. Call
+ * it when they point at or focus its button, never on page load. Other connectors ignore it.
+ */
+export function warmUp(connector: object): void {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `wagmi` keeps what a connector adds, and leaves it out of the type.
+  (connector as { warm?: () => void }).warm?.();
+}
 
 /**
  * What `normalizeError` knows as `E_PAIRING_CANCELLED` and `E_PAIRING_EXPIRED`. Not a `CropsKitError`,
@@ -110,6 +125,7 @@ export function pairingConnector({
         name,
         icon,
         type: "pairing",
+        warm: () => transport.warm?.(),
         async connect(options = {}) {
           const { isReconnecting } = options;
           if (!isReconnecting) held.callOff();

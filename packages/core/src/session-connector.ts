@@ -14,9 +14,9 @@ export type WalletSession = {
   restore(): Promise<EIP1193Provider | null>;
   /**
    * Opens the vendor's UI and resolves once the user has a wallet. When they close it, reject with
-   * an `AbortError` or an error with code 4001.
+   * an `AbortError` or an error with code 4001. `chainId` is the chain that the app wants to be on.
    */
-  login(): Promise<EIP1193Provider>;
+  login(options?: { chainId?: number | undefined }): Promise<EIP1193Provider>;
   /**
    * Logs the user out of the vendor, within 15 seconds. Also called when nobody is logged in, or
    * during a login.
@@ -50,9 +50,9 @@ type SessionConnectorFn = CreateConnectorFn<
 >;
 type Signer = { provider: EIP1193Provider; accounts: readonly Address[] };
 
-async function logIn(session: WalletSession): Promise<Signer> {
+async function logIn(login: () => Promise<EIP1193Provider>): Promise<Signer> {
   try {
-    const provider = await session.login();
+    const provider = await login();
     return { provider, accounts: await accountsOf(provider) };
   } catch (error) {
     const isCancelled =
@@ -69,6 +69,12 @@ const calledOff = (): UserRejectedRequestError =>
 const LOGOUT_MS = 15_000;
 /** How far apart a vendor may report a login and answer the call that started it. */
 const ECHO_MS = 1_000;
+
+/**
+ * What an adapter can add to the options of `connect`: a login for this attempt only. It runs even
+ * when the user is logged in, because it asks for something that their session does not have.
+ */
+type OwnLogin = { login?: () => Promise<EIP1193Provider> };
 
 /**
  * Session Connector: turns any Wallet Session into a `wagmi` connector. Connecting reuses the
@@ -129,8 +135,11 @@ export function sessionConnector({
       return lookup;
     }
 
-    async function logInUnless(signal: AbortSignal): Promise<Signer> {
-      const signer = await logIn(session);
+    async function logInUnless(
+      signal: AbortSignal,
+      login: () => Promise<EIP1193Provider>,
+    ): Promise<Signer> {
+      const signer = await logIn(login);
       if (!signal.aborted) return signer;
       // The user logged in after all, and nobody is waiting for it any more.
       if (!held.provider && !attempting) await disconnect();
@@ -191,15 +200,16 @@ export function sessionConnector({
         session.subscribe((next) => void onSessionChange(next));
       },
       async connect(options = {}) {
+        const { login: ownLogin }: typeof options & OwnLogin = options;
         const attempt = held.attempt(async (signal) => {
-          let signer = await find();
+          let signer = ownLogin ? undefined : await find();
           signal.throwIfAborted();
           if (!signer) {
             if (options.isReconnecting)
               throw new ConnectorUnavailableReconnectingError({ connector: { name } });
             // It has no accounts any more, so that it ends is no reason to call off the login.
-            held.release();
-            const login = logInUnless(signal);
+            if (!ownLogin) held.release();
+            const login = logInUnless(signal, ownLogin ?? (() => session.login(options)));
             loggingIn = login.catch(() => undefined);
             signer = await login;
           }

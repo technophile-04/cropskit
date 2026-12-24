@@ -1,5 +1,1 @@
-export {
-  baseAccountWallet,
-  type BaseAccountWalletOptions,
-  type ConnectCapabilities,
-} from "./adapter.ts";
+export { baseAccountWallet, type BaseAccountWalletOptions } from "./adapter.ts";

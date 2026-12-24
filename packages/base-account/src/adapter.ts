@@ -1,4 +1,5 @@
 import { sessionConnector } from "@cropskit/core/session";
+import type { ConnectCapabilities } from "./experimental.ts";
 import { ICON } from "./icon.ts";
 
 export type BaseAccountWalletOptions = {
@@ -6,19 +7,12 @@ export type BaseAccountWalletOptions = {
   appName?: string;
   /** Shown in Base Account's window. */
   appLogoUrl?: string;
-  /** Passed on to Base Account's SDK. `telemetry` is off unless you turn it on. */
-  preference?: { telemetry?: boolean; walletUrl?: string; [preference: string]: unknown };
+  /** Passed on to Base Account's SDK, except that its telemetry is always off. */
+  preference?: { telemetry?: false; walletUrl?: string; [preference: string]: unknown };
   /** Which paymaster sponsors transactions, by chain id. */
   paymasterUrls?: Record<number, string>;
   /** Base Account's `SubAccountOptions`. */
   subAccounts?: object;
-};
-
-/** What a site can ask for together with the connection, by capability name (ERC-7846). */
-export type ConnectCapabilities = {
-  /** Has the user sign in with Ethereum (ERC-4361) in the same window. */
-  signInWithEthereum?: { nonce: string; chainId: `0x${string}`; [field: string]: unknown };
-  [capability: string]: unknown;
 };
 
 type ConnectorFn = ReturnType<typeof sessionConnector>;
@@ -45,9 +39,6 @@ function createBaseAccount(config: AppConfig, options: BaseAccountWalletOptions)
     removeItem(key: string): unknown;
   } | null;
   let opening: Promise<ReturnType<Sdk["getProvider"]>> | undefined;
-  /** What the login under way asks for, and what the last one got. */
-  let request: { chainId?: number | undefined; capabilities?: ConnectCapabilities } = {};
-  let granted: Granted = { accounts: [] };
 
   /** Loads the SDK, which reaches the network as soon as it is created. */
   function open() {
@@ -56,7 +47,7 @@ function createBaseAccount(config: AppConfig, options: BaseAccountWalletOptions)
         createBaseAccountSDK({
           ...options,
           appChainIds: config.chains.map(({ id }) => id),
-          preference: { ...options.preference, telemetry: options.preference?.telemetry ?? false },
+          preference: { ...options.preference, telemetry: false },
         }).getProvider(),
       );
       opening.catch(() => {
@@ -66,17 +57,20 @@ function createBaseAccount(config: AppConfig, options: BaseAccountWalletOptions)
     return opening;
   }
 
-  async function login(): Promise<Provider> {
+  /** Opens the window. Resolves to what the user granted there. */
+  async function ask(
+    first: number = config.chains[0].id,
+    capabilities: ConnectCapabilities = {},
+  ): Promise<{ provider: Provider; granted: Granted["accounts"] }> {
     const provider = await open();
-    const { chainId: first = config.chains[0].id, capabilities = {} } = request;
     const others = config.chains.map(({ id }) => id).filter((id) => id !== first);
     const chainIds = [first, ...others].map((id) => `0x${id.toString(16)}`);
     const params = [{ version: "1", capabilities, chainIds }];
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the result of ERC-7846, which the SDK leaves unknown.
-    granted = (await provider.request({ method: "wallet_connect", params })) as Granted;
+    const { accounts } = (await provider.request({ method: "wallet_connect", params })) as Granted;
     await storage?.setItem(CONNECTED, "1");
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an EIP-1193 provider, typed loosely.
-    return provider as unknown as Provider;
+    return { provider: provider as unknown as Provider, granted: accounts };
   }
 
   const connector = sessionConnector({
@@ -85,11 +79,11 @@ function createBaseAccount(config: AppConfig, options: BaseAccountWalletOptions)
     icon: ICON,
     session: {
       async restore() {
-        if (request.capabilities || !(await storage?.getItem(CONNECTED))) return null;
+        if (!(await storage?.getItem(CONNECTED))) return null;
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above.
         return (await open()) as unknown as Provider;
       },
-      login,
+      login: async (wanted) => (await ask(wanted?.chainId)).provider,
       async logout() {
         if (!opening && !(await storage?.getItem(CONNECTED))) return;
         await storage?.removeItem(CONNECTED);
@@ -101,23 +95,26 @@ function createBaseAccount(config: AppConfig, options: BaseAccountWalletOptions)
 
   const connect = connector.connect.bind(connector);
   async function connectWith({ capabilities, ...rest }: ConnectOptions = {}) {
-    request = { chainId: rest.chainId, ...(capabilities && { capabilities }) };
-    granted = { accounts: [] };
-    try {
-      // A session that is open already would be reused, and the user never asked to sign in.
-      if (capabilities && (await connector.getProvider())) await login();
-      const { accounts, chainId } = await connect({ ...rest, withCapabilities: false });
-      if (!rest.withCapabilities) return { accounts, chainId };
-      const capabilitiesOf = (address: string) =>
-        granted.accounts.find((account) => account.address.toLowerCase() === address.toLowerCase())
-          ?.capabilities ?? {};
-      return {
-        accounts: accounts.map((address) => ({ address, capabilities: capabilitiesOf(address) })),
-        chainId,
-      };
-    } finally {
-      request = {};
+    // Of this attempt alone: another one can be open at the same time, with a nonce of its own.
+    let granted: Granted["accounts"] = [];
+    async function login(): Promise<Provider> {
+      const answer = await ask(rest.chainId, capabilities);
+      ({ granted } = answer);
+      return answer.provider;
     }
+    const { accounts, chainId } = await connect({
+      ...rest,
+      withCapabilities: false,
+      ...(capabilities && { login }),
+    });
+    if (!rest.withCapabilities) return { accounts, chainId };
+    const capabilitiesOf = (address: string) =>
+      granted.find((account) => account.address.toLowerCase() === address.toLowerCase())
+        ?.capabilities ?? {};
+    return {
+      accounts: accounts.map((address) => ({ address, capabilities: capabilitiesOf(address) })),
+      chainId,
+    };
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wagmi's own connectors cast here: the type depends on `withCapabilities`.
   return Object.assign(connector, { connect: connectWith as unknown as Connector["connect"] });

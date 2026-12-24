@@ -29,6 +29,9 @@ type User = ReturnType<typeof usePrivy>["user"];
 const NO_WALLET =
   'This Privy user has no Ethereum wallet. Set `embeddedWallets.ethereum.createOnLogin` to `"users-without-wallets"` in the config of `PrivyProvider`.';
 
+const NOT_LINKED =
+  "This wallet is not linked to the Privy user. Connect again with the wallet that they signed up with, or link this one with Privy's `linkWallet` first.";
+
 const ethereumAccounts = (user: User) =>
   (user?.linkedAccounts ?? []).flatMap((account) =>
     account.type === "wallet" && account.chainType === "ethereum" ? account : [],
@@ -67,7 +70,16 @@ export function privyAdapter({
   function Provider({ children }: { children?: ReactNode }): ReactNode {
     const { ready, authenticated, user, logout } = usePrivy();
     const { ready: hasWallets, wallets } = useWallets();
-    const { connectWallet } = useConnectWallet({ onError });
+    const { connectWallet } = useConnectWallet({
+      onError,
+      // A linked wallet shows up in `wallets`, which completes the login. Another one never would.
+      onSuccess({ wallet: { address } }) {
+        const isLinked = ethereumAccounts(user).some(
+          (account) => account.address.toLowerCase() === address.toLowerCase(),
+        );
+        if (!isLinked) session.refuse(new Error(NOT_LINKED));
+      },
+    });
     const { login } = useLogin({
       onError,
       onComplete: (result) => {

@@ -1,6 +1,6 @@
 import { sessionConnector } from "@cropskit/core/session";
 import { createHookSession, type VendorProvider } from "@cropskit/react/session";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import {
   AutoConnect,
   useActiveAccount,
@@ -8,7 +8,6 @@ import {
   useActiveWalletConnectionStatus,
   useConnectModal,
   type UseConnectModalOptions,
-  useDisconnect,
 } from "thirdweb/react";
 import { EIP1193, type Wallet } from "thirdweb/wallets";
 import { ICON } from "./icon.ts";
@@ -35,6 +34,20 @@ export type ThirdwebAdapter = {
 };
 
 type Client = UseConnectModalOptions["client"];
+type AppConfig = Parameters<ReturnType<typeof sessionConnector>>[0];
+
+const ID = "thirdweb";
+/** What only a wallet can answer. thirdweb sends whatever it does not know to an RPC node. */
+const WALLET_ONLY = /^(wallet_|personal_|eth_sign)/;
+const SUPPORTED = [
+  "personal_sign",
+  "eth_signTypedData_v4",
+  "wallet_switchEthereumChain",
+  "wallet_addEthereumChain",
+  "wallet_getCapabilities",
+  "wallet_sendCalls",
+  "wallet_getCallsStatus",
+];
 
 const AMOUNTS = ["value", "gas", "gasPrice", "maxFeePerGas", "maxPriorityFeePerGas"];
 
@@ -59,6 +72,10 @@ function openProvider(wallet: Wallet, client: Client): VendorProvider {
 
   return {
     async request(request) {
+      if (WALLET_ONLY.test(request.method) && !SUPPORTED.includes(request.method))
+        throw Object.assign(new Error(`thirdweb does not support ${request.method}.`), {
+          code: 4200,
+        });
       const chain = currentChain();
       // thirdweb would ask an RPC node, and only for the chain that the provider was made for.
       if (request.method === "eth_chainId") return `0x${chain.id.toString(16)}`;
@@ -103,8 +120,9 @@ export function thirdwebAdapter({
 }: ThirdwebAdapterOptions): ThirdwebAdapter {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the public type leaves out thirdweb's, so that it does not end up in the declarations.
   const options = { ...connectOptions, client } as UseConnectModalOptions;
+  let app: AppConfig | undefined;
   const session = createHookSession<{ wallet: Wallet; address: string }>({
-    id: "thirdweb",
+    id: ID,
     keyOf: ({ wallet, address }) => `${wallet.id} ${address}`,
     toProvider: (current) => openProvider(current().wallet, options.client),
   });
@@ -114,10 +132,20 @@ export function thirdwebAdapter({
     const wallet = useActiveWallet();
     const address = useActiveAccount()?.address;
     const { connect } = useConnectModal();
-    const { disconnect } = useDisconnect();
+    /** Whether the user was here with thirdweb last, or `undefined` until we know. */
+    const [isBack, setIsBack] = useState<boolean>();
 
     useEffect(() => {
-      const isLoading = status === "unknown" || status === "connecting";
+      // Restoring contacts thirdweb, so it is not for visitors who use another wallet or none.
+      const isReturning = session.isReturning();
+      Promise.resolve(app?.storage?.getItem("recentConnectorId")).then(
+        (recent) => setIsBack(isReturning || recent === ID),
+        () => setIsBack(isReturning),
+      );
+    }, []);
+
+    useEffect(() => {
+      const isLoading = status === "connecting" || (status === "unknown" && isBack !== false);
       const active = wallet && address !== undefined ? { wallet, address } : null;
       session.set({
         wallet: isLoading ? undefined : active,
@@ -126,26 +154,34 @@ export function thirdwebAdapter({
             // Closing the window rejects without a reason.
             throw error ?? new DOMException("The user closed the login.", "AbortError");
           }),
-        logout() {
-          if (wallet) disconnect(wallet);
-        },
+        // Not `useDisconnect`, which forgets the wallet before it knows whether the logout worked.
+        logout: () => wallet?.disconnect(),
       });
-    }, [status, wallet, address, connect, disconnect]);
+    }, [status, wallet, address, connect, isBack]);
 
     const { wallets, accountAbstraction, appMetadata } = options;
     return (
       <>
-        <AutoConnect
-          client={options.client}
-          {...(wallets && { wallets })}
-          {...(accountAbstraction && { accountAbstraction })}
-          {...(appMetadata && { appMetadata })}
-        />
+        {isBack && (
+          <AutoConnect
+            client={options.client}
+            {...(wallets && { wallets })}
+            {...(accountAbstraction && { accountAbstraction })}
+            {...(appMetadata && { appMetadata })}
+          />
+        )}
         {children}
       </>
     );
   }
 
   const meta = { presents: "external", group: "social" } as const;
-  return { connector: sessionConnector({ id: "thirdweb", name, icon, session, meta }), Provider };
+  const connectorFn = sessionConnector({ id: ID, name, icon, session, meta });
+  return {
+    connector(config) {
+      app = config;
+      return connectorFn(config);
+    },
+    Provider,
+  };
 }

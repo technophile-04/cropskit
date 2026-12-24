@@ -36,10 +36,5 @@
     "@cropskit/core": "workspace:^",
     "@safe-global/safe-apps-provider": "^0.18.0",
     "@safe-global/safe-apps-sdk": "^9.0.0"
-  },
-  "peerDependenciesMeta": {
-    "@safe-global/safe-apps-provider": {
-      "optional": true
-    }
   }
 }

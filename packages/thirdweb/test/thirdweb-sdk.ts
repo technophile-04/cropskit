@@ -33,6 +33,7 @@ export function createWallet(address: string) {
       emit("chainChanged", next);
     },
     async disconnect() {
+      await onLogout();
       chain = undefined;
       emit("disconnect");
     },
@@ -44,6 +45,9 @@ export function createWallet(address: string) {
 }
 type Wallet = ReturnType<typeof createWallet>;
 
+/** Asks thirdweb's servers to end the session, which can fail. */
+const onLogout = vi.fn<() => Promise<void>>();
+
 const START = { status: "unknown", wallet: undefined as Wallet | undefined };
 let state = START;
 /** What thirdweb keeps in `localStorage`. */
@@ -54,6 +58,7 @@ const listeners = new Set<() => void>();
 export const thirdweb = {
   /** Called when thirdweb opens its window. Resolve with the wallet, or reject to close it. */
   onOpen: vi.fn<(options: object) => Promise<Wallet>>(),
+  onLogout,
   onAutoConnect: vi.fn<(props: object) => void>(),
   wallet: () => state.wallet,
   update(next: Partial<typeof START>): void {
@@ -62,6 +67,7 @@ export const thirdweb = {
   },
   reset(): void {
     stored = undefined;
+    onLogout.mockReset().mockResolvedValue(undefined);
     thirdweb.onOpen
       .mockReset()
       .mockImplementation(async () => createWallet("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"));
@@ -73,6 +79,10 @@ export const thirdweb = {
   autoConnect: () => thirdweb.setActive(stored),
   setActive(wallet: Wallet | undefined): void {
     stored = wallet;
+    // The active wallet counts until it says that it disconnected.
+    wallet?.subscribe("disconnect", () => {
+      if (stored === wallet) thirdweb.setActive(undefined);
+    });
     thirdweb.update({ wallet, status: wallet ? "connected" : "disconnected" });
   },
 };
@@ -98,7 +108,7 @@ export const useConnectModal = () => ({ connect, isConnecting: false });
 
 function disconnect(wallet: Wallet): void {
   thirdweb.setActive(undefined);
-  void wallet.disconnect();
+  void wallet.disconnect().catch(() => undefined);
 }
 export const useDisconnect = () => ({ disconnect });
 

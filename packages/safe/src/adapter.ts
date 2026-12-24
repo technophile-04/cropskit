@@ -3,8 +3,8 @@ import { ICON } from "./icon.ts";
 
 export type SafeWalletOptions = {
   /**
-   * Which sites may answer as Safe, such as `[/^https:\/\/app\.safe\.global$/]`. By default any site
-   * that embeds the app may.
+   * Which sites may answer as Safe. By default only Safe's own, https://app.safe.global. Add the
+   * origin of a self-hosted one, anchored with `^` and `$`.
    */
   allowedDomains?: RegExp[];
   /** How long Safe may take to answer before the page counts as not opened in it. Defaults to 1500. */
@@ -14,6 +14,8 @@ export type SafeWalletOptions = {
 type Session = Parameters<typeof sessionConnector>[0]["session"];
 type Provider = Awaited<ReturnType<Session["login"]>>;
 
+/** Any page can put the app in an iframe and claim to be a Safe, so it has to be this one. */
+const OFFICIAL = [/^https:\/\/app\.safe\.global$/];
 /** Lets a user who disconnected stay so on a reload. A new tab starts over. */
 const LEFT = "cropskit.safe.left";
 /** What `restore` may take on top of the handshake, to load Safe's SDK. */
@@ -26,12 +28,12 @@ const NOT_IN_SAFE =
 const isEmbedded = (): boolean => typeof window !== "undefined" && window.parent !== window;
 
 /** Asks the embedding site for its Safe. A site that is not Safe never answers. */
-async function openProvider(allowedDomains: RegExp[] | undefined, timeoutMs: number) {
+async function openProvider(allowedDomains: RegExp[], timeoutMs: number) {
   const [{ default: SafeAppsSDK }, { SafeAppProvider }] = await Promise.all([
     import("@safe-global/safe-apps-sdk"),
     import("@safe-global/safe-apps-provider"),
   ]);
-  const sdk = new SafeAppsSDK(allowedDomains && { allowedDomains });
+  const sdk = new SafeAppsSDK({ allowedDomains });
   const expired = new Promise<undefined>((resolve) => {
     setTimeout(resolve, timeoutMs);
   });
@@ -57,7 +59,7 @@ async function openProvider(allowedDomains: RegExp[] | undefined, timeoutMs: num
  * Elsewhere it stays out of the picker and out of the way.
  */
 export function safeWallet({
-  allowedDomains,
+  allowedDomains = OFFICIAL,
   timeoutMs = 1_500,
 }: SafeWalletOptions = {}): ReturnType<typeof sessionConnector> {
   let opening: Promise<Provider> | undefined;

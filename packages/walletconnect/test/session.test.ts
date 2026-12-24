@@ -2,7 +2,7 @@ import { getConnection, getWalletClient, switchChain } from "@wagmi/core";
 import { restoreSession } from "@cropskit/core";
 import { getWalletMeta } from "@cropskit/core/config";
 import { walletConnectWallet } from "@cropskit/walletconnect";
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { ALICE, BOB, codeOf, createBrowser, createPhone, unique } from "./browser.ts";
 
 /** A browser and a phone that are already connected. `reload` loads the page again. */
@@ -104,6 +104,63 @@ test("changes the account along with the chain when the wallet has one for each"
   expect(getConnection(page.config)).toMatchObject({ address: BOB, chainId: 8453 });
 });
 
+describe("a wallet with other permissions on each chain", () => {
+  const events = ["accountsChanged", "chainChanged"];
+  function perChain() {
+    const phone = createPhone();
+    phone.namespaces = {
+      "eip155:1": {
+        accounts: [`eip155:1:${ALICE}`],
+        methods: ["personal_sign", "wallet_sendCalls"],
+        events,
+      },
+      "eip155:8453": { accounts: [`eip155:8453:${BOB}`], methods: ["personal_sign"], events },
+    };
+    return phone;
+  }
+
+  test("is only asked for what it approved on the chain in use", async () => {
+    const { page, phone, send } = await connected(perChain());
+    await expect(send("wallet_sendCalls", [{}])).resolves.toBe("0xsigned");
+
+    await switchChain(page.config, { chainId: 8453 });
+    await expect(send("wallet_sendCalls", [{}])).rejects.toMatchObject({
+      code: 4200,
+      message: expect.stringContaining("did not approve wallet_sendCalls"),
+    });
+    await expect(send("personal_sign", ["0x68", BOB])).resolves.toBe("0xsigned");
+    expect(phone.requests.map(({ method, chainId }) => [method, chainId])).toEqual([
+      ["wallet_sendCalls", "eip155:1"],
+      ["personal_sign", "eip155:8453"],
+    ]);
+  });
+
+  test("does not carry the account it picked on one chain over to another", async () => {
+    const phone = createPhone();
+    phone.accountsOn = (chainId) => (chainId === 1 ? [ALICE, BOB] : [ALICE]);
+    const { page } = await connected(phone);
+    const state = () => getConnection(page.config);
+    await phone.emit("accountsChanged", [`eip155:1:${BOB}`]);
+    await expect.poll(() => state().address).toBe(BOB);
+
+    await switchChain(page.config, { chainId: 8453 });
+    expect(state()).toMatchObject({ address: ALICE, chainId: 8453 });
+    await switchChain(page.config, { chainId: 1 });
+    expect(state()).toMatchObject({ address: BOB, chainId: 1 });
+  });
+
+  test("changes nothing here when its user picks an account on another chain", async () => {
+    const { page, phone } = await connected();
+    // Without a prefix, the account belongs to the chain that the event names.
+    await phone.emit("accountsChanged", [BOB], 8453);
+    await phone.emit("chainChanged", 8453, 8453);
+    await expect.poll(() => getConnection(page.config).chainId).toBe(8453);
+    expect(getConnection(page.config).address).toBe(BOB);
+    await switchChain(page.config, { chainId: 1 });
+    expect(getConnection(page.config).address).toBe(ALICE);
+  });
+});
+
 test("asks the wallet to switch to a chain it did not approve", async () => {
   const phone = createPhone();
   phone.chains = [1];
@@ -137,9 +194,8 @@ test("follows the wallet when its user changes chain or account", async () => {
     await phone.emit("chainChanged", data);
     await expect.poll(() => state().chainId).toBe(chainId);
   }
-  await phone.emit("accountsChanged", [`eip155:1:${BOB}`]);
+  await phone.emit("accountsChanged", [`eip155:8453:${BOB}`], 8453);
   await expect.poll(() => state().address).toBe(BOB);
-  await switchChain(page.config, { chainId: 1 });
   await expect(page.connector.getAccounts()).resolves.toEqual([BOB]);
   await phone.update([ALICE], [1, 8453]);
   await expect.poll(() => state().address).toBe(ALICE);

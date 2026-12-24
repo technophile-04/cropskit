@@ -11,7 +11,7 @@ const names = globSync("*/package.json", { cwd: packagesDir }).map((path) => pat
 
 type Manifest = Partial<
   Record<"dependencies" | "peerDependencies" | "devDependencies" | "bin", Record<string, string>>
->;
+> & { peerDependenciesMeta?: Record<string, { optional?: boolean }> };
 
 function declaredBy(name: string): string[] {
   const { dependencies, peerDependencies, devDependencies, bin }: Manifest = JSON.parse(
@@ -73,3 +73,16 @@ test.each(names)("%s declares every package its source imports", (name = "") => 
   );
   expect(missing).toEqual([]);
 });
+
+/** `@cropskit/testing/conformance` needs Vitest, and the mock wallets next to it do not. */
+const OPTIONAL = ["testing"];
+
+test.each(names.filter((name = "") => !OPTIONAL.includes(name)))(
+  "%s has package managers warn about every peer it cannot do without",
+  (name = "") => {
+    const { peerDependenciesMeta = {} }: Manifest = JSON.parse(
+      readFileSync(join(packagesDir, name, "package.json"), "utf8"),
+    );
+    expect(peerDependenciesMeta).toEqual({});
+  },
+);

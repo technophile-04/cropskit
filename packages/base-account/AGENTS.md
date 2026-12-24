@@ -21,15 +21,15 @@ export const config = createConfig({
 
 - `appName` and `appLogoUrl` are shown in Base Account's window.
 - `preference`, `paymasterUrls` and `subAccounts` are passed on to `createBaseAccountSDK`.
-- The SDK's telemetry is off. Set `preference: { telemetry: true }` to turn it on.
+- The SDK's telemetry is always off. `preference` cannot turn it on.
 - Do not send `Cross-Origin-Opener-Policy: same-origin`. Base Account's window cannot answer the page then.
 
 ## Sign in while connecting
 
-Ask for the `signInWithEthereum` capability to have the user connect and sign in within one window. Verify `message` and `signature` on your server. `wagmi` does not know `capabilities`, so pass it in a variable.
+Ask for the `signInWithEthereum` capability to have the user connect and sign in within one window. Verify `message` and `signature` on your server. `wagmi` does not know `capabilities`, so pass it in a variable. The request format is a draft (ERC-7846), so its type is in `/experimental` and can change in any release.
 
 ```ts
-import type { ConnectCapabilities } from "@cropskit/base-account";
+import type { ConnectCapabilities } from "@cropskit/base-account/experimental";
 import type { Config, Connector } from "wagmi";
 import { connect } from "wagmi/actions";
 

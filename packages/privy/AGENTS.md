@@ -60,7 +60,7 @@ export function Providers({ children }: { children: ReactNode }) {
 - Disconnecting logs the user out of Privy too.
 - A login, logout or change of chain through Privy's own hooks reaches `wagmi`.
 - A page that starts with a Privy user but without a `wagmi` session stays disconnected until the user connects, which then needs no window.
-- It uses the first wallet that is linked to the user, and never a browser wallet that Privy merely found.
+- It uses the first wallet that is linked to the user, and never a browser wallet that Privy merely found. When the user opens a wallet that is not linked, connecting fails with an error that says so.
 
 ## License
 

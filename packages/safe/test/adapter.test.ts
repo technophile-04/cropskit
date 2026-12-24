@@ -115,12 +115,27 @@ describe("safeWallet", () => {
     expect(performance.now() - start).toBeGreaterThan(1_400);
   });
 
-  test("ignores answers from a site that is not allowed", async () => {
+  test("ignores answers from any site but Safe's own", async () => {
     const host = embed();
-    host.origin = "https://not-safe.example";
-    const { failure } = open({ timeoutMs: 50, allowedDomains: [/^https:\/\/app\.safe\.global$/] });
-    expect((await failure())?.toJSON().cause).toContain("not open in Safe");
+    const { failure } = open({ timeoutMs: 50 });
+    for (const origin of [
+      "https://not-safe.example",
+      "https://app.safe.global.evil.example",
+      "https://app-safe.global",
+      "http://app.safe.global",
+    ]) {
+      host.origin = origin;
+      expect((await failure())?.toJSON().cause, origin).toContain("not open in Safe");
+    }
     host.origin = "https://app.safe.global";
+    expect(await failure()).toBeUndefined();
+  });
+
+  test("accepts a self-hosted Safe that the app allows, in place of Safe's own", async () => {
+    const host = embed();
+    const { failure } = open({ timeoutMs: 50, allowedDomains: [/^https:\/\/safe\.dao\.example$/] });
+    expect((await failure())?.toJSON().cause).toContain("not open in Safe");
+    host.origin = "https://safe.dao.example";
     expect(await failure()).toBeUndefined();
   });
 

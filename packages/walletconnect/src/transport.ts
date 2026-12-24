@@ -75,9 +75,14 @@ export function walletConnectTransport({
     return node.request(request);
   };
 
-  async function open(client: Client, topic: string): Promise<Provider> {
+  async function open(client: Client, topic: string, signal?: AbortSignal): Promise<Provider> {
     current?.close();
     const session = await openSession(client, topic, readFromNode);
+    if (signal?.aborted) {
+      // Another attempt may have opened its session in the meantime, and that one stays.
+      session.close();
+      throw signal.reason;
+    }
     current = session;
     return session.provider;
   }
@@ -116,6 +121,9 @@ export function walletConnectTransport({
   }
 
   return {
+    warm() {
+      getClient(projectId, metadata).catch(() => undefined);
+    },
     // The same id as `walletConnect()` from wagmi, so that apps can switch without surprises.
     id: "walletConnect",
     async connect({ onUri, signal }) {
@@ -125,14 +133,15 @@ export function walletConnectTransport({
         signal.throwIfAborted();
         const approval = await pair(client, onUri, { signal, connected: connected.signal });
         const { topic } = await approval();
+        // Too late: `callOff` ends this session, and the others belong to whoever came next.
+        signal.throwIfAborted();
         // The user has one wallet connected at a time, so older sessions have no use any more.
         endSessions(client, topic).catch(() => undefined);
         if (permissionsOf(client, topic).accounts.length === 0) {
           await client.disconnect({ topic, reason: ENDED });
           throw new CropsKitError("E_UNSUPPORTED_CHAIN");
         }
-        const provider = await open(client, topic);
-        signal.throwIfAborted();
+        const provider = await open(client, topic, signal);
         connected.abort();
         return provider;
       } catch (error) {

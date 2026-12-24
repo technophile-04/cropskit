@@ -140,6 +140,7 @@ export const pairingCode = (uri: string): string => renderQrSvg(encodeQr(uri));
 - `disconnect()` on the connector calls off a pairing that nobody has answered.
 - `renderQrSvg` returns black on white with a 4-module border. Do not recolor or invert it.
 - To pass the Conformance Suite, implement `restore` and `disconnect` too.
+- Add `warm` if the transport has an SDK to download. `warmUp(connector)` calls it, which pickers do when the user points at or focuses the wallet's button.
 
 ## Bridge a vendor's login
 

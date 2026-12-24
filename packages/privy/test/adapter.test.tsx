@@ -132,6 +132,22 @@ describe("privyAdapter", () => {
     expect(getConnection(config).address).toBe(EXTENSION.address);
   });
 
+  test("says so when the user opens another wallet than the one they linked", async () => {
+    privy.update({ accounts: [EXTENSION] });
+    const { config, login, failure } = setup();
+    privy.onConnectWallet.mockImplementationOnce(() =>
+      privy.pickWallet({
+        address: "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        client: "browser",
+      }),
+    );
+    expect((await failure())?.toJSON().cause).toContain("not linked");
+
+    privy.onConnectWallet.mockImplementationOnce(() => privy.pickWallet(EXTENSION));
+    await login();
+    expect(getConnection(config).address).toBe(EXTENSION.address);
+  });
+
   test("explains a login that leads to no wallet", async () => {
     const { failure } = setup();
     privy.onLogin.mockImplementation(() => privy.logIn());

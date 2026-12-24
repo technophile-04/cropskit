@@ -121,6 +121,41 @@ describe("paraAdapter", () => {
     expect(para.onOpen).toHaveBeenCalledOnce();
   });
 
+  test("ends the login when Para cannot say whether the user finished it", async () => {
+    const { failure, login } = setup();
+    para.onOpen.mockImplementationOnce(() => para.close());
+    para.onCheck.mockRejectedValueOnce(new Error("Para is unreachable."));
+    expect((await failure())?.toJSON().cause).toContain("Para is unreachable.");
+    await expect(login()).resolves.toMatchObject({ accounts: [ALICE?.address] });
+  });
+
+  test.each([
+    ["says that the user gave up", false],
+    ["starts waiting for a wallet", true],
+  ])("a check left over from an earlier login that %s cannot end this one", async (_, answer) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { connector, login } = setup();
+    let say: ((isLoggedIn: boolean) => void) | undefined;
+    para.onCheck.mockReturnValueOnce(
+      new Promise((resolve) => {
+        say = resolve;
+      }),
+    );
+    para.onOpen.mockImplementationOnce(() => para.close());
+    const first = connector.connect().catch(() => "ended");
+    await vi.waitFor(() => expect(para.onCheck).toHaveBeenCalledOnce());
+
+    // The user is still at it when the answer about their first try comes in.
+    para.onOpen.mockImplementation(() => {});
+    const second = login();
+    await vi.waitFor(() => expect(para.onOpen).toHaveBeenCalledTimes(2));
+    say?.(answer);
+    await vi.advanceTimersByTimeAsync(6_000);
+    para.logIn(ALICE);
+    await expect(second).resolves.toMatchObject({ accounts: [ALICE?.address] });
+    await first;
+  });
+
   test("passes on what went wrong inside Para", async () => {
     const { failure } = setup();
     para.onOpen.mockImplementation(() => para.update({ error: new Error("Bad API key.") }));

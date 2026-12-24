@@ -10,6 +10,7 @@ import { vi } from "vite-plus/test";
 type Account = { address: `0x${string}`; client: "privy" | "browser" };
 type Callbacks = {
   onComplete?: (result: { user: unknown }) => void;
+  onSuccess?: (result: { wallet: { address: string } }) => void;
   onError?: (code: string) => void;
 };
 
@@ -65,6 +66,11 @@ export const privy = {
   isLoggedIn: (): boolean => state.accounts !== null,
   logOut: () => privy.update({ accounts: null, reachable: [] }),
   failLogin: (code: string) => loginCallbacks.onError?.(code),
+  /** The user picks a browser wallet, which need not be one that they linked. */
+  pickWallet(account: Account): void {
+    privy.update({ reachable: [...state.reachable, account] });
+    connectCallbacks.onSuccess?.({ wallet: { address: account.address } });
+  },
   failConnectWallet: (code: string) => connectCallbacks.onError?.(code),
 };
 

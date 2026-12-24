@@ -36,6 +36,8 @@ export type HookSession<Wallet> = WalletSession & {
   set: (state: HookState<Wallet>) => void;
   /** Ends the login under way, if any. Leave out the reason when the user closed the window. */
   refuse: (reason?: unknown) => void;
+  /** Whether this page is where a login that redirected comes back to. Ask before the first `set`. */
+  isReturning: () => boolean;
 };
 
 /** How long the vendor may take to load, or to log out. A login takes as long as the user does. */
@@ -103,7 +105,7 @@ export function createHookSession<Wallet>({
       // Then the user has to press connect again after the redirect.
     }
   }
-  function wasPending(): boolean {
+  function isReturning(): boolean {
     try {
       return window.sessionStorage.getItem(pendingKey) !== null;
     } catch {
@@ -141,7 +143,7 @@ export function createHookSession<Wallet>({
       handle.set(state);
 
       const isFirst = before === undefined;
-      const returned = isFirst && attempt === undefined && wasPending();
+      const returned = isFirst && attempt === undefined && isReturning();
       if (returned) notePending(false);
       // What the page starts with is up to the restore, which knows which wallet the user wants.
       if (isFirst ? returned && wallet : before?.key !== (key ?? undefined)) report(wallet);
@@ -149,6 +151,7 @@ export function createHookSession<Wallet>({
     refuse(reason = new DOMException("The user closed the login.", "AbortError")) {
       attempt?.abort(reason);
     },
+    isReturning,
     async restore() {
       const { wallet } = await handle.until(isSettled);
       return wallet && open(wallet);

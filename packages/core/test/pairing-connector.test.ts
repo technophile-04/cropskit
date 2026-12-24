@@ -7,7 +7,7 @@ import {
   switchChain,
 } from "@wagmi/core";
 import { disconnectWallet, normalizeError, restoreSession } from "@cropskit/core";
-import { pairingConnector } from "@cropskit/core/pairing";
+import { pairingConnector, warmUp } from "@cropskit/core/pairing";
 import type { MockWalletOptions } from "@cropskit/testing";
 import { runAdapterConformanceSuite } from "@cropskit/testing/conformance";
 import { http } from "viem";
@@ -301,6 +301,22 @@ describe("chains", () => {
     await expect(codeOf(switchChain(page.config, { chainId: base.id }))).resolves.toBe(
       "E_USER_REJECTED",
     );
+  });
+});
+
+describe("warmUp", () => {
+  test("lets the transport get ready, without starting to pair", () => {
+    const { page, transport, calls, load } = setup();
+    transport.warm = () => void calls.push("warm");
+    warmUp(load().connector);
+    expect(calls).toEqual(["warm"]);
+    expect(page.uris).toEqual([]);
+  });
+
+  test("leaves a transport alone that has nothing to prepare", () => {
+    const { page, calls } = setup();
+    warmUp(page.connector);
+    expect(calls).toEqual([]);
   });
 });
 

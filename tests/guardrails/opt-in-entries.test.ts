@@ -48,6 +48,7 @@ const OPT_INS = [
   "base-account/src/index.ts",
   "dev/src/index.ts",
   "testing/src/index.ts",
+  "thirdweb/src/index.ts",
   "walletconnect/src/index.ts",
 ];
 

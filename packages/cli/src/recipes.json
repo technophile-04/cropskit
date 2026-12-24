@@ -49,7 +49,7 @@
       "@safe-global/safe-apps-sdk",
       "@safe-global/safe-apps-provider"
     ],
-    "code": "import { safeWallet } from \"@cropskit/safe\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [safeWallet({ allowedDomains: [/^https:\\/\\/app\\.safe\\.global$/] })],\n  ssr: true,\n  transports: { [mainnet.id]: http() },\n});\n"
+    "code": "import { safeWallet } from \"@cropskit/safe\";\nimport { createConfig, http } from \"wagmi\";\nimport { mainnet } from \"wagmi/chains\";\n\nexport const config = createConfig({\n  chains: [mainnet],\n  connectors: [safeWallet()],\n  ssr: true,\n  transports: { [mainnet.id]: http() },\n});\n"
   },
   "thirdweb": {
     "packages": [

@@ -15,7 +15,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { http } from "viem";
 import { base, mainnet } from "viem/chains";
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { createWallet, thirdweb } from "./thirdweb-sdk.ts";
 
 vi.mock("thirdweb/react", () => import("./thirdweb-sdk.ts"));
@@ -71,6 +71,7 @@ describe("thirdwebAdapter", () => {
   beforeEach(() => {
     thirdweb.reset();
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   test("is a social wallet that opens a window of its own", () => {
@@ -84,11 +85,66 @@ describe("thirdwebAdapter", () => {
 
   test("logs in and restores with the same wallets and account abstraction", async () => {
     const settings = { wallets: [], accountAbstraction: { sponsorGas: true } };
-    const { login } = setup({ connect: { ...settings, theme: "light" } });
-    await login();
+    const options = { connect: { ...settings, theme: "light" } };
+    await setup(options).login();
     expect(thirdweb.onOpen).toHaveBeenCalledWith({ client, ...settings, theme: "light" });
-    expect(thirdweb.onAutoConnect).toHaveBeenCalledWith({ client, ...settings });
+    expect(thirdweb.onAutoConnect).not.toHaveBeenCalled();
+
+    setup(options);
+    await expect.poll(() => thirdweb.onAutoConnect.mock.calls).toEqual([[{ client, ...settings }]]);
   });
+
+  test("leaves thirdweb asleep for a visitor who uses another wallet, or none", async () => {
+    for (const recent of [undefined, "io.metamask"]) {
+      window.localStorage.clear();
+      const storage = createStorage({ storage: window.localStorage });
+      if (recent) await storage.setItem("recentConnectorId", recent);
+      const { connector } = setup();
+      // An answer at once, although thirdweb was never asked.
+      await expect(connector.isAuthorized()).resolves.toBe(false);
+      expect(thirdweb.onAutoConnect).not.toHaveBeenCalled();
+    }
+  });
+
+  test("finishes a login that went through another page", async () => {
+    thirdweb.onOpen.mockImplementation(() => new Promise(() => {}));
+    void setup()
+      .login()
+      .catch(() => undefined);
+    await expect.poll(() => thirdweb.onOpen.mock.calls.length).toBe(1);
+
+    thirdweb.onAutoConnect.mockImplementation(() => thirdweb.setActive(createWallet(BOB)));
+    const { config } = setup();
+    await expect.poll(() => getConnection(config).address).toBe(BOB);
+  });
+
+  test("says so when thirdweb could not log the user out", async () => {
+    const { connector, login } = setup();
+    await login();
+    thirdweb.onLogout.mockRejectedValueOnce(new Error("Failed to logout"));
+    await expect(connector.disconnect()).rejects.toThrow("Failed to logout");
+    expect(thirdweb.wallet()).toBeDefined();
+    await connector.disconnect();
+    expect(thirdweb.wallet()).toBeUndefined();
+  });
+
+  test.each(["eth_sign", "eth_signTypedData", "wallet_watchAsset", "personal_ecRecover"])(
+    "refuses %s itself, rather than ask a node what only a wallet can do",
+    async (method) => {
+      const { connector, login } = setup();
+      await login();
+      const fetched = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline."));
+      onTestFinished(() => fetched.mockRestore());
+      const provider = await connector.getProvider();
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wagmi types every provider as `unknown`.
+      const wallet = provider as { request(args: object): Promise<unknown> };
+      await expect(wallet.request({ method, params: [BOB, "0x68"] })).rejects.toMatchObject({
+        code: 4200,
+        message: expect.stringContaining(method),
+      });
+      expect(fetched).not.toHaveBeenCalled();
+    },
+  );
 
   test("passes on a login that failed for a reason", async () => {
     thirdweb.onOpen.mockRejectedValue(new Error("Unknown client id."));

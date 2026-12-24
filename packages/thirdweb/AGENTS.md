@@ -57,7 +57,10 @@ export function Providers({ children }: { children: ReactNode }) {
 ## What it does
 
 - Connecting opens thirdweb's window, unless a wallet is active already. Closing it is `E_USER_REJECTED`.
-- Disconnecting disconnects the active thirdweb wallet too.
+- Disconnecting logs the user out of thirdweb too, and rejects when thirdweb could not do it.
+- It wakes thirdweb on page load only when thirdweb is the wallet the user connected last, or when a login that redirected comes back. Other visitors cause no request.
+- thirdweb's own SDK reports every connection, a restored one included, to `c.thirdweb.com`: the wallet's address, its type, the chain and your client id. It has no option to turn that off. Say so in your privacy policy, and allow the host in `connect-src` or block it there. Connecting works either way.
+- Methods that thirdweb's wallets lack, such as `eth_sign`, are refused with code 4200 and never reach an RPC node.
 - A wallet that connects, changes or disconnects through thirdweb's own UI reaches `wagmi`.
 
 ## License

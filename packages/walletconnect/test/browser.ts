@@ -49,6 +49,7 @@ let count = 0;
 /** A string that no other test uses. */
 export const unique = (prefix: string): string => `${prefix}-${(count += 1)}`;
 
+type SessionNamespaces = Parameters<Sdk["client"]["approve"]>[0]["namespaces"];
 export type SentRequest = { method: string; params: unknown; chainId: string };
 
 const grant = (accountsOn: (chainId: number) => string[], chains: number[]) => ({
@@ -67,6 +68,10 @@ export function createPhone(answer: "approve" | "decline" | "ignore" = "approve"
     /** Chain ids to approve, or everything the app asks for. */
     chains: undefined as number[] | undefined,
     methods: undefined as string[] | undefined,
+    /** Permissions as the wallet writes them into the session, in place of one `eip155` entry. */
+    namespaces: undefined as SessionNamespaces | undefined,
+    /** Approves only once this settles, as a user who takes a while. Read when the prompt opens. */
+    thinking: undefined as Promise<void> | undefined,
     /** How many times the wallet showed a login prompt. */
     prompts: 0,
     requests,
@@ -79,6 +84,8 @@ export function createPhone(answer: "approve" | "decline" | "ignore" = "approve"
       if (topic === undefined) throw new Error("The phone has no session.");
       return topic;
     },
+    /** How many logins its user approved. */
+    approvals: () => topics.length,
     sessions: async () => (await client()).session.getAll().length,
     async endSession(): Promise<void> {
       const reason = { code: 6000, message: "User disconnected." };
@@ -117,6 +124,7 @@ export function createPhone(answer: "approve" | "decline" | "ignore" = "approve"
       params,
     }: Parameters<Parameters<typeof sdk.client.on<"session_proposal">>[1]>[0]) => {
       if (phone.answer === "ignore") return;
+      await phone.thinking;
       if (phone.answer === "decline") {
         await sdk.client.reject({ id, reason: { code: 5000, message: "User rejected." } });
         return;
@@ -125,7 +133,7 @@ export function createPhone(answer: "approve" | "decline" | "ignore" = "approve"
       const wanted = asked?.chains?.map((chain) => Number(chain.split(":")[1])) ?? [];
       const { topic } = await sdk.client.approve({
         id,
-        namespaces: {
+        namespaces: phone.namespaces ?? {
           eip155: {
             methods: phone.methods ?? asked?.methods ?? [],
             events: asked?.events ?? [],
