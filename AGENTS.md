@@ -10,6 +10,7 @@ Inner loop, run after every edit (no build needed, about a second):
 pnpm fix     # format, autofix, type-aware lint, typecheck
 pnpm test    # unit + guardrail tests; one file: pnpm test <name>
 pnpm check:react  # after editing a React package: fails on any React Doctor finding
+pnpm test:ui # after editing ui, a style or the playground: real Chromium, with axe and a strict CSP
 ```
 
 Finish gate, run before calling work done. Done means it exits 0:
@@ -50,6 +51,8 @@ Every ticket runs [Matt Pocock's loop](https://github.com/mattpocock/skills), on
 - **`vp` is the toolchain.** It bundles Oxlint, Oxfmt, tsdown and Vitest. Import test helpers from `vite-plus/test` and lint-plugin helpers from `vite-plus/lint/plugins`.
 - **wagmi's own type errors are expected.** `scripts/check-types.ts` runs with `skipLibCheck: false` and tolerates errors only from the packages it names. Any other error is ours to fix.
 - **Tarball fixtures are standalone apps.** The projects in `tests/tarball/fixtures` are copied out of the repo and install the packed tarball. They pin exact versions, and list only what a real app would. Each gets `shared/wallet.tsx`, and headless Chromium connects, reloads and disconnects in it. One app: `pnpm test:tarball -t Vite`.
+- **See the UI before you call it done.** `pnpm playground` has a shortcut to every view and wallet bug. `node scripts/shoot-playground.ts` takes a picture of each, and `node scripts/verify-ardia.mjs` tries it with real wallet extensions.
+- **The registry blocks are copies.** `registry/*.tsx` restates the ui for shadcn apps, on the same hooks. Change a slot or behavior in one, then in the other.
 - **Error text has one source.** Edit the catalog in `packages/core/src/errors.ts`, then run `pnpm test error-docs -u` to regenerate `packages/core/docs/errors.md`.
 - **Test against scripted wallets.** `@cropskit/testing` has a wallet for each failure we know of. Every adapter also runs its Conformance Suite. For WalletConnect, `packages/walletconnect/test/browser.ts` runs the real SDK against an in-memory relay, with a second client as the phone.
 - **React needs both `ssr: true` and `reconnectOnMount={false}`.** [packages/react/AGENTS.md](packages/react/AGENTS.md) says why. Tests get them from `Providers` in `packages/react/test/app.tsx`.
