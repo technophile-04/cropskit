@@ -11,7 +11,6 @@ import { base, mainnet, sepolia } from "wagmi/chains";
 import { demoChain } from "./demo-chain";
 import { demoWallets } from "./demo-wallets";
 import { SendCard } from "./send-card";
-import { WalletPanel } from "./wallet-panel";
 
 export type Mode = "demo" | "real";
 
@@ -79,7 +78,6 @@ export default function LiveStage({ mode, portal }: Props): ReactNode {
               portalContainer={portal}
             />
           </header>
-          <WalletPanel />
           <SendCard isDemo={isDemo} recipient={isDemo ? "atg.eth" : ""} />
         </div>
         {scan && <ScanButton portal={portal} onScan={scan} />}

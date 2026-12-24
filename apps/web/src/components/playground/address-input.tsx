@@ -37,7 +37,7 @@ export function AddressInput({ value, onChange, recipient, problem }: Props): Re
           {found?.avatar ? (
             <img src={found.avatar} alt="" />
           ) : (
-            found && <Blockie address={found.address} />
+            (found?.address ?? typed) !== "" && <Blockie address={found?.address ?? typed} />
           )}
         </span>
         <input
