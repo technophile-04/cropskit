@@ -1,59 +1,34 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { HomeLayout } from "fumadocs-ui/layouts/home";
-import { baseOptions } from "@/lib/layout.shared";
+import "@/components/home/home.css";
+import { createFileRoute } from "@tanstack/react-router";
+import { Bento } from "@/components/home/bento";
+import { Ecosystem, Features } from "@/components/home/features";
+import { Hero } from "@/components/home/hero";
+import { Install } from "@/components/home/install";
+import { Playground } from "@/components/playground/playground";
+import { Site } from "@/components/site";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "cropskit: wallet connection for wagmi v3" },
+      { title: "cropskit: the modern wallet kit for Ethereum" },
       {
         name: "description",
-        content: "Wallet connection for wagmi v3 and viem v2. Small, quiet, MIT.",
+        content: "Minimal defaults, ownable UI, and agent-ready local tooling. For wagmi and viem.",
       },
     ],
   }),
   component: Home,
 });
 
-const links = [
-  { splat: "quick-start/nextjs", title: "Next.js", text: "App Router, server rendering" },
-  { splat: "quick-start/tanstack-start", title: "TanStack Start", text: "Server rendering" },
-  { splat: "quick-start/vite", title: "Vite", text: "Client-rendered React" },
-  { splat: "quick-start/shadcn", title: "shadcn/ui Registry", text: "Own the markup" },
-];
-
 function Home() {
   return (
-    <HomeLayout {...baseOptions()}>
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-10 px-6 py-20">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-4xl font-semibold tracking-tight text-balance">
-            Wallet connection for wagmi v3 and viem v2.
-          </h1>
-          <p className="text-lg text-fd-muted-foreground">Small, quiet, MIT.</p>
-        </div>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {links.map(({ splat, title, text }) => (
-            <li key={splat}>
-              <Link
-                to="/docs/$"
-                params={{ _splat: splat }}
-                className="flex flex-col gap-1 rounded-lg border bg-fd-card p-4 transition-colors hover:bg-fd-accent"
-              >
-                <span className="font-medium">{title}</span>
-                <span className="text-sm text-fd-muted-foreground">{text}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <Link
-          to="/docs/$"
-          params={{ _splat: "learn/why-cropskit" }}
-          className="text-sm font-medium underline underline-offset-4"
-        >
-          Why cropskit
-        </Link>
-      </div>
-    </HomeLayout>
+    <Site>
+      <Hero />
+      <Playground />
+      <Bento />
+      <Features />
+      <Ecosystem />
+      <Install />
+    </Site>
   );
 }

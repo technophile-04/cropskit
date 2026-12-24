@@ -1,0 +1,560 @@
+/* The small app on the stage. */
+.pg-app {
+  --corner: var(--cropskit-radius);
+  --accent: var(--cropskit-primary);
+  --on-accent: var(--cropskit-primary-foreground);
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+  max-width: 54rem;
+  margin-inline: auto;
+  padding: 1.25rem 1rem 2.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  & > header strong {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+}
+@media (min-width: 768px) {
+  .pg-app {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 3rem 2rem;
+
+    & > header {
+      grid-column: 1 / -1;
+      margin-block-end: 1rem;
+    }
+  }
+}
+/* The dialog of the kit, in the flow of the page. */
+.pg-panel[data-cropskit][data-slot="connect-modal"] {
+  position: relative;
+  z-index: 0;
+  inline-size: 100%;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border-width: 1px;
+  border-radius: var(--_outer);
+  box-shadow: none;
+}
+.pg-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: min(24px, calc(2 * var(--corner)));
+  background: var(--popover);
+
+  & h3 {
+    font-size: 1.0625rem;
+    font-weight: 650;
+    line-height: 1.75rem;
+    letter-spacing: -0.015em;
+  }
+}
+.pg-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+
+  & label {
+    font-weight: 550;
+  }
+  & > p {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+  }
+  & > [data-problem="true"] {
+    color: var(--bad);
+  }
+  /* The field itself says as much to anyone who sees it. */
+  & > [data-problem="false"] {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.pg-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  & span {
+    color: var(--muted-foreground);
+    /* Figures of one width. The sans has those too, but with a gap around the decimal point. */
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+}
+/* One line, however long the address is. */
+.pg-input {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.625rem;
+  height: 48px;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--field);
+  border-radius: var(--corner);
+
+  &:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  &[data-invalid="true"] {
+    border-color: var(--bad);
+  }
+  & input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    background: none;
+    color: inherit;
+    /* Any smaller, and iPhones zoom in. */
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    outline: 0;
+  }
+  & input:is([data-hex="true"], [inputmode="decimal"]) {
+    font-family: var(--font-mono);
+    letter-spacing: -0.03em;
+  }
+  & input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+}
+.pg-face {
+  flex: none;
+  overflow: hidden;
+  width: 28px;
+  height: 28px;
+  border-radius: min(50%, calc(0.8 * var(--corner)));
+  background: var(--muted);
+
+  & > * {
+    width: 100%;
+    height: 100%;
+  }
+  &[data-looking="true"] {
+    animation: pg-look 800ms ease-in-out infinite alternate;
+  }
+}
+@keyframes pg-look {
+  to {
+    opacity: 0.4;
+  }
+}
+.pg-badge {
+  flex: none;
+  overflow: hidden;
+  max-width: 45%;
+  color: var(--good);
+  font-size: 0.8125rem;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &[data-hex="true"] {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+}
+.pg-unit {
+  color: var(--muted-foreground);
+  font-weight: 550;
+}
+.pg-buttons {
+  display: flex;
+  gap: 0.5rem;
+
+  & > button {
+    flex: 1;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--field);
+    border-radius: var(--corner);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+  & > .pg-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  & > button:is(:disabled, [aria-disabled="true"]) {
+    border-color: transparent;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    cursor: not-allowed;
+  }
+}
+.pg-status {
+  min-height: 1.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+
+  &[data-tone="good"] {
+    color: var(--good);
+  }
+  &[data-tone="bad"] {
+    color: var(--bad);
+  }
+  & :is(a, button) {
+    margin-inline-start: 0.375rem;
+    color: var(--foreground);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+}
+.pg-approval {
+  display: grid;
+  gap: 0.75rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.pg-app :focus-visible {
+  outline-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-face {
+    animation: none !important;
+  }
+}
+
+/* Jade: green all the way into the neutrals. */
+.pg-stage[data-playground-theme="jade"] {
+  --stage: #e3eee8;
+  --popover: #fbfefc;
+  --popover-foreground: #10261f;
+  --foreground: #10261f;
+  --muted: #e8f2ed;
+  --muted-foreground: #456158;
+  --border: #c0d6cb;
+  --field: #6f8f83;
+}
+.pg-stage.dark[data-playground-theme="jade"] {
+  --stage: #061512;
+  --popover: #0d2620;
+  --popover-foreground: #e4f5ee;
+  --foreground: #e4f5ee;
+  --muted: #17382f;
+  --muted-foreground: #9dc2b5;
+  --border: #25493f;
+  --field: #5c8577;
+}
+
+/* Monochrome: ink and paper. */
+.pg-stage[data-playground-theme="mono"] {
+  --stage: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #000000;
+  --foreground: #000000;
+  --muted: #f0f0f0;
+  --muted-foreground: #4a4a4a;
+  --border: #000000;
+  --field: #000000;
+  --good: #000000;
+}
+.pg-stage.dark[data-playground-theme="mono"] {
+  --stage: #000000;
+  --popover: #000000;
+  --popover-foreground: #ffffff;
+  --foreground: #ffffff;
+  --muted: #1f1f1f;
+  --muted-foreground: #bdbdbd;
+  --border: #ffffff;
+  --field: #ffffff;
+  --good: #ffffff;
+}
+
+/*
+ * Win95. Everything below selects the documented slots and nothing else, as an app would. It is not
+ * in a layer, so it wins over the kit without `!important`.
+ */
+.pg-stage[data-playground-theme="win95"] {
+  --stage: #008080;
+  --popover: #c0c0c0;
+  --popover-foreground: #000000;
+  --foreground: #000000;
+  --muted: #c0c0c0;
+  --muted-foreground: #000000;
+  --border: #808080;
+  --field: #808080;
+  --good: #000080;
+  --bad: #8b0000;
+  --cropskit-ring: #000000;
+  --cropskit-shadow: none;
+  --cropskit-font-sans: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+  --raised:
+    inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --pressed:
+    inset -1px -1px #ffffff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --sunken:
+    inset -1px -1px #ffffff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+
+  &.dark {
+    --stage: #000000;
+  }
+  & .pg-app {
+    font-family: var(--cropskit-font-sans);
+    -webkit-font-smoothing: none;
+  }
+  & .pg-app > header {
+    padding: 4px 4px 4px 12px;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+  }
+  & [data-cropskit] {
+    color-scheme: light;
+  }
+  /* Windows, with a title bar. */
+  & :is([data-slot="connect-modal"], [data-slot="account-popover"]),
+  & .pg-card {
+    padding: 3px;
+    border: 0;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+  }
+  & .pg-panel[data-slot="connect-modal"] {
+    padding: 3px;
+    box-shadow: var(--raised);
+  }
+  & [data-slot="header"],
+  & .pg-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 3px 0 8px;
+    background: #000080;
+    color: #ffffff;
+  }
+  & [data-slot="title"],
+  & .pg-card h3 {
+    flex: 1;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-align: start;
+  }
+  /* The small square ones, which a finger still hits around their edge. */
+  & :is([data-slot="close"], [data-slot="back"]) {
+    position: relative;
+    min-inline-size: 22px;
+    min-block-size: 20px;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+    color: #000000;
+  }
+  & :is([data-slot="close"], [data-slot="back"])::after {
+    position: absolute;
+    inset: -12px;
+    content: "";
+  }
+  & :is([data-slot="close"], [data-slot="back"]) svg {
+    inline-size: 14px;
+    block-size: 14px;
+    stroke-width: 3;
+    stroke-linecap: square;
+  }
+  & [data-slot="view"] {
+    padding: 14px;
+  }
+  /* Whatever can be pressed. */
+  & [data-slot="connect-button"],
+  &
+    [data-cropskit]
+    :is(
+      [data-slot="wallet-option"],
+      [data-slot="pairing-option"],
+      [data-slot="switch"],
+      [data-slot="mobile-link"],
+      [data-slot="exits"] > button,
+      [data-slot="notice"] > button,
+      [data-slot="account-actions"] > *,
+      [data-primary]
+    ),
+  & .pg-buttons > button {
+    border: 0;
+    border-radius: 0;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+    color: #000000;
+    font-weight: 400;
+    transition: none;
+  }
+  & [data-slot="account-actions"] {
+    gap: 6px;
+    padding-block-start: 14px;
+    border-block-start: 1px solid #808080;
+    box-shadow: 0 -1px #ffffff inset;
+  }
+  & [data-slot="connect-button"]:active,
+  & [data-cropskit] button:active,
+  & .pg-buttons > button:enabled:active {
+    box-shadow: var(--pressed);
+    transform: none;
+  }
+  & .pg-buttons > .pg-primary:enabled,
+  & [data-slot="connect-button"][data-state="disconnected"] {
+    font-weight: 700;
+  }
+  & .pg-buttons > button:is(:disabled, [aria-disabled="true"]) {
+    color: #4d4d4d;
+    text-shadow: 1px 1px #ffffff;
+  }
+  & :focus-visible {
+    outline: 1px dotted #000000;
+    outline-offset: -5px;
+  }
+  & [data-slot="title"]:focus-visible {
+    outline: none;
+  }
+  & :is([data-slot="wallet-icon"], [data-slot="avatar"]),
+  & [data-slot="avatar"]:has(> img),
+  & [data-slot="portrait"] > [data-slot="avatar"] {
+    border-radius: 0;
+  }
+  & [data-slot="pairing-qr"] {
+    outline: 0;
+    box-shadow: var(--sunken);
+  }
+  & [data-slot="progress"] rect + rect {
+    stroke: #000080;
+    stroke-linecap: butt;
+    animation-timing-function: steps(12);
+  }
+  & .pg-card {
+    padding-block-end: 14px;
+
+    & > :not(h3) {
+      margin-inline: 11px;
+    }
+  }
+  & .pg-input {
+    border: 0;
+    background: #ffffff;
+    box-shadow: var(--sunken);
+  }
+  & .pg-input:focus-within {
+    outline: 0;
+  }
+  & .pg-input :focus-visible {
+    outline: 0;
+  }
+  & .pg-approval {
+    border-color: #808080;
+  }
+}
+
+/*
+ * Slop: every tell from https://impeccable.style/slop at once. A joke, on the same slots. The text
+ * still has the contrast it needs.
+ */
+.pg-stage[data-playground-theme="slop"] {
+  --stage: #f1e8ff;
+  --glow: 0 0 28px 2px #c026d38c, 0 0 90px 12px #7c3aed66;
+  --candy: linear-gradient(100deg, #6d28d9, #a21caf 55%, #be185d);
+  --popover: #170c33;
+  --popover-foreground: #f8f2ff;
+  --foreground: #f8f2ff;
+  --muted: #2a1656;
+  --muted-foreground: #d3c2f5;
+  --border: #b14cf0;
+  --field: #a855f7;
+  --good: #67e8f9;
+  --bad: #ff9dbb;
+  --cropskit-ring: #67e8f9;
+  --cropskit-shadow: var(--glow);
+  background:
+    radial-gradient(40rem 26rem at 12% 8%, #f0abfcb0, transparent 70%),
+    radial-gradient(36rem 28rem at 92% 88%, #818cf8b0, transparent 70%), var(--stage);
+
+  &.dark {
+    --stage: #080312;
+    background:
+      radial-gradient(40rem 26rem at 12% 8%, #86198f99, transparent 70%),
+      radial-gradient(36rem 28rem at 92% 88%, #4338ca99, transparent 70%), var(--stage);
+  }
+  &:not(.dark) .pg-app > header strong {
+    color: #3b0f7a;
+  }
+  & [data-cropskit] {
+    color-scheme: dark;
+  }
+  & :is([data-slot="connect-modal"], [data-slot="account-popover"]),
+  & .pg-card {
+    border: 1px solid #d946ef;
+    background: linear-gradient(160deg, #24104dee, #12082bee);
+    box-shadow:
+      inset 0 1px #ffffff40,
+      var(--glow);
+    backdrop-filter: blur(18px);
+  }
+  & .pg-panel[data-slot="connect-modal"] {
+    border: 1px solid #d946ef;
+    box-shadow:
+      inset 0 1px #ffffff40,
+      var(--glow);
+  }
+  & :is([data-slot="title"] > span, h3) {
+    background: linear-gradient(90deg, #c4b5fd, #f0abfc, #f9a8d4);
+    background-clip: text;
+    color: transparent;
+    font-weight: 800;
+  }
+  & [data-slot="connect-button"][data-state="disconnected"],
+  & [data-cropskit] [data-primary],
+  & .pg-buttons > .pg-primary:enabled:not([aria-disabled="true"]) {
+    border: 0;
+    border-radius: 99px;
+    background: var(--candy);
+    box-shadow: var(--glow);
+    color: #ffffff;
+    font-weight: 700;
+  }
+  & [data-slot="connect-button"][data-state="disconnected"] [data-slot="label"]::before,
+  & .pg-buttons > .pg-primary:enabled::before {
+    content: "✨";
+    margin-inline-end: 0.375em;
+  }
+  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]) {
+    border: 1px solid #a855f780;
+    background: linear-gradient(90deg, #3b1a7acc, #6b157099);
+  }
+  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]):hover {
+    box-shadow: 0 0 22px #d946ef99;
+    transform: translateY(-3px) scale(1.02);
+  }
+  & .pg-input {
+    background: #ffffff14;
+  }
+}
+@media (max-width: 1023.98px) {
+  .pg-stage[data-playground-theme="slop"] {
+    --glow: 0 0 20px #c026d38c, 0 0 44px #7c3aed4d;
+  }
+}
