@@ -2,8 +2,6 @@
 export type SessionHandle<T> = {
   /** Call it from an effect, each time the hook returns something new. */
   set: (value: T) => void;
-  /** The current value, or the first one if React has not rendered yet. */
-  ready: () => Promise<T>;
   /**
    * The current value if it matches, or else the next one that does. That can take forever, so give
    * it a deadline or a `signal`.
@@ -67,7 +65,6 @@ export function createSessionHandle<T>(): SessionHandle<T> {
       current = { value };
       for (const listener of listeners) listener(value);
     },
-    ready: () => until(() => true),
     until,
     subscribe,
   };

@@ -30,7 +30,7 @@ const isPending = async (promise: Promise<unknown>) => {
 describe("createSessionHandle", () => {
   test("hands what a hook returns to code that asked before React rendered", async () => {
     const handle = createSessionHandle<Vendor>();
-    const first = handle.ready();
+    const first = handle.until(() => true);
     const signedIn = handle.until(({ user }) => user !== undefined);
 
     const { rerender } = render(app(handle, LOADING));
@@ -44,14 +44,14 @@ describe("createSessionHandle", () => {
   test("answers at once when the value is already there", async () => {
     const handle = createSessionHandle<Vendor>();
     handle.set({ ready: true });
-    await expect(handle.ready()).resolves.toEqual({ ready: true });
+    await expect(handle.until(() => true)).resolves.toEqual({ ready: true });
     await expect(handle.until(({ ready }) => ready)).resolves.toEqual({ ready: true });
   });
 
   test("counts any value as set, even undefined", async () => {
     const handle = createSessionHandle<string | undefined>();
     handle.set(undefined);
-    await expect(handle.ready()).resolves.toBeUndefined();
+    await expect(handle.until(() => true)).resolves.toBeUndefined();
   });
 
   test("narrows to what the condition proves", async () => {
@@ -106,7 +106,7 @@ describe("createSessionHandle", () => {
     const broken = handle.until(() => {
       throw new Error("Broken condition.");
     });
-    const sound = handle.ready();
+    const sound = handle.until(() => true);
     handle.set(LOADING);
     await expect(broken).rejects.toThrow("Broken condition.");
     await expect(sound).resolves.toBe(LOADING);

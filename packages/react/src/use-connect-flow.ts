@@ -36,7 +36,10 @@ type FlowOptions = ConnectFlowOptions & {
 
 const IDLE: ConnectAttempt = { status: "idle" };
 
-/** Has `wagmi` connect a wallet that already said yes, without asking it a second time. */
+/**
+ * Has `wagmi` connect a wallet that already said yes, without asking it a second time. Goes away
+ * once `connect` takes an answer that we already have, or `wagmi` has a public way to add one.
+ */
 function admit(config: Config, connector: Connector, answer: Answer): Promise<unknown> {
   const ask = connector.connect;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- generic over `withCapabilities`, which nobody passes.
