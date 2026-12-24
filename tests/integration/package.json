@@ -1,0 +1,29 @@
+{
+  "name": "@cropskit/integration-tests",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@cropskit/base-account": "workspace:*",
+    "@cropskit/core": "workspace:*",
+    "@cropskit/dynamic": "workspace:*",
+    "@cropskit/para": "workspace:*",
+    "@cropskit/privy": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/safe": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@cropskit/thirdweb": "workspace:*",
+    "@cropskit/ui": "workspace:*",
+    "@cropskit/walletconnect": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wagmi/core": "^3.6.10",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "viem": "^2.58.15",
+    "wagmi": "^3.7.12"
+  }
+}

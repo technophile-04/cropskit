@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - apps/*
+  - tests/integration
 
 # Install scripts of what the vendor SDKs bring along. The adapters are built and tested without any.
 allowBuilds:

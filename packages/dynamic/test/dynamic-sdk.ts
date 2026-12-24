@@ -75,6 +75,7 @@ export const dynamic = {
     dynamic.emit("authFlowClose");
     dynamic.emit("authFlowCancelled");
   },
+  isLoggedIn: (): boolean => state.user !== undefined,
   logOut: () => dynamic.update({ user: undefined, primaryWallet: null }),
 };
 

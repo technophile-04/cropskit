@@ -631,6 +631,75 @@ importers:
         specifier: ^2.58.15
         version: 2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@5.0.10)(zod@4.6.7)
 
+  tests/integration:
+    devDependencies:
+      '@cropskit/base-account':
+        specifier: workspace:*
+        version: link:../../packages/base-account
+      '@cropskit/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@cropskit/dynamic':
+        specifier: workspace:*
+        version: link:../../packages/dynamic
+      '@cropskit/para':
+        specifier: workspace:*
+        version: link:../../packages/para
+      '@cropskit/privy':
+        specifier: workspace:*
+        version: link:../../packages/privy
+      '@cropskit/react':
+        specifier: workspace:*
+        version: link:../../packages/react
+      '@cropskit/safe':
+        specifier: workspace:*
+        version: link:../../packages/safe
+      '@cropskit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@cropskit/thirdweb':
+        specifier: workspace:*
+        version: link:../../packages/thirdweb
+      '@cropskit/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@cropskit/walletconnect':
+        specifier: workspace:*
+        version: link:../../packages/walletconnect
+      '@tanstack/react-query':
+        specifier: ^5.108.9
+        version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
+      '@testing-library/dom':
+        specifier: ^10.4.2
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.4)
+      '@wagmi/core':
+        specifier: ^3.6.10
+        version: 3.6.10(@tanstack/query-core@5.108.9)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)(use-sync-external-store@1.7.0(react@19.3.1))(viem@2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7))
+      jsdom:
+        specifier: ^31.3.0
+        version: 31.3.0(@noble/hashes@2.5.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      viem:
+        specifier: ^2.58.15
+        version: 2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7)
+      wagmi:
+        specifier: ^3.7.12
+        version: 3.7.12(803012331f35275aab9e9c8331b38517)
+
 packages:
 
   '@0no-co/graphql.web@1.3.4':
@@ -20783,9 +20852,9 @@ snapshots:
       '@walletconnect/ethereum-provider': 2.26.0(@react-native-async-storage/async-storage@1.24.0(react-native@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(@types/react@19.3.4)(bufferutil@4.3.0)(react@19.3.1)(supports-color@8.1.1)(utf-8-validate@5.0.10)))(@types/react@19.3.4)(@x402/core@2.35.0)(@x402/evm@2.35.0(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@5.0.10))(bufferutil@4.3.0)(debug@4.4.3(supports-color@8.1.1))(fastestsmallesttextencoderdecoder@1.0.22)(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2)(use-sync-external-store@1.7.0(react@19.3.1))(utf-8-validate@5.0.10)(zod@4.6.7)
       typescript: 7.1.2
 
-  '@wagmi/connectors@8.2.5(c0fb48688dd0eb90def2f87c38087a04)':
+  '@wagmi/connectors@8.2.5(a911a117fe70e91693c7d8c9960b4080)':
     dependencies:
-      '@wagmi/core': 3.6.10(@tanstack/query-core@5.108.9)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)(use-sync-external-store@1.4.0(react@19.3.1))(viem@2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7))
+      '@wagmi/core': 3.6.10(@tanstack/query-core@5.108.9)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)(use-sync-external-store@1.7.0(react@19.3.1))(viem@2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7))
       viem: 2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7)
     optionalDependencies:
       '@base-org/account': 2.6.0(@types/react@19.3.4)(@x402/core@2.35.0)(@x402/evm@2.35.0(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0))(bufferutil@4.3.0)(debug@4.4.3(supports-color@8.1.1))(fastestsmallesttextencoderdecoder@1.0.22)(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2)(use-sync-external-store@1.7.0(react@19.3.1))(utf-8-validate@6.2.0)(zod@4.6.7)
@@ -29613,7 +29682,7 @@ snapshots:
   wagmi@3.7.12(803012331f35275aab9e9c8331b38517):
     dependencies:
       '@tanstack/react-query': 5.108.9(@types/react@19.3.4)(react@19.3.1)
-      '@wagmi/connectors': 8.2.5(c0fb48688dd0eb90def2f87c38087a04)
+      '@wagmi/connectors': 8.2.5(a911a117fe70e91693c7d8c9960b4080)
       '@wagmi/core': 3.6.10(@tanstack/query-core@5.108.9)(@types/react@19.3.4)(react@19.3.1)(typescript@7.1.2)(use-sync-external-store@1.4.0(react@19.3.1))(viem@2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7))
       react: 19.3.1
       use-sync-external-store: 1.4.0(react@19.3.1)

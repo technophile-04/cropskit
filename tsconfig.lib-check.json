@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test", "apps"],
+  // For the adapters, see `packages/tsconfig.lib-check.json`.
+  "exclude": [
+    "tests/tarball/fixtures",
+    "tests/integration",
+    "packages/privy",
+    "packages/dynamic",
+    "packages/thirdweb",
+    "packages/para",
+    "packages/safe",
+    "packages/base-account",
+    "**/dist",
+    "**/node_modules"
+  ]
+}

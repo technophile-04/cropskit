@@ -62,6 +62,7 @@ export const privy = {
     privy.update({ accounts, reachable: accounts });
     loginCallbacks.onComplete?.({ user: toUser(accounts) });
   },
+  isLoggedIn: (): boolean => state.accounts !== null,
   logOut: () => privy.update({ accounts: null, reachable: [] }),
   failLogin: (code: string) => loginCallbacks.onError?.(code),
   failConnectWallet: (code: string) => connectCallbacks.onError?.(code),

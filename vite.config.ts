@@ -1,6 +1,9 @@
 import { globSync } from "node:fs";
+import { resolve } from "node:path";
 import { defineConfig } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
+
+const standIn = (path: string): string => resolve(import.meta.dirname, "packages", path);
 
 export default defineConfig({
   fmt: {
@@ -42,6 +45,20 @@ export default defineConfig({
           name: "unit",
           include: ["packages/*/test/**/*.test.{ts,tsx}"],
           exclude: ["packages/ui/**"],
+        },
+      },
+      {
+        test: { name: "integration", include: ["tests/integration/*.test.tsx"] },
+        // Every adapter at once, each on the stand-in for its vendor's SDK that its own tests use.
+        resolve: {
+          alias: {
+            "@privy-io/react-auth": standIn("privy/test/privy-sdk.ts"),
+            "@dynamic-labs/sdk-react-core": standIn("dynamic/test/dynamic-sdk.ts"),
+            "thirdweb/react": standIn("thirdweb/test/thirdweb-sdk.ts"),
+            "@getpara/react-sdk/evm/actions": standIn("para/test/para-sdk.ts"),
+            "@getpara/react-sdk": standIn("para/test/para-sdk.ts"),
+            "@base-org/account": standIn("base-account/test/base-account-sdk.ts"),
+          },
         },
       },
       {

@@ -45,6 +45,7 @@ export const para = {
   logIn: (...wallets: (Wallet | undefined)[]) =>
     para.update({ wallets, selected: wallets[0], isOpen: false }),
   close: () => para.update({ isOpen: false }),
+  isLoggedIn: (): boolean => state.wallets !== undefined,
   logOut: () => para.update({ wallets: undefined, selected: undefined }),
 };
 
