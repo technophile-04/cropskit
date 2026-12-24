@@ -36,6 +36,7 @@ Commit with `git commit -s`. CI rejects commits without a DCO sign-off.
 
 - **Naming anything** (types, tests, docs, UI copy): use the terms in [GLOSSARY.md](GLOSSARY.md), and avoid the ones it lists under _Avoid_.
 - **Changing state, connectors, pairing, styling or EIP support**: read the matching decision in [docs/adr/](docs/adr/). To depart from one, write a new ADR.
+- **Changing the docs site** (a page, an example, or a public export it covers): follow the [`perfect-docs`](.agents/skills/perfect-docs/SKILL.md) skill.
 - **Adding a feature or dependency**: check it against [NON-GOALS.md](NON-GOALS.md).
 - **Designing an interface, or reviewing a diff**: apply [CODING_STANDARDS.md](CODING_STANDARDS.md).
 
