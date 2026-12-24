@@ -1,4 +1,4 @@
-import type { Connector } from "@wagmi/core";
+import type { Config, Connector } from "@wagmi/core";
 import {
   type ConnectAttempt,
   type ConnectEvent,
@@ -13,8 +13,9 @@ import {
   type WalletMeta,
   type WalletState,
 } from "@cropskit/core";
+import { sendAtomicCalls } from "@cropskit/core/capabilities";
 import { mockWallet } from "@cropskit/testing";
-import type { Address, Chain } from "viem";
+import { type Address, type Chain, parseAbi } from "viem";
 import { describe, expectTypeOf, test } from "vite-plus/test";
 
 // `pnpm check` is what enforces these: the assertions are types, and do nothing at runtime.
@@ -123,4 +124,21 @@ test("restoreSession reports failures as CropsKitErrors", () => {
   expectTypeOf(restoreSession)
     .returns.resolves.toHaveProperty("failures")
     .toEqualTypeOf<readonly { connector: Connector; error: CropsKitError }[]>();
+});
+
+test("sendAtomicCalls checks contract calls against their ABI, and cannot be made optional", () => {
+  const abi = parseAbi(["function transfer(address to, uint256 amount)"]);
+  const to = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
+  type Send = (config: Config) => Promise<{ id: string }>;
+  expectTypeOf((config: Config) =>
+    sendAtomicCalls(config, { calls: [{ to, abi, functionName: "transfer", args: [to, 1n] }] }),
+  ).toExtend<Send>();
+  expectTypeOf((config: Config) =>
+    // @ts-expect-error -- the ABI has no such function
+    sendAtomicCalls(config, { calls: [{ to, abi, functionName: "transferAll" }] }),
+  ).toExtend<Send>();
+  expectTypeOf((config: Config) =>
+    // @ts-expect-error -- atomicity is the point
+    sendAtomicCalls(config, { calls: [{ to }], forceAtomic: false }),
+  ).toExtend<Send>();
 });

@@ -174,3 +174,24 @@ describe("a mock wallet announced over EIP-6963", () => {
     expect(config.connectors.map(({ name }) => name)).toEqual(["Announced"]);
   });
 });
+
+describe("answers", () => {
+  test("let a test script methods the wallet leaves out, or replace its own", async () => {
+    const wallet = mockWallet({
+      answers: {
+        personal_sign: ([message]) => `signed ${message}`,
+        eth_chainId: () => "0xa",
+        wallet_sendCalls: () => {
+          throw Object.assign(new Error("No."), { code: 5760 });
+        },
+      },
+    });
+    const request = (method: string, params?: unknown[]) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- viem types requests per method.
+      wallet.provider.request({ method, params } as never);
+    expect(await request("personal_sign", ["0x68"])).toBe("signed 0x68");
+    expect(await request("eth_chainId")).toBe("0xa");
+    await expect(request("wallet_sendCalls")).rejects.toMatchObject({ code: 5760 });
+    await expect(request("eth_sign")).rejects.toMatchObject({ code: 4200 });
+  });
+});

@@ -15,6 +15,7 @@
     "./config": "./src/config.ts",
     "./pairing": "./src/pairing.ts",
     "./session": "./src/session.ts",
+    "./capabilities": "./src/capabilities.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -34,6 +35,10 @@
       "./session": {
         "types": "./dist/session.d.ts",
         "default": "./dist/session.js"
+      },
+      "./capabilities": {
+        "types": "./dist/capabilities.d.ts",
+        "default": "./dist/capabilities.js"
       },
       "./package.json": "./package.json"
     },

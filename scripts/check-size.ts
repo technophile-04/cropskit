@@ -11,6 +11,7 @@ import { rolldown } from "rolldown";
 /** What each entry point may weigh. */
 export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/core": 5,
+  "@cropskit/core/capabilities": 3,
   "@cropskit/core/config": 3,
   "@cropskit/core/pairing": 4,
   "@cropskit/core/session": 3,

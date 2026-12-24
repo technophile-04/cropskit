@@ -61,3 +61,9 @@ test("@cropskit/core/session loads and creates connectors on a server without br
   expect(session.restore).not.toHaveBeenCalled();
   expect(session.login).not.toHaveBeenCalled();
 });
+
+test("@cropskit/core/capabilities loads on a server without browser globals", async () => {
+  vi.resetModules();
+  const { getAtomicStatus } = await import("@cropskit/core/capabilities");
+  expect(getAtomicStatus({ atomic: { status: "ready" } })).toBe("ready");
+});

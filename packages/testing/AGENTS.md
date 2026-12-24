@@ -31,7 +31,7 @@ export async function connectAndSwitchChain(): Promise<void> {
 - `isAuthorized: true` starts it as already approved for this site.
 - To test EIP-6963 discovery, give it an `rdns` and call `wallet.announce()` instead of adding it to `connectors`. That needs a `window`; in Node, `new EventTarget()` is enough.
 - `onSwitchChain` answers a request to switch chain: resolve to approve it, or reject to decline.
-- It does not sign messages or send transactions. Those requests fail with code `4200`.
+- `answers` scripts any other method by name, such as `{ personal_sign: ([message]) => signature }`. Without one, signing messages and sending transactions fail with code `4200`.
 
 ## Hostile Wallets
 

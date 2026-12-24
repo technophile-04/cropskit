@@ -31,6 +31,12 @@ export type MockWalletOptions = {
   onSwitchChain?: (chainId: number) => Promise<void>;
   /** `wallet_getCapabilities` response by chain, with `"0x0"` for every chain. Unsupported if left out. */
   eip5792Capabilities?: Record<Hex, Record<string, unknown>>;
+  /**
+   * Answers by method name, such as `personal_sign` or `wallet_sendCalls`. They get the request's
+   * params, may throw what a wallet would, and win over what this wallet does by itself.
+   */
+  // oxlint-disable-next-line typescript/no-explicit-any -- the params depend on the method.
+  answers?: Partial<Record<string, (params: readonly any[]) => unknown>>;
 };
 
 /** A scripted wallet: pass it to `connectors`, then drive it from the wallet's side. */
@@ -109,7 +115,10 @@ function createWallet(options: MockWalletOptions) {
   }
 
   async function request({ method, params }: Request): Promise<unknown> {
-    const [first, second] = Array.isArray(params) ? params : [];
+    const list = Array.isArray(params) ? params : [];
+    const answer = options.answers?.[method];
+    if (answer) return answer(list);
+    const [first, second] = list;
     switch (method) {
       case "eth_chainId":
         return numberToHex(chainId);
