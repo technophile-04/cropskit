@@ -3,7 +3,7 @@
  * Usage: node scripts/check-pack.ts [repo root]   (needs a fresh build)
  */
 import { execFile } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { glob, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -11,8 +11,30 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const bin = (name: string): string => resolve(import.meta.dirname, "../node_modules/.bin", name);
 
+/**
+ * What an app has anyway when it uses the package. A vendor's SDK is not on the list: naming one in a
+ * declaration would break the types of every app that leaves that vendor out.
+ */
+const NEUTRAL =
+  /^(?:\.|(?:@cropskit\/[^/]+|@wagmi\/core|wagmi|viem|react|@base-ui\/react|vitest)(?:\/|$))/;
+const IMPORTS = /(?:\bfrom|\bimport\s*\(?|<reference\s+types=)\s*["']([^"']+)["']/g;
+
+/** Lists what a package's built declarations import beyond `NEUTRAL`. */
+async function findVendorTypes(packageDir: string): Promise<string | undefined> {
+  const dist = join(packageDir, "dist");
+  const problems: string[] = [];
+  for await (const file of glob("**/*.d.ts", { cwd: dist })) {
+    const source = await readFile(join(dist, file), "utf8");
+    for (const [, specifier = ""] of source.matchAll(IMPORTS))
+      if (!NEUTRAL.test(specifier)) problems.push(`${file} needs "${specifier}"`);
+  }
+  return problems.length > 0 ? `(declarations)\n${problems.join("\n")}` : undefined;
+}
+
 /** Returns the failing tool's report, or undefined when the package is sound. */
 async function findProblem(packageDir: string, tarball: string): Promise<string | undefined> {
+  const vendorTypes = await findVendorTypes(packageDir);
+  if (vendorTypes !== undefined) return vendorTypes;
   await run("pnpm", ["pack", "--out", tarball], { cwd: packageDir });
   const checks = [
     { tool: "publint", args: ["run", tarball, "--strict"] },

@@ -1,3 +1,4 @@
+import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { CropsKitError, ERROR_CODES } from "@cropskit/core";
 import { expect, test } from "vite-plus/test";
@@ -27,3 +28,26 @@ ${sections.join("\n")}`;
     resolve(import.meta.dirname, "../../packages/core/docs/errors.md"),
   );
 });
+
+const repo = resolve(import.meta.dirname, "../..");
+
+/** Codes a document mentions that the catalog does not have. */
+const unknownCodes = (text: string): string[] => {
+  const known = new Set<string>(ERROR_CODES);
+  return [...text.matchAll(/\bE_[A-Z][A-Z_]*\b/g)]
+    .map(([code]) => code)
+    .filter((code) => !known.has(code));
+};
+
+test("notices an error code that does not exist", () => {
+  expect(unknownCodes("Expect `E_USER_REJECTED` or `E_USER_DECLINED`.")).toEqual([
+    "E_USER_DECLINED",
+  ]);
+});
+
+test.each(globSync("packages/*/AGENTS.md", { cwd: repo }))(
+  "%s names only real error codes",
+  (guide) => {
+    expect(unknownCodes(readFileSync(resolve(repo, guide), "utf8"))).toEqual([]);
+  },
+);

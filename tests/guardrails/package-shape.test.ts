@@ -56,3 +56,31 @@ test("rejects declarations that break under nodenext resolution", () => {
   expect(output).toContain("✗ @cropskit/core (attw)");
   expect(ok).toBe(false);
 });
+
+test.each([
+  [
+    "a static import",
+    'import { Client } from "@walletconnect/universal-provider";\nexport type { Client };',
+  ],
+  ["an inline import", 'export declare const x: import("@privy-io/react-auth").User;'],
+  ["a re-export from a shared chunk", 'export * from "thirdweb/wallets";'],
+])("rejects declarations that need a vendor's SDK through %s", (_, declarations) => {
+  const { ok, output } = checkPack(entry, {
+    "index.js": "export const x = 1;",
+    "index.d.ts": 'export * from "./chunk.js";',
+    "chunk.js": "export const x = 1;",
+    "chunk.d.ts": declarations,
+  });
+  expect(output).toContain("✗ @cropskit/core (declarations)\nchunk.d.ts needs ");
+  expect(ok).toBe(false);
+});
+
+test("accepts declarations that need only wagmi, viem, React and our own packages", () => {
+  const { output } = checkPack(entry, {
+    "index.js": "export const x = 1;",
+    "index.d.ts": `import type { Config } from "wagmi";
+export * from "@cropskit/core/config";
+export declare const x: [Config, import("viem").Address, import("react").ReactNode];`,
+  });
+  expect(output).not.toContain("(declarations)");
+});
