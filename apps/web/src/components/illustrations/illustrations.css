@@ -188,3 +188,91 @@
     translate: 0 -8px;
   }
 }
+
+.ck-setup .ck-mono {
+  font-size: 15px;
+}
+.ck-plug .ck-mono {
+  font-size: 18px;
+  font-weight: 600;
+}
+.ck-plug {
+  animation: ck-snap 0.7s cubic-bezier(0.4, 0, 0.6, 1);
+}
+.ck-contact {
+  filter: drop-shadow(0 0 4px var(--ck-violet));
+  animation: ck-seat 0.7s;
+}
+@keyframes ck-snap {
+  0%,
+  25% {
+    transform: translateY(-20px);
+  }
+  65%,
+  100% {
+    transform: translateY(0);
+  }
+  80% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes ck-seat {
+  0%,
+  60% {
+    opacity: 0.15;
+  }
+  75% {
+    filter: drop-shadow(0 0 9px var(--ck-violet));
+  }
+}
+
+.ck-window,
+.ck-action {
+  transition:
+    rx 180ms,
+    x 180ms,
+    width 180ms,
+    fill 150ms,
+    opacity 120ms;
+}
+.ck-action {
+  fill: var(--ck-violet);
+}
+.ck-ownable[data-mode="win95"] {
+  font-family: Tahoma, Arial, sans-serif;
+}
+.ck-ownable[data-mode="win95"] .ck-action {
+  fill: #c0c0c0;
+}
+.ck-ownable[data-mode="source"] .ck-action {
+  fill: var(--ck-tint);
+  stroke: var(--ck-violet);
+}
+.ck-ownable .ck-mono {
+  font-size: 15px;
+}
+.ck-imprint {
+  transform-origin: 200px 183px;
+  animation: ck-imprint 220ms ease-out;
+}
+@keyframes ck-imprint {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  70% {
+    transform: scale(1.012);
+  }
+}
+.ck-controls .ck-mode {
+  border-radius: 999px;
+  transition: transform 120ms;
+}
+.ck-controls .ck-mode[aria-pressed="true"] {
+  background: var(--ck-violet);
+  border-color: var(--ck-violet);
+  color: var(--ck-paper);
+}
+.ck-controls .ck-mode:active {
+  transform: translateY(2px);
+}
