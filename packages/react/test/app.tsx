@@ -7,21 +7,29 @@ import {
   createConfig,
   type CreateConnectorFn,
   createStorage,
+  custom,
   http,
   type State,
+  type Transport,
   WagmiProvider,
 } from "wagmi";
 import { mainnet, sepolia } from "wagmi/chains";
 
 afterEach(cleanup);
 
+/** What a chain's node says to every request. Without it, requests go to the real one. */
+const node = (answer: unknown): Transport =>
+  answer === undefined ? http() : custom({ request: async () => answer });
+
+type LoadOptions = { ssr?: boolean; nodes?: Record<number, unknown> };
+
 /** A browser profile: what survives a reload. The wallets passed to `load` keep their own state. */
 export function browser() {
   const items = new Map<string, string>();
-  const load = (connectors: CreateConnectorFn[], { ssr = true }: { ssr?: boolean } = {}) =>
+  const load = (connectors: CreateConnectorFn[], { ssr = true, nodes = {} }: LoadOptions = {}) =>
     createConfig({
       chains: [mainnet, sepolia],
-      transports: { [mainnet.id]: http(), [sepolia.id]: http() },
+      transports: { [mainnet.id]: node(nodes[mainnet.id]), [sepolia.id]: node(nodes[sepolia.id]) },
       connectors,
       ssr,
       storage: createStorage({

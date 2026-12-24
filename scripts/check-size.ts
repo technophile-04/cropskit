@@ -11,11 +11,13 @@ import { rolldown } from "rolldown";
 /** What each entry point may weigh. */
 export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/core": 5,
-  "@cropskit/core/capabilities": 3,
+  // More than half of it is the table of errors, which the main entry brings along anyway.
+  "@cropskit/core/capabilities": 4,
   "@cropskit/core/config": 3,
   "@cropskit/core/pairing": 4,
   "@cropskit/core/session": 3,
   "@cropskit/react": 4,
+  "@cropskit/react/capabilities": 3,
   "@cropskit/react/config": 3,
   "@cropskit/react/session": 3,
   "@cropskit/ui": 10,
