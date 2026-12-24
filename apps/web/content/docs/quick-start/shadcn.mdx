@@ -1,0 +1,72 @@
+---
+title: shadcn/ui Registry
+description: Copy the connect button into a shadcn/ui app and own its markup.
+---
+
+You end with the source of the connect button, dialog and account popover in your own `components` folder.
+
+The app needs a `components.json`, Tailwind v4 and React 19.
+
+## Copy the blocks [#add]
+
+```sh
+npx @cropskit/cli add ui
+```
+
+This runs `npx shadcn@latest add` with the cropskit registry. It adds the components to `components/` and installs `@cropskit/react`, `@cropskit/core`, wagmi and viem.
+
+Install React Query, which wagmi needs:
+
+```npm
+npm install @tanstack/react-query
+```
+
+## Set up wagmi and show the button [#app]
+
+```tsx title="src/main.tsx"
+import "./index.css";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import { createConfig, http, injected, WagmiProvider } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+import { ConnectButton } from "@/components/cropskit-connect";
+import { NetworkSwitcher } from "@/components/cropskit-network";
+
+const config = createConfig({
+  chains: [mainnet, base],
+  connectors: [injected()],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [base.id]: http() },
+});
+const queryClient = new QueryClient();
+
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing #root");
+
+createRoot(root).render(
+  <WagmiProvider config={config} reconnectOnMount={false}>
+    <QueryClientProvider client={queryClient}>
+      <ConnectButton />
+      <NetworkSwitcher chainId={base.id} />
+    </QueryClientProvider>
+  </WagmiProvider>,
+);
+```
+
+In an app with a server, take the config and the providers from the [Next.js](/docs/quick-start/nextjs#config) or [TanStack Start](/docs/quick-start/tanstack-start#config) quick start.
+
+## Edit the source [#edit]
+
+The blocks draw with your own `button`, `dialog`, `popover`, `separator` and `skeleton`. They get their behavior from the hooks of `@cropskit/react`:
+
+- `components/cropskit-connect.tsx` draws each view of [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+- `components/cropskit-account.tsx` draws the account from [`useWallet`](/docs/reference/react#useWallet).
+- `components/cropskit-network.tsx` draws the notice for another network.
+- `components/cropskit-parts.tsx` has the pieces they share.
+
+[One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog) names every view.
+
+## Next [#next]
+
+- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.

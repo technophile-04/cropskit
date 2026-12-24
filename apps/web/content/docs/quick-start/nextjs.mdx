@@ -1,0 +1,102 @@
+---
+title: Next.js
+description: A connect button in the Next.js App Router, with server rendering.
+---
+
+You end with a connect button that keeps its state through a server-rendered reload.
+
+## Install [#install]
+
+```npm
+npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
+```
+
+## Create the config [#config]
+
+The server creates one for each request. The browser creates one for the page.
+
+```ts title="app/wagmi.ts"
+import { cookieStorage, createConfig, createStorage, http, injected } from "wagmi";
+import { mainnet, sepolia } from "wagmi/chains";
+
+export const createAppConfig = () =>
+  createConfig({
+    chains: [mainnet, sepolia],
+    connectors: [injected()],
+    ssr: true,
+    storage: createStorage({ storage: cookieStorage }),
+    transports: { [mainnet.id]: http(), [sepolia.id]: http() },
+  });
+```
+
+## Add the providers [#providers]
+
+```tsx title="app/providers.tsx"
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { type State, WagmiProvider } from "wagmi";
+import { createAppConfig } from "./wagmi";
+
+export function Providers(props: { children: ReactNode; initialState?: State | undefined }) {
+  const [config] = useState(createAppConfig);
+  const [queryClient] = useState(() => new QueryClient());
+  return (
+    <WagmiProvider config={config} initialState={props.initialState} reconnectOnMount={false}>
+      <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
+    </WagmiProvider>
+  );
+}
+```
+
+[Restoring the last Wallet](/docs/learn/connection-flow#restore) says why both `ssr: true` and `reconnectOnMount={false}` are there.
+
+## Read the cookie in the layout [#layout]
+
+```tsx title="app/layout.tsx"
+import "@cropskit/ui/styles.css";
+import { headers } from "next/headers";
+import type { ReactNode } from "react";
+import { cookieToInitialState } from "wagmi";
+import { Providers } from "./providers";
+import { createAppConfig } from "./wagmi";
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const initialState = cookieToInitialState(createAppConfig(), (await headers()).get("cookie"));
+  return (
+    <html lang="en">
+      <body>
+        <Providers initialState={initialState}>{children}</Providers>
+      </body>
+    </html>
+  );
+}
+```
+
+## Show the button [#button]
+
+```tsx title="app/page.tsx"
+import { ConnectButton } from "@cropskit/ui";
+
+export default function Page() {
+  return <ConnectButton />;
+}
+```
+
+[`ConnectButton`](/docs/reference/ui#ConnectButton) lists the [Wallets](/docs/learn/wallets-and-discovery#wallet) of this browser, then shows the account.
+
+## Check the setup [#check]
+
+```sh
+npx next dev
+npx @cropskit/cli doctor
+```
+
+`doctor` reads the app and names what is missing. See [its findings](/docs/reference/cli#findings).
+
+## Next [#next]
+
+- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
+- [Customize UI with CSS Tokens](/docs/guides/customize-ui) makes the button match your app.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.

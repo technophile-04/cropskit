@@ -1,0 +1,109 @@
+---
+title: Sign-In with Ethereum (Better Auth)
+description: Sign users in with their Wallet, on a Better Auth server.
+---
+
+You end with a dialog that asks a connected user to sign in, and a Better Auth session on your server.
+
+This guide builds on [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe) and [checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server). You need a working connect button and Better Auth 1.7 or later.
+
+## Check the sign-in on the server [#server]
+
+Add Better Auth's `siwe` plugin. [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) does the check:
+
+```ts title="src/auth.ts"
+import { verifySiwePayload } from "@cropskit/core/siwe";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
+import { siwe } from "better-auth/plugins";
+import { createPublicClient, http } from "viem";
+import { mainnet } from "viem/chains";
+import { generateSiweNonce } from "viem/siwe";
+
+/** Your database, as in the rest of your Better Auth setup. */
+declare const database: NonNullable<BetterAuthOptions["database"]>;
+
+/** The host that users see, such as `app.example`. In development, `localhost:3000`. */
+const domain = "app.example";
+const client = createPublicClient({ chain: mainnet, transport: http() });
+
+export const auth = betterAuth({
+  baseURL: `https://${domain}`,
+  database,
+  plugins: [
+    siwe({
+      domain,
+      getNonce: async () => generateSiweNonce(),
+      verifyMessage: async ({ message, signature, cacao }) => {
+        const nonce = cacao?.p.nonce;
+        const result = await verifySiwePayload([client], { message, signature, domain, nonce });
+        return result.valid;
+      },
+    }),
+  ],
+});
+```
+
+Pass one client for each chain of the app. A smart account is checked on its own chain.
+
+The plugin adds a table to the database. Run Better Auth's migration before the first sign-in.
+
+## Connect the browser to it [#adapter]
+
+[`betterAuthSiweAdapter`](/docs/reference/core/siwe#betterAuthSiweAdapter) takes the Better Auth client. Create the adapter once, outside of any component:
+
+```ts title="src/auth-client.ts"
+import { betterAuthSiweAdapter } from "@cropskit/core/siwe";
+import { createAuthClient } from "better-auth/client";
+import { siweClient } from "better-auth/client/plugins";
+
+const authClient = createAuthClient({ plugins: [siweClient()] });
+
+export const siweAdapter = betterAuthSiweAdapter(authClient);
+```
+
+## Ask the user [#dialog]
+
+[`SiweVerifyStep`](/docs/reference/ui/siwe#SiweVerifyStep) opens by itself once a user has connected:
+
+```tsx title="src/header.tsx"
+import { ConnectButton } from "@cropskit/ui";
+import { SiweVerifyStep } from "@cropskit/ui/siwe";
+import { siweAdapter } from "./auth-client";
+
+export function Header() {
+  return (
+    <header>
+      <ConnectButton />
+      <SiweVerifyStep adapter={siweAdapter} statement="Sign in to My app." />
+    </header>
+  );
+}
+```
+
+## Show who is signed in [#session]
+
+[`useSiwe`](/docs/reference/react/siwe#useSiwe) with the same adapter shares the session:
+
+```tsx title="src/profile.tsx"
+import { useSiwe } from "@cropskit/react/siwe";
+import { siweAdapter } from "./auth-client";
+
+export function Profile() {
+  const { session, signIn, signOut } = useSiwe(siweAdapter);
+  switch (session.status) {
+    case "signed-in":
+      return <button onClick={signOut}>Sign out {session.address}</button>;
+    case "signed-out":
+    case "failed":
+      return <button onClick={() => signIn()}>Sign in</button>;
+    default:
+      return null;
+  }
+}
+```
+
+A user who closed the dialog sees it again when `signIn` runs.
+
+## When it fails [#failures]
+
+A refused sign-in is [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). The usual cause is a `domain` that differs from the host in the address bar, port included. Log the `reason` that [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) returns. The browser never sees it.

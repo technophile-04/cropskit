@@ -1,0 +1,61 @@
+---
+title: "@cropskit/privy"
+description: Privy as a Wallet.
+package: "@cropskit/privy"
+---
+
+```npm
+npm install @cropskit/privy @cropskit/core @cropskit/react @privy-io/react-auth
+```
+
+[The setup](/docs/guides/connect-vendor-wallets#privy) is in the guide.
+
+### `privyAdapter` [#privyAdapter]
+
+```ts signature
+function privyAdapter(options?: PrivyAdapterOptions): PrivyAdapter;
+```
+
+Uses Privy as a Wallet. Call it once, outside of any component. The id of its connector is `privy`.
+
+- Connecting opens Privy's window, unless the user is logged in already. Closing the window is `E_USER_REJECTED`.
+- Disconnecting logs the user out of Privy too.
+- A login or logout in Privy's own UI reaches wagmi.
+- It uses the first wallet that is linked to the user. It never uses a browser wallet that Privy only found.
+- Connecting fails when the user has no wallet. Set `createOnLogin` in Privy's config.
+
+It runs in the browser only. A server component that needs a config for `cookieToInitialState` gets one with the same `storage` and without this adapter.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `PrivyAdapterOptions` [#PrivyAdapterOptions]
+
+```ts signature
+type PrivyAdapterOptions = {
+  name?: string;
+  icon?: string;
+};
+```
+
+Options of `privyAdapter`.
+
+- `name`: the name in the list. Defaults to `"Privy"`.
+- `icon`: a URL or a data URI.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `PrivyAdapter` [#PrivyAdapter]
+
+```ts signature
+type PrivyAdapter = {
+  connector: CreateConnectorFn<EIP1193Provider | undefined>;
+  Provider: (props: { children?: ReactNode }) => ReactNode;
+};
+```
+
+What `privyAdapter` returns.
+
+- `connector`: put it in the `connectors` of `createConfig`.
+- `Provider`: render it once, inside `PrivyProvider`.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).

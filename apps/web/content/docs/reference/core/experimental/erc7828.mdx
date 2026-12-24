@@ -1,0 +1,117 @@
+---
+title: "@cropskit/core/experimental/erc7828"
+description: Addresses that name their chain. Not final, and can change in any release.
+package: "@cropskit/core/experimental/erc7828"
+---
+
+ERC-7828 writes such an address as text, and ERC-7930 as bytes. Neither is final. This entry point can change or go away in any release.
+
+## Text [#text]
+
+### `formatInteropAddress` [#formatInteropAddress]
+
+```ts signature
+function formatInteropAddress(target: { address: string; chain: number | string }): string;
+```
+
+Writes an address with its chain, such as `alice.eth@base`.
+
+- `address`: an address or an ENS name.
+- `chain`: a chain id, or a label that is registered under `on.eth`.
+
+The result ends in a checksum when both are given as an address and a chain id.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `parseInteropAddress` [#parseInteropAddress]
+
+```ts signature
+function parseInteropAddress(text: string): ParsedInteropAddress;
+```
+
+Reads what `formatInteropAddress` writes. It resolves no names, and never throws.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `ParsedInteropAddress` [#ParsedInteropAddress]
+
+```ts signature
+type ParsedInteropAddress =
+  | {
+      status: "valid";
+      address: string;
+      chain: string;
+      chainId?: number;
+      uncheckedChecksum?: string;
+    }
+  | {
+      status: "wrong-checksum";
+    }
+  | {
+      status: "malformed";
+    };
+```
+
+What `parseInteropAddress` returns.
+
+- `address`: an address, or an ENS name to resolve for this chain.
+- `chain`: as written, such as `eip155:8453` or `base`.
+- `chainId`: missing when `chain` is a label.
+- `uncheckedChecksum`: a checksum that could not be checked yet, because of a name or a label. Resolve both, then compare it with `getInteropChecksum`.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `getInteropChecksum` [#getInteropChecksum]
+
+```ts signature
+function getInteropChecksum(target: { address: Address; chainId: number }): string;
+```
+
+Returns the 8 characters that follow the `#` in such an address.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+## Bytes [#bytes]
+
+### `encodeInteropAddress` [#encodeInteropAddress]
+
+```ts signature
+function encodeInteropAddress(
+  target: { address: Address; chainId?: number } | { address?: never; chainId: number },
+): Hex;
+```
+
+Encodes an EVM address, a chain, or both as ERC-7930 bytes.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `decodeInteropAddress` [#decodeInteropAddress]
+
+```ts signature
+function decodeInteropAddress(data: Hex): DecodedInteropAddress;
+```
+
+Decodes ERC-7930 bytes. It never throws.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `DecodedInteropAddress` [#DecodedInteropAddress]
+
+```ts signature
+type DecodedInteropAddress =
+  | {
+      status: "valid";
+      address?: Address;
+      chainId?: number;
+    }
+  | {
+      status: "unsupported";
+    }
+  | {
+      status: "malformed";
+    };
+```
+
+What `decodeInteropAddress` returns. `unsupported` is an address of a chain that is not EVM.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).

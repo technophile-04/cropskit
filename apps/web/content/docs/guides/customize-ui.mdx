@@ -1,0 +1,95 @@
+---
+title: Customize UI with CSS Tokens
+description: Make the connect button and the dialogs match your app.
+---
+
+You end with `@cropskit/ui` in the colors, the radius and the font of your app.
+
+It assumes [the finished components](/docs/learn/connection-flow#components) and nothing else.
+
+## Set three variables [#three]
+
+```css
+:root {
+  --cropskit-primary: #096450;
+  --cropskit-primary-foreground: #ffffff;
+  --cropskit-radius: 6px;
+}
+```
+
+A shadcn/ui app can skip this. Its `--primary`, `--radius` and other variables already apply.
+
+[Styles](/docs/reference/ui/styles#variables) lists the rest.
+
+## Give dark mode its own colors [#dark]
+
+```css
+:root {
+  --cropskit-primary: light-dark(#096450, #7fd8c0);
+  --cropskit-primary-foreground: light-dark(#ffffff, #04261e);
+}
+```
+
+The components follow the system. A class of `dark` or `light` on `<html>` decides instead. An app with only a light theme needs `<html class="light">`.
+
+## Keep Tailwind's reset out of the way [#tailwind]
+
+Tailwind v4 has a reset that can win over the components. Declare the order of the layers before the imports:
+
+```css
+@layer theme, base, cropskit, components, utilities;
+@import "tailwindcss";
+@import "@cropskit/ui/styles.css";
+```
+
+## Change one part [#slots]
+
+Every rule of `@cropskit/ui` has no specificity, so a plain selector wins. Select a part by its `data-slot`:
+
+```css
+[data-slot="connect-button"] {
+  font-weight: 600;
+}
+```
+
+[Data attributes](/docs/reference/ui/styles#attributes) lists the slots that stay the same between releases.
+
+## Theme one section of a page [#section]
+
+Set the variables on an element. The dialog mounts in `<body>`, outside of it, so tell it to mount inside with `portalContainer`:
+
+```tsx
+import { ConnectButton } from "@cropskit/ui";
+import { useRef } from "react";
+
+export function Checkout() {
+  const section = useRef<HTMLElement>(null);
+  return (
+    <section ref={section} className="checkout">
+      <ConnectButton portalContainer={section} />
+    </section>
+  );
+}
+```
+
+## Change the markup [#markup]
+
+CSS changes the look. To change what is there, pick one of these:
+
+- Put [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) around buttons of your own.
+- [Copy the source](/docs/quick-start/shadcn) into a shadcn/ui app.
+- Draw your own dialog on [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+
+## The complete result [#result]
+
+```css
+@layer theme, base, cropskit, components, utilities;
+@import "tailwindcss";
+@import "@cropskit/ui/styles.css";
+
+:root {
+  --cropskit-primary: light-dark(#096450, #7fd8c0);
+  --cropskit-primary-foreground: light-dark(#ffffff, #04261e);
+  --cropskit-radius: 6px;
+}
+```

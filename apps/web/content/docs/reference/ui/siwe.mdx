@@ -1,0 +1,35 @@
+---
+title: "@cropskit/ui/siwe"
+description: A dialog that asks a connected user to sign in.
+package: "@cropskit/ui/siwe"
+---
+
+### `SiweVerifyStep` [#SiweVerifyStep]
+
+```ts signature
+function SiweVerifyStep(props: SiweVerifyStepProps): ReactNode;
+```
+
+Asks a connected user to sign in. Render it once, next to the connect button.
+
+It opens by itself while the account is not signed in. A user who closes it stays connected. It opens again for another account, or when your app calls `signIn` of `useSiwe` with the same adapter.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+
+### `SiweVerifyStepProps` [#SiweVerifyStepProps]
+
+```ts signature
+type SiweVerifyStepProps = {
+  adapter: SiweAdapter;
+  statement?: string;
+  portalContainer?: Dialog.Portal.Props["container"];
+};
+```
+
+Props of `SiweVerifyStep`.
+
+- `adapter`: how to reach your server. Create it once, outside of your components.
+- `statement`: a line for the user to read in the Wallet.
+- `portalContainer`: where to mount the dialog. Defaults to `<body>`.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).

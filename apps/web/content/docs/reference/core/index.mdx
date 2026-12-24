@@ -1,0 +1,260 @@
+---
+title: "@cropskit/core"
+description: Restore, disconnect and read a connection, without React.
+package: "@cropskit/core"
+---
+
+Functions that act on a wagmi config. In React, use the hooks of [`@cropskit/react`](/docs/reference/react), which call these for you.
+
+```npm
+npm install @cropskit/core @wagmi/core viem
+```
+
+It also exports everything in [`@cropskit/core/config`](/docs/reference/core/config). Use that entry point in files that the server runs.
+
+## Wallet State [#wallet-state]
+
+### `projectWalletState` [#projectWalletState]
+
+```ts signature
+function projectWalletState(config: Pick<Config, "state" | "chains">): WalletState;
+```
+
+Computes the Wallet State from wagmi's live state. It returns a new object on each call.
+
+- `config`: a wagmi config, or anything with its `state` and `chains`.
+
+A stored session that no Wallet has confirmed is `loading`, even when wagmi's own `status` says `connected`. It becomes `connected` or `disconnected` once `restoreSession` settles.
+
+Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
+
+### `WalletState` [#WalletState]
+
+```ts signature
+type WalletState =
+  | {
+      status: "loading";
+    }
+  | {
+      status: "disconnected";
+    }
+  | {
+      status: "connected";
+      address: Address;
+      connector: Connector;
+      chain: Chain;
+    }
+  | {
+      status: "unsupported-chain";
+      address: Address;
+      connector: Connector;
+      chainId: number;
+    };
+```
+
+What `projectWalletState` and `useWallet` return.
+
+- `loading`: nothing is known yet.
+- `disconnected`: no Wallet is connected.
+- `connected`: the app supports the Wallet's chain, and `chain` is its entry in the config.
+- `unsupported-chain`: the Wallet is on `chainId`, which the config does not have.
+
+Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
+
+## Session [#session]
+
+### `restoreSession` [#restoreSession]
+
+```ts signature
+function restoreSession(config: Config, options?: RestoreOptions): Promise<RestoreResult>;
+```
+
+Reopens the Wallet that the user connected last. It never opens a prompt.
+
+It never rejects. A Wallet that hangs or throws is listed in `failures`, with `E_RECONNECT_TIMEOUT` or `E_SESSION_RESTORE_FAILED`. A second call during a restore returns the same promise.
+
+If the user connects a Wallet before the restore ends, their choice stands.
+
+Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+
+### `RestoreOptions` [#RestoreOptions]
+
+```ts signature
+type RestoreOptions = SessionOptions & {
+  multiConnection?: boolean;
+};
+```
+
+Options of `restoreSession`. It adds one field to `SessionOptions`.
+
+- `multiConnection`: restores every authorized Wallet instead of the last one. Defaults to `false`.
+
+Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+
+### `RestoreResult` [#RestoreResult]
+
+```ts signature
+type RestoreResult = {
+  restored: readonly Connector[];
+  failures: readonly SessionFailure[];
+};
+```
+
+What `restoreSession` resolves with. Both lists are empty when there was nothing to restore, or when the user acted first.
+
+- `restored`: the reopened connectors. The first one is the current Wallet.
+- `failures`: the Wallets that did not come back, and why.
+
+Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+
+### `disconnectWallet` [#disconnectWallet]
+
+```ts signature
+function disconnectWallet(
+  config: Config,
+  options?: SessionOptions,
+): Promise<{
+  failures: readonly SessionFailure[];
+}>;
+```
+
+Ends every connection of the config.
+
+It never rejects. A Wallet that fails to log out is listed in `failures` with `E_DISCONNECT_FAILED`. The app is disconnected all the same, and the next restore skips that Wallet.
+
+Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
+
+### `SessionOptions` [#SessionOptions]
+
+```ts signature
+type SessionOptions = {
+  deadlineMs?: number;
+  env?: CoreEnv;
+};
+```
+
+Options of `disconnectWallet`, and the base of `RestoreOptions`.
+
+- `deadlineMs`: how long one Wallet may take to answer. Defaults to 3000.
+- `env`: the source of time. Only tests set it.
+
+Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+
+### `SessionFailure` [#SessionFailure]
+
+```ts signature
+type SessionFailure = {
+  connector: Connector;
+  error: CropsKitError;
+};
+```
+
+A Wallet that did not restore or log out, and the `CropsKitError` that says why.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `CoreEnv` [#CoreEnv]
+
+```ts signature
+type CoreEnv = {
+  schedule(run: () => void, ms: number): () => void;
+};
+```
+
+What core needs from its surroundings. A test passes its own to control time.
+
+- `schedule`: runs `run` after `ms`, and returns a function that cancels it.
+
+Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+
+## Connection Attempt [#connection-attempt]
+
+### `transition` [#transition]
+
+```ts signature
+function transition(state: ConnectAttempt, event: ConnectEvent): ConnectAttempt;
+```
+
+Moves a Connection Attempt forward. It is pure, and returns the same object when nothing changed.
+
+- `state`: the attempt so far. Start with `{ status: "idle" }`.
+- `event`: what happened.
+
+An event with the `attemptId` of an earlier attempt changes nothing. Core runs no timers: send `delayed` when you want to show a hint.
+
+Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
+
+### `ConnectAttempt` [#ConnectAttempt]
+
+```ts signature
+type ConnectAttempt =
+  | {
+      status: "idle";
+    }
+  | {
+      status: "pending";
+      attemptId: string;
+      connector: Connector;
+      uri?: string;
+      delayed: boolean;
+    }
+  | {
+      status: "failed";
+      attemptId: string;
+      connector: Connector;
+      error: CropsKitError;
+    };
+```
+
+The user's current try at connecting a Wallet.
+
+- `idle`: nothing is under way.
+- `pending`: the Wallet has been asked. `uri` is the pairing URI, once there is one. `delayed` says that the user needs a hint.
+- `failed`: `error` says why.
+
+Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
+
+### `ConnectEvent` [#ConnectEvent]
+
+```ts signature
+type ConnectEvent =
+  | {
+      type: "start";
+      attemptId: string;
+      connector: Connector;
+    }
+  | {
+      type: "retry";
+      attemptId: string;
+    }
+  | {
+      type: "cancel";
+    }
+  | {
+      type: "reset";
+    }
+  | {
+      type: "uri";
+      attemptId: string;
+      uri: string;
+    }
+  | {
+      type: "delayed";
+      attemptId: string;
+    }
+  | {
+      type: "succeeded";
+      attemptId: string;
+    }
+  | {
+      type: "failed";
+      attemptId: string;
+      error: CropsKitError;
+    };
+```
+
+What can happen to a Connection Attempt. `start`, `retry`, `cancel` and `reset` come from the user. `uri`, `delayed`, `succeeded` and `failed` are reports about one attempt.
+
+Give each `start` and `retry` an `attemptId` that was never used before.
+
+Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).

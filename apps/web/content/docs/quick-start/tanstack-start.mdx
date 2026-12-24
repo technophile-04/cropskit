@@ -1,0 +1,109 @@
+---
+title: TanStack Start
+description: A connect button in TanStack Start, with server rendering.
+---
+
+You end with a connect button that keeps its state through a server-rendered reload.
+
+## Install [#install]
+
+```npm
+npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
+```
+
+## Create the config [#config]
+
+The server creates one for each request. The browser creates one for the page.
+
+```ts title="src/wagmi.ts"
+import { cookieStorage, createConfig, createStorage, http, injected } from "wagmi";
+import { mainnet, sepolia } from "wagmi/chains";
+
+export const createAppConfig = () =>
+  createConfig({
+    chains: [mainnet, sepolia],
+    connectors: [injected()],
+    ssr: true,
+    storage: createStorage({ storage: cookieStorage }),
+    transports: { [mainnet.id]: http(), [sepolia.id]: http() },
+  });
+```
+
+## Add the providers to the root route [#root]
+
+A server function reads the cookie.
+
+```tsx title="src/routes/__root.tsx"
+import "@cropskit/ui/styles.css";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { useState } from "react";
+import { cookieToInitialState, WagmiProvider } from "wagmi";
+import { createAppConfig } from "../wagmi";
+
+const readCookies = createServerFn({ method: "GET" }).handler(() => getRequestHeader("cookie"));
+
+export const Route = createRootRoute({
+  loader: () => readCookies(),
+  component: Root,
+});
+
+function Root() {
+  const cookies = Route.useLoaderData();
+  const [config] = useState(createAppConfig);
+  const [queryClient] = useState(() => new QueryClient());
+  const [initialState] = useState(() => cookieToInitialState(config, cookies));
+  return (
+    <html lang="en">
+      <head>
+        <HeadContent />
+      </head>
+      <body>
+        <WagmiProvider config={config} initialState={initialState} reconnectOnMount={false}>
+          <QueryClientProvider client={queryClient}>
+            <Outlet />
+          </QueryClientProvider>
+        </WagmiProvider>
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+```
+
+[Restoring the last Wallet](/docs/learn/connection-flow#restore) says why both `ssr: true` and `reconnectOnMount={false}` are there.
+
+## Show the button [#button]
+
+Render it from any route.
+
+```tsx title="src/header.tsx"
+import { ConnectButton } from "@cropskit/ui";
+
+export function Header() {
+  return (
+    <header>
+      <ConnectButton />
+    </header>
+  );
+}
+```
+
+[`ConnectButton`](/docs/reference/ui#ConnectButton) lists the [Wallets](/docs/learn/wallets-and-discovery#wallet) of this browser, then shows the account.
+
+## Check the setup [#check]
+
+```sh
+npx vite dev
+npx @cropskit/cli doctor
+```
+
+`doctor` reads the app and names what is missing. See [its findings](/docs/reference/cli#findings).
+
+## Next [#next]
+
+- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
+- [Customize UI with CSS Tokens](/docs/guides/customize-ui) makes the button match your app.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.

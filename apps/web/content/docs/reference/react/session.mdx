@@ -1,0 +1,83 @@
+---
+title: "@cropskit/react/session"
+description: Build an adapter for a vendor whose SDK has only hooks.
+package: "@cropskit/react/session"
+---
+
+### `createHookSession` [#createHookSession]
+
+```ts signature
+function createHookSession<Wallet>(options: HookSessionOptions<Wallet>): HookSession<Wallet>;
+```
+
+Turns what a vendor's hooks return into a `WalletSession`. Pass the result to `sessionConnector`, and keep it up to date from a component below the vendor's provider.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `HookSessionOptions` [#HookSessionOptions]
+
+```ts signature
+type HookSessionOptions<Wallet> = {
+  id: string;
+  keyOf: (wallet: Wallet) => string;
+  toProvider: (wallet: () => Wallet) => VendorProvider | Promise<VendorProvider>;
+};
+```
+
+Options of `createHookSession`.
+
+- `id`: the id of the connector.
+- `keyOf`: tells wallets apart. Hooks return a new object for the same wallet.
+- `toProvider`: opens the provider of a wallet. Call `wallet` each time you need what the hook returned last.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `HookSession` [#HookSession]
+
+```ts signature
+type HookSession<Wallet> = WalletSession & {
+  set: (state: HookState<Wallet>) => void;
+  refuse: (reason?: unknown) => void;
+  isReturning: () => boolean;
+};
+```
+
+What `createHookSession` returns: a `WalletSession` with three more methods.
+
+- `set`: call it from an effect, each time the hooks return something new.
+- `refuse`: ends the login under way. Leave out the reason when the user closed the window.
+- `isReturning`: whether a login that redirected comes back to this page. Ask before the first `set`.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `HookState` [#HookState]
+
+```ts signature
+type HookState<Wallet> = {
+  wallet: Wallet | null | undefined;
+  login: () => void | Promise<unknown>;
+  logout: () => void | Promise<unknown>;
+};
+```
+
+What the vendor's hooks return right now.
+
+- `wallet`: `undefined` while the vendor is still finding out, and `null` when nobody is logged in.
+- `login`: opens the vendor's login. What it throws or rejects with ends the login.
+- `logout`: logs the user out.
+
+Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).
+
+### `VendorProvider` [#VendorProvider]
+
+```ts signature
+type VendorProvider = {
+  request(request: { method: string; params?: any }): Promise<any>;
+  on(event: string, listener: (...args: any[]) => void): unknown;
+  removeListener(event: string, listener: (...args: any[]) => void): unknown;
+};
+```
+
+Any EIP-1193 provider. It is loose, because each vendor types its own a little differently.
+
+Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).

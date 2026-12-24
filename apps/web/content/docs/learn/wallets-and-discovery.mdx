@@ -1,0 +1,109 @@
+---
+title: Wallets & Discovery
+description: What a Wallet is, how the page finds the installed ones, and how to present them.
+---
+
+## Wallet [#wallet]
+
+A browser extension, a phone app and a login by email have little in common. Code that treats each as a special case grows a branch for every one of them.
+
+wagmi already has one shape for all of them: a connector, made by a `CreateConnectorFn`. In cropskit a **Wallet** is exactly that. Anything that signs for a user is a Wallet once it is a wagmi connector, and it goes into `connectors`:
+
+```ts
+import { createConfig, http, injected } from "wagmi";
+import { mainnet } from "wagmi/chains";
+
+export const config = createConfig({
+  chains: [mainnet],
+  connectors: [injected()],
+  ssr: true,
+  transports: { [mainnet.id]: http() },
+});
+```
+
+Every wagmi connector works with cropskit as it is. A Wallet from cropskit works with wagmi's own `connect` as well.
+
+## Discovery [#discovery]
+
+Extensions used to share one variable, `window.ethereum`. The last one to load won. Apps guessed which one that was:
+
+```ts
+// [!fold]
+declare const ethereum: { isMetaMask?: boolean; isRabby?: boolean };
+// [!endfold]
+// Rabby sets both, so that old apps let it in.
+const name = ethereum.isMetaMask ? "MetaMask" : ethereum.isRabby ? "Rabby" : "Wallet";
+console.log(name);
+```
+
+The guess is wrong for the user with two extensions, and for every extension that is not on the list.
+
+**Discovery** asks instead. Under EIP-6963 each extension announces itself with its name, its icon and a reverse-DNS id, its `rdns`. The page collects the announcements while it runs. You configure nothing, and an extension that did not exist when you deployed still shows up.
+
+[`useWallets`](/docs/reference/react#useWallets) returns what was found, ready to draw:
+
+```tsx
+import { useWallets } from "@cropskit/react";
+
+export function Picker() {
+  return (
+    <ul>
+      {useWallets().map(({ connector, isRecent }) => (
+        <li key={connector.uid}>
+          {connector.name} {isRecent && "(last used)"}
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+The list grows when an extension announces itself late. An empty list means that this browser has no way to connect.
+
+<Aside title="Why a wallet appears once">
+  A connector in your config and an announcement can reach the same extension. cropskit compares their `rdns` and keeps one row.
+
+`injected()` stands for whatever is at `window.ethereum`. It gets a row only when no extension has announced itself.
+
+</Aside>
+
+<Aside title="The order of the list">
+  Installed wallets come first. Among them, the one that the user connected last comes before its peers. The position is never for sale.
+
+Outside of React, [`orderWallets`](/docs/reference/core/config#orderWallets) returns the same order.
+
+</Aside>
+
+## Wallet Metadata [#wallet-metadata]
+
+A list of names is enough for two wallets. With six, you want headings. And some wallets open a window of their own, which your dialog would cover.
+
+A connector has no field for either. **Wallet Metadata** adds three, all optional:
+
+- `group` is the section of the list, such as `"installed"`, `"mobile"` or `"social"`.
+- `presents` is `"external"` for a wallet that opens its own window. Your dialog then steps aside.
+- `listed` is `false` for a wallet that stays out of the list. It can still reconnect.
+
+[`wallet`](/docs/reference/core/config#wallet) attaches them to any connector:
+
+```ts
+import { wallet } from "@cropskit/core/config";
+import { createConfig, http, injected } from "wagmi";
+import { mainnet } from "wagmi/chains";
+
+export const config = createConfig({
+  chains: [mainnet],
+  connectors: [wallet(injected(), { group: "installed" })],
+  ssr: true,
+  transports: { [mainnet.id]: http() },
+});
+```
+
+Wallet Metadata changes how a Wallet looks in the list. It never changes what the Wallet can do.
+
+<Aside title="Importing from a file that the server runs">
+  A config file runs on the server too. Import from `@cropskit/core/config` there. It has everything
+  that a config needs, and nothing that acts on a connection.
+</Aside>
+
+You have a list of Wallets. [Connection Flow](/docs/learn/connection-flow) covers what happens when the user picks one.

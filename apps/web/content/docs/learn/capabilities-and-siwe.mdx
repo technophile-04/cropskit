@@ -1,0 +1,152 @@
+---
+title: Capabilities & SIWE
+description: Ask a Wallet what it can do, batch calls safely, and sign users in to your server.
+---
+
+## Capability [#capability]
+
+Your app approves a token, then swaps it. Some wallets can do both in one step. A table of wallet names that can is out of date by the next release. It is also wrong on the day it is written, because the answer depends on the account and the chain.
+
+A **Capability** is one thing that a Wallet can do, for one account on one chain. The app asks for it at runtime, when a feature needs it. [`useCapabilities`](/docs/reference/react/capabilities#useCapabilities) asks the connected Wallet:
+
+```tsx
+import { useCapabilities } from "@cropskit/react/capabilities";
+import { base } from "wagmi/chains";
+
+export function SwapButton() {
+  const wallet = useCapabilities({ chainId: base.id });
+  const isOneStep = wallet.status === "ready" && wallet.atomic !== "unsupported";
+  return <button>{isOneStep ? "Swap" : "Approve and swap"}</button>;
+}
+```
+
+The question opens no prompt. The hook asks again when the account, the chain or the Wallet changes.
+
+## Atomic batches [#atomic-batches]
+
+The approval goes through, and the swap fails. The user has paid for an approval that they no longer want.
+
+An atomic batch rules that out: all of its calls succeed, or none has any effect. The Capability `atomic` says whether a Wallet can promise that:
+
+- `"supported"`: it can.
+- `"ready"`: it can, once the user agrees to upgrade the account.
+- `"unsupported"`: it cannot.
+
+[`useAtomicCalls`](/docs/reference/react/capabilities#useAtomicCalls) sends a batch:
+
+```tsx
+// [!fold]
+import { useAtomicCalls } from "@cropskit/react/capabilities";
+import type { Address, Hex } from "viem";
+
+type Call = { to: Address; data: Hex };
+// [!endfold]
+export function SwapButton({ approve, swap }: { approve: Call; swap: Call }) {
+  const { batch, send } = useAtomicCalls();
+  return (
+    <>
+      <button
+        disabled={batch.status === "pending"}
+        onClick={() => send({ calls: [approve, swap] })}
+      >
+        Swap
+      </button>
+      {batch.status === "failed" && <p>{batch.error.message}</p>}
+    </>
+  );
+}
+```
+
+It never sends the calls one by one behind your back. A Wallet that cannot run them as one makes the batch fail with [`E_ATOMIC_UNSUPPORTED`](/docs/reference/core/errors#E_ATOMIC_UNSUPPORTED). You decide what happens then.
+
+A `sent` batch has an `id`. Pass it to wagmi's `useWaitForCallsStatus`.
+
+## Paymasters [#paymasters]
+
+A new user has a token and no ETH, so they cannot pay for gas. A paymaster lets your app pay for them. `hasPaymaster` of [`useCapabilities`](/docs/reference/react/capabilities#useCapabilities) says whether the Wallet accepts one.
+
+To use one, add `capabilities: { paymasterService: { url } }` to the batch. Everyone who opens the page can read that `url`. Point it at your own server, and keep the paymaster's API key there.
+
+## Delegated accounts [#delegation]
+
+Your app checks whether an address has code, to tell a contract from a person. Since EIP-7702 a person's account can have code too. It delegates to a contract, and its key still controls it.
+
+[`useDelegation`](/docs/reference/react/capabilities#useDelegation) tells the three apart: `"eoa"`, `"delegated-eoa"` and `"contract"`. Each chain has its own answer.
+
+## Sign-In with Ethereum [#siwe]
+
+A connected address proves nothing to your server. Anyone can send any address in a request. The server needs a signature, for a message that it can check.
+
+Sign-In with Ethereum (SIWE, ERC-4361) defines that message. Your server issues a nonce, the user signs it, and the server starts a session. A [`SiweAdapter`](/docs/reference/core/siwe#SiweAdapter) tells the browser how to reach your server, and [`useSiwe`](/docs/reference/react/siwe#useSiwe) does the rest:
+
+```tsx
+import type { SiweAdapter } from "@cropskit/core/siwe";
+import { useSiwe } from "@cropskit/react/siwe";
+
+const post = (path: string, body: unknown, signal: AbortSignal) =>
+  fetch(path, { method: "POST", body: JSON.stringify(body), signal });
+
+const adapter: SiweAdapter = {
+  getNonce: async ({ signal }) => (await fetch("/api/nonce", { signal })).text(),
+  verify: async ({ message, signature, signal }) =>
+    (await post("/api/verify", { message, signature }, signal)).ok,
+  signOut: () => fetch("/api/sign-out", { method: "POST" }),
+};
+
+export function SignIn() {
+  const { session, signIn, signOut } = useSiwe(adapter);
+  if (session.status === "signed-in") return <button onClick={signOut}>Sign out</button>;
+  return <button onClick={() => signIn()}>Sign in</button>;
+}
+```
+
+The session belongs to one account. It ends when the user changes account or disconnects.
+
+<Aside title="Staying signed in after a reload">
+  The browser forgets who signed in. The server does not. Add `getSession` to the adapter, and
+  [`useSiwe`](/docs/reference/react/siwe#useSiwe) asks the server on each page load.
+</Aside>
+
+## Checking a sign-in on the server [#siwe-server]
+
+A valid signature is not enough. It may come from another website that asked the user to sign the same kind of message. It may be a week old, or used before.
+
+[`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) checks all of that: the domain, the nonce, the time, the chain and the signature. Smart accounts work too:
+
+```ts
+import { verifySiwePayload } from "@cropskit/core/siwe";
+import { createPublicClient, http } from "viem";
+import { mainnet } from "viem/chains";
+
+const client = createPublicClient({ chain: mainnet, transport: http() });
+
+declare function takeNonce(): Promise<string | undefined>;
+
+export async function verify(body: { message: string; signature: string }) {
+  // Take the nonce out of your store first, so that no signature works twice.
+  const nonce = await takeNonce();
+  const result = await verifySiwePayload([client], { ...body, domain: "app.example", nonce });
+  return result.valid ? result.address : undefined;
+}
+```
+
+Use the `address` that it returns, never one that the browser sent along.
+
+Better Auth has a server for this already. [Sign-In with Ethereum (Better Auth)](/docs/guides/sign-in-with-ethereum) sets it up.
+
+## Experimental Extension [#experimental-extension]
+
+Some standards that wallets already ship are still drafts. Their method names change, and so does the code that uses them. An app that depends on one through a stable import breaks in a patch release.
+
+An **Experimental Extension** keeps such a standard apart. Its import path has `experimental` in it, and it can change in any release:
+
+| Import                                | Standard          | What it does                                         |
+| ------------------------------------- | ----------------- | ---------------------------------------------------- |
+| `@cropskit/core/experimental/erc7715` | ERC-7715          | asks for permission to act for the user, with limits |
+| `@cropskit/core/experimental/erc7811` | ERC-7811          | asks the Wallet which assets the user owns           |
+| `@cropskit/core/experimental/erc7828` | ERC-7828 and 7930 | reads and writes addresses that name their chain     |
+| `@cropskit/core/experimental/erc7846` | ERC-7846          | connects and asks for Capabilities in one prompt     |
+
+Pin the exact version of `@cropskit/core` when you use one.
+
+You now have every way to connect and every case to handle. [Testing & Dev Wallet](/docs/learn/testing-and-dev-wallet) runs them all without an extension.

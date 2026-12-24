@@ -1,0 +1,277 @@
+---
+title: Connect Privy, Dynamic, thirdweb, Para, Safe & Base Account
+description: Add a vendor's login or wallet next to every other Wallet.
+---
+
+You end with the vendor in your connect dialog, next to the wallets that are installed. Connecting opens the vendor's window, and disconnecting logs the user out of the vendor too.
+
+This guide builds on [Session Adapters](/docs/learn/session-adapters). You need a working [quick start](/docs/quick-start/nextjs).
+
+## What the four adapters share [#shared]
+
+Privy, Dynamic, thirdweb and Para are set up the same way:
+
+1. Call the adapter once, outside of any component.
+2. Put its `connector` in the `connectors` of the config.
+3. Render its `Provider` inside the vendor's own provider.
+
+[`<CropsKitSession />`](/docs/reference/react#CropsKitSession) restores the session on every page. A page that calls [`useWallet`](/docs/reference/react#useWallet), or renders [`<ConnectButton />`](/docs/reference/ui#ConnectButton), can leave it out.
+
+The adapters run in the browser only. A server that calls `cookieToInitialState` needs a config with the same `storage` and without the adapter.
+
+To rename an entry, pass `name`, such as `"Email or social"`.
+
+## Privy [#privy]
+
+```npm
+npm install @cropskit/privy @cropskit/core @cropskit/react @privy-io/react-auth
+```
+
+```tsx
+"use client";
+
+import { privyAdapter } from "@cropskit/privy";
+import { CropsKitSession } from "@cropskit/react";
+import { PrivyProvider } from "@privy-io/react-auth";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { createConfig, http, WagmiProvider } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+
+const privy = privyAdapter();
+const queryClient = new QueryClient();
+const config = createConfig({
+  chains: [mainnet, base],
+  connectors: [privy.connector],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [base.id]: http() },
+});
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <PrivyProvider
+      appId="YOUR_PRIVY_APP_ID"
+      config={{ embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } } }}
+    >
+      <WagmiProvider config={config} reconnectOnMount={false}>
+        <QueryClientProvider client={queryClient}>
+          <privy.Provider>
+            <CropsKitSession />
+            {children}
+          </privy.Provider>
+        </QueryClientProvider>
+      </WagmiProvider>
+    </PrivyProvider>
+  );
+}
+```
+
+- Set `createOnLogin`. Without it, a user who logs in by email has no wallet, and connecting fails.
+- If you set Privy's `supportedChains`, include every chain of the wagmi config.
+- Leave out `@privy-io/wagmi`. It replaces the connectors of your config.
+
+[`privyAdapter`](/docs/reference/privy#privyAdapter) has every option.
+
+## Dynamic [#dynamic]
+
+```npm
+npm install @cropskit/dynamic @cropskit/core @cropskit/react @dynamic-labs/sdk-react-core @dynamic-labs/ethereum
+```
+
+```tsx
+"use client";
+
+import { dynamicAdapter } from "@cropskit/dynamic";
+import { CropsKitSession } from "@cropskit/react";
+import { DynamicContextProvider } from "@dynamic-labs/sdk-react-core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { createConfig, http, WagmiProvider } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+
+const dynamic = dynamicAdapter();
+const queryClient = new QueryClient();
+const config = createConfig({
+  chains: [mainnet, base],
+  connectors: [dynamic.connector],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [base.id]: http() },
+});
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <DynamicContextProvider settings={{ environmentId: "YOUR_ENVIRONMENT_ID" }}>
+      <WagmiProvider config={config} reconnectOnMount={false}>
+        <QueryClientProvider client={queryClient}>
+          <dynamic.Provider>
+            <CropsKitSession />
+            {children}
+          </dynamic.Provider>
+        </QueryClientProvider>
+      </WagmiProvider>
+    </DynamicContextProvider>
+  );
+}
+```
+
+- Add `walletConnectors: [EthereumWalletConnectors]` from `@dynamic-labs/ethereum` to `settings`.
+- In Dynamic's dashboard, enable embedded wallets for Ethereum and every chain of the wagmi config.
+- Leave out `@dynamic-labs/wagmi-connector`. It takes over the config.
+
+[`dynamicAdapter`](/docs/reference/dynamic#dynamicAdapter) has every option.
+
+## thirdweb [#thirdweb]
+
+```npm
+npm install @cropskit/thirdweb @cropskit/core @cropskit/react thirdweb
+```
+
+```tsx
+"use client";
+
+import { thirdwebAdapter } from "@cropskit/thirdweb";
+import { CropsKitSession } from "@cropskit/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { createThirdwebClient } from "thirdweb";
+import { ThirdwebProvider } from "thirdweb/react";
+import { createConfig, http, WagmiProvider } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+
+const thirdweb = thirdwebAdapter({
+  client: createThirdwebClient({ clientId: "YOUR_CLIENT_ID" }),
+});
+const queryClient = new QueryClient();
+const config = createConfig({
+  chains: [mainnet, base],
+  connectors: [thirdweb.connector],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [base.id]: http() },
+});
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <ThirdwebProvider>
+      <WagmiProvider config={config} reconnectOnMount={false}>
+        <QueryClientProvider client={queryClient}>
+          <thirdweb.Provider>
+            <CropsKitSession />
+            {children}
+          </thirdweb.Provider>
+        </QueryClientProvider>
+      </WagmiProvider>
+    </ThirdwebProvider>
+  );
+}
+```
+
+- To offer only some logins, pass `connect: { wallets: [inAppWallet()] }`. The list shows the installed wallets by itself.
+- Leave out thirdweb's `<AutoConnect>`. The `Provider` renders it with the same options.
+- thirdweb's SDK reports each connection to `c.thirdweb.com`. Say so in your privacy policy.
+
+[`thirdwebAdapter`](/docs/reference/thirdweb#thirdwebAdapter) has every option.
+
+## Para [#para]
+
+```npm
+npm install @cropskit/para @cropskit/core @cropskit/react @getpara/react-sdk
+```
+
+```tsx
+"use client";
+
+import { paraAdapter } from "@cropskit/para";
+import { CropsKitSession } from "@cropskit/react";
+import { Environment, ParaProvider } from "@getpara/react-sdk";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { createConfig, http, WagmiProvider } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+
+const para = paraAdapter();
+const queryClient = new QueryClient();
+const config = createConfig({
+  chains: [mainnet, base],
+  connectors: [para.connector],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [base.id]: http() },
+});
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ParaProvider
+        paraClientConfig={{ apiKey: "YOUR_API_KEY", env: Environment.BETA }}
+        config={{ appName: "My app" }}
+      >
+        <WagmiProvider config={config} reconnectOnMount={false}>
+          <para.Provider>
+            <CropsKitSession />
+            {children}
+          </para.Provider>
+        </WagmiProvider>
+      </ParaProvider>
+    </QueryClientProvider>
+  );
+}
+```
+
+- Import `@getpara/react-sdk/styles.css` once, for Para's window.
+- Turn on EVM wallets for the API key in Para's developer portal.
+- Leave out `externalWalletConfig`. The list shows the installed wallets by itself.
+
+[`paraAdapter`](/docs/reference/para#paraAdapter) has every option.
+
+## Safe [#safe]
+
+[`safeWallet`](/docs/reference/safe#safeWallet) connects by itself when your app is open in Safe. Anywhere else it stays out of the list.
+
+```npm
+npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-global/safe-apps-provider
+```
+
+```ts
+import { safeWallet } from "@cropskit/safe";
+import { createConfig, http } from "wagmi";
+import { mainnet } from "wagmi/chains";
+
+export const config = createConfig({
+  chains: [mainnet],
+  connectors: [safeWallet()],
+  ssr: true,
+  transports: { [mainnet.id]: http() },
+});
+```
+
+- Safe opens your app in an iframe. Serve `manifest.json` with CORS headers, and do not forbid framing by `https://app.safe.global`.
+- For a self-hosted Safe, list its origin and Safe's own in `allowedDomains`.
+- After a disconnect, offer a button that connects the connector with `id: "safe"`. It is not in the list.
+
+To connect a Safe to an app outside of Safe, use [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
+
+## Base Account [#base-account]
+
+```npm
+npm install @cropskit/base-account @cropskit/core @base-org/account
+```
+
+```ts
+import { baseAccountWallet } from "@cropskit/base-account";
+import { createConfig, http } from "wagmi";
+import { base, mainnet } from "wagmi/chains";
+
+export const config = createConfig({
+  chains: [base, mainnet],
+  connectors: [baseAccountWallet({ appName: "My app" })],
+  ssr: true,
+  transports: { [base.id]: http(), [mainnet.id]: http() },
+});
+```
+
+Do not send the header `Cross-Origin-Opener-Policy: same-origin`. Base Account's window cannot answer the page then.
+
+[`baseAccountWallet`](/docs/reference/base-account#baseAccountWallet) has every option.
+
+## Check the setup [#check]
+
+Connect with the vendor, reload, and disconnect. After the reload the user is still connected. After the disconnect, the vendor asks for a login again.

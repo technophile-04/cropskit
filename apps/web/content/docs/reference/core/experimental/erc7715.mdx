@@ -1,0 +1,71 @@
+---
+title: "@cropskit/core/experimental/erc7715"
+description: Execution permissions. A draft that can change in any release.
+package: "@cropskit/core/experimental/erc7715"
+---
+
+ERC-7715 is a draft. This entry point can change or go away in any release.
+
+### `requestExecutionPermissions` [#requestExecutionPermissions]
+
+```ts signature
+function requestExecutionPermissions(
+  config: Config,
+  request: {
+    permissions: readonly ExecutionPermissionRequest[];
+    connector?: Connector;
+  },
+): Promise<GrantedExecutionPermission[]>;
+```
+
+Asks the user to let another account act for theirs, within limits.
+
+- `permissions`: what to ask for.
+- `connector`: defaults to the current Wallet.
+
+It rejects with a `CropsKitError`. The code is `E_METHOD_UNSUPPORTED` when the Wallet does not know the standard.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `ExecutionPermissionRequest` [#ExecutionPermissionRequest]
+
+```ts signature
+type ExecutionPermissionRequest = {
+  chainId: number;
+  from?: Address;
+  to: Address;
+  permission: Typed & { isAdjustmentAllowed: boolean };
+  rules?: readonly Typed[];
+};
+type Typed = { type: string; data: Record<string, unknown> };
+```
+
+One permission to ask for.
+
+- `from`: the account that grants it. Without it, the user chooses.
+- `to`: the account that may use it, such as a session key of the app.
+- `permission`: what `to` may do, and whether the user may change how much. Each `type` has an ERC that defines its `data`.
+- `rules`: the limits, such as an `expiry`.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `GrantedExecutionPermission` [#GrantedExecutionPermission]
+
+```ts signature
+type GrantedExecutionPermission = ExecutionPermissionRequest & {
+  context: Hex;
+  dependencies: readonly {
+    factory: Address;
+    factoryData: Hex;
+  }[];
+  delegationManager: Address;
+};
+```
+
+What the user granted. It can differ from the request, so read the amounts and rules from here.
+
+- `context`: whoever has this and the key of `to` can use the permission. Keep it secret.
+- `dependencies`: the accounts to deploy first.
+- `delegationManager`: the contract that redeems the permission (ERC-7710).
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).

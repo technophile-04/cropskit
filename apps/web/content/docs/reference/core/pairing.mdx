@@ -1,0 +1,137 @@
+---
+title: "@cropskit/core/pairing"
+description: Reach a Wallet on another device, and draw its code.
+package: "@cropskit/core/pairing"
+---
+
+`@cropskit/walletconnect` is a Pairing Transport that is ready to use. The types here are for writing another one.
+
+## Pairing [#pairing]
+
+### `pairingConnector` [#pairingConnector]
+
+```ts signature
+function pairingConnector(
+  options: PairingConnectorOptions,
+): CreateConnectorFn<EIP1193Provider | undefined>;
+```
+
+Turns a Pairing Transport into a wagmi connector.
+
+The connector reports each pairing URI as a `display_uri` message. It leaves the transport alone until the user connects or has a session to restore. Its `disconnect` calls off a pairing that nobody has answered, and so does connecting again.
+
+Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+
+### `PairingConnectorOptions` [#PairingConnectorOptions]
+
+```ts signature
+type PairingConnectorOptions = {
+  transport: PairingTransport;
+  name: string;
+  icon?: string;
+};
+```
+
+Options of `pairingConnector`.
+
+- `transport`: the Pairing Transport.
+- `name`: the name in the list.
+- `icon`: a URL or a data URI.
+
+Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+
+### `PairingTransport` [#PairingTransport]
+
+```ts signature
+type PairingTransport = {
+  id: string;
+  warm?(): void;
+  connect(options: { onUri: (uri: string) => void; signal: AbortSignal }): Promise<EIP1193Provider>;
+  restore?(): Promise<EIP1193Provider | null>;
+  disconnect?(): Promise<void>;
+};
+```
+
+A channel to a Wallet on another device. Creating one must not start anything.
+
+- `id`: becomes the id of the connector. Keep it the same between releases.
+- `connect`: pairs with a Wallet. Pass each code to show to `onUri`. Reject with a `TimeoutError` when the code expires. When `signal` aborts, make the code useless.
+- `restore`: reopens the session of an earlier visit without any UI, or resolves to `null`.
+- `disconnect`: ends the session on both sides.
+- `warm`: gets ready for `connect`, such as by loading an SDK. It shows no UI, contacts no relay and stays quiet when it fails.
+
+The Conformance Suite needs `restore` and `disconnect`.
+
+Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+
+### `warmUp` [#warmUp]
+
+```ts signature
+function warmUp(connector: object): void;
+```
+
+Lets a pairing connector get ready before the user picks it. Call it when the user points at its button or focuses it, never on page load.
+
+- `connector`: any connector. One that does not pair ignores the call.
+
+Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+
+## Codes [#codes]
+
+### `encodeQr` [#encodeQr]
+
+```ts signature
+function encodeQr(
+  text: string,
+  options?: {
+    ecc?: QrErrorCorrection;
+  },
+): QrMatrix;
+```
+
+Encodes text as a QR code, in the smallest version that holds it. It throws a `RangeError` when no version is large enough.
+
+- `ecc`: how much damage the code survives. Defaults to `"M"`, which suits a screen.
+
+Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+
+### `renderQrSvg` [#renderQrSvg]
+
+```ts signature
+function renderQrSvg(
+  matrix: QrMatrix,
+  options?: {
+    isRounded?: boolean;
+    hasHole?: boolean;
+  },
+): string;
+```
+
+Draws a QR code as an SVG that scales to its container. It is black on white with a border of four modules. Do not invert it.
+
+- `isRounded`: draws dots and round corners instead of squares.
+- `hasHole`: leaves the middle empty for a logo.
+
+The SVG has no label. Label it, or hide it from assistive technology.
+
+Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+
+### `QrMatrix` [#QrMatrix]
+
+```ts signature
+type QrMatrix = readonly (readonly boolean[])[];
+```
+
+A QR code as rows of modules, where `true` is dark. The border is not included.
+
+Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+
+### `QrErrorCorrection` [#QrErrorCorrection]
+
+```ts signature
+type QrErrorCorrection = "L" | "M";
+```
+
+How much of a code can be lost before it no longer scans: about 7% at `"L"`, 15% at `"M"`.
+
+Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).

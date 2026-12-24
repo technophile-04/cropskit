@@ -1,0 +1,79 @@
+---
+title: "@cropskit/dev/local-node"
+description: Drive Anvil or Hardhat from code.
+package: "@cropskit/dev/local-node"
+---
+
+In a terminal, use [`cropskit dev`](/docs/reference/cli#local-chain).
+
+### `connectLocalNode` [#connectLocalNode]
+
+```ts signature
+function connectLocalNode(request: JsonRpcRequest): Promise<LocalNode>;
+```
+
+Finds out whether Anvil or Hardhat answers, and returns the methods of that node. It rejects with a `LocalNodeError` if it is neither.
+
+```ts
+import { connectLocalNode } from "@cropskit/dev/local-node";
+import { createClient, http, parseEther } from "viem";
+import { foundry } from "viem/chains";
+
+export async function fund(address: string): Promise<void> {
+  const client = createClient({ chain: foundry, transport: http() });
+  const node = await connectLocalNode((request) => client.request(request as never));
+  await node.setBalance(address, parseEther("10"));
+}
+```
+
+Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `LocalNode` [#LocalNode]
+
+```ts signature
+type LocalNode = {
+  kind: "anvil" | "hardhat";
+  setBalance(address: string, wei: bigint): Promise<void>;
+  impersonate(address: string): Promise<void>;
+  stopImpersonating(address: string): Promise<void>;
+  reset(): Promise<void>;
+};
+```
+
+A local chain, and what only a local chain can do.
+
+- `setBalance`: sets the balance of an account, in wei.
+- `impersonate`: lets anyone send transactions from this account without its key.
+- `stopImpersonating`: ends that.
+- `reset`: takes the chain back to how it started. A fork stays a fork of the same block.
+
+Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `LocalNodeError` [#LocalNodeError]
+
+```ts signature
+class LocalNodeError extends Error {
+  override readonly name: "LocalNodeError";
+  readonly code: "E_NOT_LOCAL_NODE" | "E_RESET_UNSUPPORTED";
+  readonly remediation: string;
+  constructor(
+    code: "E_NOT_LOCAL_NODE" | "E_RESET_UNSUPPORTED",
+    message: string,
+    options?: ErrorOptions,
+  );
+}
+```
+
+Why the node could not do it. `E_NOT_LOCAL_NODE` means that it is neither Anvil nor Hardhat. `E_RESET_UNSUPPORTED` means that this node cannot start over.
+
+Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `JsonRpcRequest` [#JsonRpcRequest]
+
+```ts signature
+type JsonRpcRequest = (request: { method: string; params?: unknown[] }) => Promise<unknown>;
+```
+
+Sends one JSON-RPC request. It rejects with a numeric `code` when the node answers with an error.
+
+Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).

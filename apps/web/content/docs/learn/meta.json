@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "why-cropskit",
+    "wallets-and-discovery",
+    "connection-flow",
+    "pairing-and-mobile",
+    "session-adapters",
+    "capabilities-and-siwe",
+    "testing-and-dev-wallet"
+  ]
+}

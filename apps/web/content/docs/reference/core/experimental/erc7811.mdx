@@ -1,0 +1,100 @@
+---
+title: "@cropskit/core/experimental/erc7811"
+description: The assets that a Wallet knows about. A draft that can change in any release.
+package: "@cropskit/core/experimental/erc7811"
+---
+
+ERC-7811 is a draft. This entry point can change or go away in any release.
+
+### `getWalletAssets` [#getWalletAssets]
+
+```ts signature
+function getWalletAssets(
+  config: Config,
+  options?: Omit<CapabilityScope, "chainId"> & AssetFilter,
+): Promise<WalletAsset[]>;
+```
+
+Asks the Wallet what the user owns. A Wallet can know more than one chain does, such as what the user could move here from another chain.
+
+It rejects with a `CropsKitError`. On `E_METHOD_UNSUPPORTED`, read the balances from the chain.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `AssetFilter` [#AssetFilter]
+
+```ts signature
+type AssetFilter =
+  | {
+      assets: readonly AssetId[];
+    }
+  | {
+      assets?: never;
+      chainIds?: readonly number[];
+      types?: readonly string[];
+    };
+```
+
+Which assets to ask about. Without a filter the Wallet tells everything that the user owns, so ask for the exact `assets` when you know them.
+
+- `chainIds`: defaults to the chain of the Wallet.
+- `types`: such as `["native", "erc20"]`. Defaults to every type.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `AssetId` [#AssetId]
+
+```ts signature
+type AssetId = {
+  chainId: number;
+  address: Address | "native";
+  type: string;
+};
+```
+
+One asset. `type` is `"native"`, `"erc20"`, `"erc721"`, or one from another ERC.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `WalletAsset` [#WalletAsset]
+
+```ts signature
+type WalletAsset = {
+  chainId: number;
+  balance: bigint;
+} & (
+  | {
+      type: "native";
+      address: "native";
+    }
+  | {
+      type: "erc20";
+      address: Address;
+      metadata: {
+        name: string;
+        symbol: string;
+        decimals: number;
+      };
+    }
+  | {
+      type: "erc721";
+      address: Address;
+      metadata: {
+        name: string;
+        symbol: string;
+        tokenId: Hex;
+        tokenURI?: string;
+      };
+    }
+  | {
+      type: "other";
+      reportedType: string;
+      address: Address | "native";
+      metadata: unknown;
+    }
+);
+```
+
+One asset that the user owns. `balance` is in the smallest unit. An asset of a type that cropskit does not know is `"other"`, and `reportedType` has its name.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).

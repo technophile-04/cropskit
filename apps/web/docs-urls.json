@@ -1,0 +1,449 @@
+{
+  "/docs": [
+    "agents",
+    "sections",
+    "start"
+  ],
+  "/docs/guides/benchmarks": [
+    "losses",
+    "method",
+    "numbers",
+    "run"
+  ],
+  "/docs/guides/connect-vendor-wallets": [
+    "base-account",
+    "check",
+    "dynamic",
+    "para",
+    "privy",
+    "safe",
+    "shared",
+    "thirdweb"
+  ],
+  "/docs/guides/customize-ui": [
+    "dark",
+    "markup",
+    "result",
+    "section",
+    "slots",
+    "tailwind",
+    "three"
+  ],
+  "/docs/guides/migrate-from-rainbowkit": [
+    "components",
+    "inventory",
+    "packages",
+    "prove",
+    "providers",
+    "result",
+    "wagmi"
+  ],
+  "/docs/guides/run-agent-and-hostile-wallet-tests": [
+    "agent",
+    "config",
+    "conformance",
+    "install",
+    "run",
+    "tests"
+  ],
+  "/docs/guides/sign-in-with-ethereum": [
+    "adapter",
+    "dialog",
+    "failures",
+    "server",
+    "session"
+  ],
+  "/docs/learn/capabilities-and-siwe": [
+    "atomic-batches",
+    "capability",
+    "delegation",
+    "experimental-extension",
+    "paymasters",
+    "siwe",
+    "siwe-server"
+  ],
+  "/docs/learn/connection-flow": [
+    "components",
+    "connect-dialog",
+    "connection-attempt",
+    "disconnect",
+    "errors",
+    "network",
+    "restore",
+    "wallet-state"
+  ],
+  "/docs/learn/pairing-and-mobile": [
+    "deep-link-catalog",
+    "pairing-transport",
+    "qr",
+    "walletconnect"
+  ],
+  "/docs/learn/session-adapters": [
+    "adapters",
+    "safe-and-base-account",
+    "session-connector",
+    "wallet-session"
+  ],
+  "/docs/learn/testing-and-dev-wallet": [
+    "cli",
+    "conformance-suite",
+    "dev-wallet",
+    "hostile-wallet",
+    "scripted-wallets"
+  ],
+  "/docs/learn/wallets-and-discovery": [
+    "discovery",
+    "wallet",
+    "wallet-metadata"
+  ],
+  "/docs/learn/why-cropskit": [
+    "hard-cases",
+    "one-store",
+    "pick-what-you-use",
+    "quiet",
+    "scope"
+  ],
+  "/docs/quick-start/nextjs": [
+    "button",
+    "check",
+    "config",
+    "install",
+    "layout",
+    "next",
+    "providers"
+  ],
+  "/docs/quick-start/shadcn": [
+    "add",
+    "app",
+    "edit",
+    "next"
+  ],
+  "/docs/quick-start/tanstack-start": [
+    "button",
+    "check",
+    "config",
+    "install",
+    "next",
+    "root"
+  ],
+  "/docs/quick-start/vite": [
+    "app",
+    "check",
+    "install",
+    "next"
+  ],
+  "/docs/reference/base-account": [
+    "BaseAccountWalletOptions",
+    "baseAccountWallet"
+  ],
+  "/docs/reference/base-account/experimental": [
+    "ConnectCapabilities"
+  ],
+  "/docs/reference/cli": [
+    "add",
+    "dev-accounts",
+    "dev-fund",
+    "dev-impersonate",
+    "dev-reset",
+    "dev-status",
+    "doctor",
+    "failures",
+    "findings",
+    "flags",
+    "local-chain",
+    "output"
+  ],
+  "/docs/reference/core": [
+    "ConnectAttempt",
+    "ConnectEvent",
+    "CoreEnv",
+    "RestoreOptions",
+    "RestoreResult",
+    "SessionFailure",
+    "SessionOptions",
+    "WalletState",
+    "connection-attempt",
+    "disconnectWallet",
+    "projectWalletState",
+    "restoreSession",
+    "session",
+    "transition",
+    "wallet-state"
+  ],
+  "/docs/reference/core/capabilities": [
+    "AccountDelegation",
+    "AtomicStatus",
+    "Capabilities",
+    "CapabilityScope",
+    "SendAtomicCallsParameters",
+    "batches",
+    "capabilities",
+    "delegation",
+    "getAccountDelegation",
+    "getAtomicStatus",
+    "getMergedCapabilities",
+    "hasPaymasterService",
+    "sendAtomicCalls"
+  ],
+  "/docs/reference/core/config": [
+    "CropsKitError",
+    "CropsKitErrorCode",
+    "CropsKitErrorJson",
+    "ERROR_CODES",
+    "ResolvedWalletMeta",
+    "VERSION",
+    "WalletMeta",
+    "errors",
+    "getWalletMeta",
+    "list",
+    "normalizeError",
+    "orderWallets",
+    "wallet",
+    "wallet-metadata"
+  ],
+  "/docs/reference/core/errors": [
+    "E_ATOMIC_UNSUPPORTED",
+    "E_CONNECTOR_NOT_FOUND",
+    "E_CONNECT_TIMEOUT",
+    "E_DISCONNECT_FAILED",
+    "E_INTERNAL",
+    "E_METHOD_UNSUPPORTED",
+    "E_PAIRING_CANCELLED",
+    "E_PAIRING_DOMAIN_NOT_ALLOWED",
+    "E_PAIRING_EXPIRED",
+    "E_PAIRING_PROJECT_INVALID",
+    "E_PAIRING_RELAY_UNREACHABLE",
+    "E_PROVIDER_UNAVAILABLE",
+    "E_RECONNECT_TIMEOUT",
+    "E_SESSION_EXPIRED",
+    "E_SESSION_RESTORE_FAILED",
+    "E_SIGN_IN_FAILED",
+    "E_STORAGE_UNAVAILABLE",
+    "E_UNSUPPORTED_CHAIN",
+    "E_UPGRADE_REJECTED",
+    "E_USER_REJECTED",
+    "E_WALLET_LOCKED"
+  ],
+  "/docs/reference/core/experimental/erc7715": [
+    "ExecutionPermissionRequest",
+    "GrantedExecutionPermission",
+    "requestExecutionPermissions"
+  ],
+  "/docs/reference/core/experimental/erc7811": [
+    "AssetFilter",
+    "AssetId",
+    "WalletAsset",
+    "getWalletAssets"
+  ],
+  "/docs/reference/core/experimental/erc7828": [
+    "DecodedInteropAddress",
+    "ParsedInteropAddress",
+    "bytes",
+    "decodeInteropAddress",
+    "encodeInteropAddress",
+    "formatInteropAddress",
+    "getInteropChecksum",
+    "parseInteropAddress",
+    "text"
+  ],
+  "/docs/reference/core/experimental/erc7846": [
+    "WalletConnectResult",
+    "walletConnectWithCapabilities"
+  ],
+  "/docs/reference/core/pairing": [
+    "PairingConnectorOptions",
+    "PairingTransport",
+    "QrErrorCorrection",
+    "QrMatrix",
+    "codes",
+    "encodeQr",
+    "pairing",
+    "pairingConnector",
+    "renderQrSvg",
+    "warmUp"
+  ],
+  "/docs/reference/core/session": [
+    "SessionConnectorOptions",
+    "ViemClientToEip1193Options",
+    "WalletSession",
+    "sessionConnector",
+    "viemClientToEip1193"
+  ],
+  "/docs/reference/core/siwe": [
+    "BetterAuthSiweClient",
+    "SiweAdapter",
+    "SiwePayload",
+    "SiweRefusal",
+    "SiweRequest",
+    "SiweVerification",
+    "VerifySiweParameters",
+    "betterAuthSiweAdapter",
+    "browser",
+    "server",
+    "verifySiwePayload"
+  ],
+  "/docs/reference/dev": [
+    "DevKeyOptions",
+    "DevWalletOptions",
+    "DevWalletWarning",
+    "clearDevWallet",
+    "dev-wallet",
+    "devWallet",
+    "exportDevPrivateKey",
+    "getDevPrivateKey",
+    "getDevWalletWarning",
+    "key",
+    "setDevPrivateKey"
+  ],
+  "/docs/reference/dev/local-node": [
+    "JsonRpcRequest",
+    "LocalNode",
+    "LocalNodeError",
+    "connectLocalNode"
+  ],
+  "/docs/reference/dynamic": [
+    "DynamicAdapter",
+    "DynamicAdapterOptions",
+    "dynamicAdapter"
+  ],
+  "/docs/reference/para": [
+    "ParaAdapter",
+    "ParaAdapterOptions",
+    "paraAdapter"
+  ],
+  "/docs/reference/privy": [
+    "PrivyAdapter",
+    "PrivyAdapterOptions",
+    "privyAdapter"
+  ],
+  "/docs/reference/react": [
+    "ConnectDialog",
+    "ConnectDialogOptions",
+    "ConnectFlow",
+    "ConnectFlowOptions",
+    "ConnectView",
+    "CropsKitSession",
+    "MobileLink",
+    "MobileWallet",
+    "WalletGroup",
+    "WalletOption",
+    "connection-attempt",
+    "dialog",
+    "list",
+    "useConnectDialog",
+    "useConnectFlow",
+    "useDisconnectWallet",
+    "useWallet",
+    "useWallets",
+    "wallet"
+  ],
+  "/docs/reference/react/capabilities": [
+    "AtomicCalls",
+    "AtomicCallsOptions",
+    "BatchState",
+    "CapabilitiesState",
+    "DelegationState",
+    "useAtomicCalls",
+    "useCapabilities",
+    "useDelegation"
+  ],
+  "/docs/reference/react/config": [
+    "SessionHandle",
+    "createSessionHandle"
+  ],
+  "/docs/reference/react/session": [
+    "HookSession",
+    "HookSessionOptions",
+    "HookState",
+    "VendorProvider",
+    "createHookSession"
+  ],
+  "/docs/reference/react/siwe": [
+    "SignInOptions",
+    "Siwe",
+    "SiweState",
+    "useSiwe"
+  ],
+  "/docs/reference/safe": [
+    "SafeWalletOptions",
+    "safeWallet"
+  ],
+  "/docs/reference/testing": [
+    "MockWallet",
+    "MockWalletOptions",
+    "delayedDiscoveryWallet",
+    "eip5792Wallet",
+    "hostile-wallets",
+    "hungAuthorizedWallet",
+    "lockedWallet",
+    "mock",
+    "mockWallet",
+    "rejectingWallet",
+    "wrongChainWallet"
+  ],
+  "/docs/reference/testing/conformance": [
+    "ConformanceAdapter",
+    "ConformanceScenario",
+    "runAdapterConformanceSuite"
+  ],
+  "/docs/reference/thirdweb": [
+    "ThirdwebAdapter",
+    "ThirdwebAdapterOptions",
+    "thirdwebAdapter"
+  ],
+  "/docs/reference/ui": [
+    "AccountPopover",
+    "AccountPopoverProps",
+    "Blockie",
+    "ConnectButton",
+    "ConnectButtonProps",
+    "ConnectModal",
+    "ConnectModalProps",
+    "NetworkSwitcher",
+    "NetworkSwitcherProps",
+    "account",
+    "connect",
+    "network"
+  ],
+  "/docs/reference/ui/siwe": [
+    "SiweVerifyStep",
+    "SiweVerifyStepProps"
+  ],
+  "/docs/reference/ui/styles": [
+    "attributes",
+    "color-scheme",
+    "layer",
+    "variables"
+  ],
+  "/docs/reference/walletconnect": [
+    "AppMetadata",
+    "WalletConnectOptions",
+    "WalletConnectTransportOptions",
+    "walletConnectTransport",
+    "walletConnectWallet"
+  ],
+  "/docs/reference/walletconnect/catalog": [
+    "DeepLinkPlatform",
+    "DeepLinkWallet",
+    "ambire",
+    "base",
+    "buildDeepLinkHref",
+    "defineDeepLinkWallet",
+    "family",
+    "getInstallUrl",
+    "imToken",
+    "ledger",
+    "links",
+    "metaMask",
+    "okx",
+    "oneInch",
+    "phantom",
+    "rabby",
+    "rainbow",
+    "safe",
+    "trust",
+    "uniswap",
+    "wallets",
+    "zerion"
+  ]
+}

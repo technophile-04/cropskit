@@ -1,0 +1,159 @@
+---
+title: "@cropskit/react/capabilities"
+description: Hooks for Capabilities, atomic batches and delegated accounts.
+package: "@cropskit/react/capabilities"
+---
+
+### `useCapabilities` [#useCapabilities]
+
+```ts signature
+function useCapabilities(options?: { chainId?: number }): CapabilitiesState;
+```
+
+Asks the connected Wallet for its Capabilities on a chain. It opens no prompt.
+
+- `chainId`: defaults to the chain of the Wallet.
+
+It asks again when the account, the chain or the Wallet changes. It never shows an answer that was about another one.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+### `CapabilitiesState` [#CapabilitiesState]
+
+```ts signature
+type CapabilitiesState =
+  | {
+      status: "disconnected";
+    }
+  | {
+      status: "loading";
+    }
+  | {
+      status: "failed";
+      error: CropsKitError;
+    }
+  | {
+      status: "ready";
+      atomic: AtomicStatus;
+      hasPaymaster: boolean;
+      capabilities: Capabilities;
+    };
+```
+
+What `useCapabilities` returns.
+
+- `atomic`: whether the Wallet can run calls as one.
+- `hasPaymaster`: whether the app can pay for gas.
+- `capabilities`: everything that the Wallet reported.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+### `useAtomicCalls` [#useAtomicCalls]
+
+```ts signature
+function useAtomicCalls(options?: AtomicCallsOptions): AtomicCalls;
+```
+
+Sends calls that all succeed or all have no effect.
+
+The batch fails with `E_ATOMIC_UNSUPPORTED` when the Wallet cannot promise that. It fails with `E_CONNECT_TIMEOUT` when the Wallet says nothing. A user who approves after that still sends it, and it becomes `sent`.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `AtomicCallsOptions` [#AtomicCallsOptions]
+
+```ts signature
+type AtomicCallsOptions = {
+  timeoutMs?: number | undefined;
+};
+```
+
+Options of `useAtomicCalls`.
+
+- `timeoutMs`: when to give up on the Wallet. Defaults to 5 minutes.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `AtomicCalls` [#AtomicCalls]
+
+```ts signature
+type AtomicCalls = {
+  batch: BatchState;
+  send: <const Calls extends readonly unknown[]>(
+    parameters: SendAtomicCallsParameters<Calls>,
+  ) => void;
+  reset: () => void;
+};
+```
+
+What `useAtomicCalls` returns.
+
+- `batch`: where the batch is.
+- `send`: asks the Wallet to run the calls. It does nothing while another batch is `pending`.
+- `reset`: stops waiting, or dismisses the outcome.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `BatchState` [#BatchState]
+
+```ts signature
+type BatchState =
+  | {
+      status: "idle";
+    }
+  | {
+      status: "pending";
+    }
+  | {
+      status: "sent";
+      id: string;
+    }
+  | {
+      status: "failed";
+      error: CropsKitError;
+    };
+```
+
+Where a batch is. The `id` of a `sent` one is for wagmi's `useWaitForCallsStatus`. It says when the calls are on the chain.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `useDelegation` [#useDelegation]
+
+```ts signature
+function useDelegation(options?: { chainId?: number }): DelegationState;
+```
+
+Reads whether the connected account delegated to a contract on a chain.
+
+- `chainId`: defaults to the chain of the Wallet.
+
+Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+
+### `DelegationState` [#DelegationState]
+
+```ts signature
+type DelegationState =
+  | {
+      status: "disconnected";
+    }
+  | {
+      status: "loading";
+    }
+  | {
+      status: "failed";
+      error: CropsKitError;
+    }
+  | {
+      status: "ready";
+      delegation: AccountDelegation;
+      atomic: AtomicStatus | undefined;
+    };
+```
+
+What `useDelegation` returns.
+
+- `delegation`: what kind of account it is.
+- `atomic`: `"ready"` when the Wallet offers to upgrade the account on the first atomic batch. It is `undefined` until the Wallet says.
+
+Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).

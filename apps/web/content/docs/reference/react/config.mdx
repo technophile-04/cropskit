@@ -1,0 +1,44 @@
+---
+title: "@cropskit/react/config"
+description: The part of the React package that a server can import.
+package: "@cropskit/react/config"
+---
+
+Import from here in wagmi config files and in server code. This entry point has no hooks.
+
+### `createSessionHandle` [#createSessionHandle]
+
+```ts signature
+function createSessionHandle<T>(): SessionHandle<T>;
+```
+
+Makes a handle that carries what a hook returns to code that cannot call hooks, such as a connector.
+
+For a vendor's login, use `createHookSession`, which is built for that.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `SessionHandle` [#SessionHandle]
+
+```ts signature
+type SessionHandle<T> = {
+  set: (value: T) => void;
+  until: {
+    <Match extends T>(
+      matches: (value: T) => value is Match,
+      options?: UntilOptions,
+    ): Promise<Match>;
+    (matches: (value: T) => boolean, options?: UntilOptions): Promise<T>;
+  };
+  subscribe: (listener: (value: T) => void) => () => void;
+};
+type UntilOptions = { signal?: AbortSignal | undefined };
+```
+
+What `createSessionHandle` returns.
+
+- `set`: call it from an effect, each time the hook returns something new.
+- `until`: resolves with the current value if it matches, or with the next one that does. That can take forever, so pass a `signal`.
+- `subscribe`: reports every later value, and not the current one. It returns a function that stops it.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).

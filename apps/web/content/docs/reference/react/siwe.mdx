@@ -1,0 +1,85 @@
+---
+title: "@cropskit/react/siwe"
+description: Sign the connected user in to your server.
+package: "@cropskit/react/siwe"
+---
+
+### `useSiwe` [#useSiwe]
+
+```ts signature
+function useSiwe(adapter: SiweAdapter): Siwe;
+```
+
+Signs the user in, and tells whether they are signed in.
+
+- `adapter`: how to reach your server. Components that pass the same one share a session, so create it once, outside of them.
+
+An attempt ends when the user changes account or chain, or disconnects. The session ends when they change account or disconnect, on the server too.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+
+### `Siwe` [#Siwe]
+
+```ts signature
+type Siwe = {
+  session: SiweState;
+  signIn: (options?: SignInOptions) => void;
+  cancel: () => void;
+  signOut: () => void;
+};
+```
+
+What `useSiwe` returns.
+
+- `session`: whether the user is signed in.
+- `signIn`: does nothing while the user is signing in, or is signed in already.
+- `cancel`: stops waiting, or dismisses a failure.
+- `signOut`: ends the session.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+
+### `SiweState` [#SiweState]
+
+```ts signature
+type SiweState =
+  | {
+      status: "loading";
+    }
+  | {
+      status: "disconnected";
+    }
+  | {
+      status: "signed-out";
+    }
+  | {
+      status: "signing";
+    }
+  | {
+      status: "failed";
+      error: CropsKitError;
+    }
+  | {
+      status: "signed-in";
+      address: Address;
+    };
+```
+
+Whether the connected account is signed in. It is `loading` until the server has said whose session it has.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+
+### `SignInOptions` [#SignInOptions]
+
+```ts signature
+type SignInOptions = {
+  connector?: Connector;
+  statement?: string;
+};
+```
+
+Options of `signIn`.
+
+- `connector`: a Wallet to connect first. One that knows ERC-7846 connects and signs in with one prompt. Any other asks twice. A Wallet that shows a code has to be connected before.
+- `statement`: a line for the user to read in the Wallet.
+
+Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).

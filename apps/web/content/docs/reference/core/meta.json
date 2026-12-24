@@ -1,0 +1,1 @@
+{ "pages": ["config", "errors", "pairing", "session", "capabilities", "siwe", "experimental"] }

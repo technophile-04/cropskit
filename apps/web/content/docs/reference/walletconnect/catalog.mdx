@@ -1,0 +1,199 @@
+---
+title: "@cropskit/walletconnect/catalog"
+description: Links that open wallet apps to pair.
+package: "@cropskit/walletconnect/catalog"
+---
+
+This entry point never touches the network. Each wallet has its icon as a data URI. Import the ones that you show by name, and bundlers drop the rest.
+
+## Links [#links]
+
+### `buildDeepLinkHref` [#buildDeepLinkHref]
+
+```ts signature
+function buildDeepLinkHref(
+  wallet: DeepLinkWallet,
+  uri: string,
+  platform: DeepLinkPlatform,
+): string | undefined;
+```
+
+Returns the address that opens `wallet` to pair with `uri`, or `undefined` if it has none on `platform`. Leave out a wallet that has none.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `getInstallUrl` [#getInstallUrl]
+
+```ts signature
+function getInstallUrl(wallet: DeepLinkWallet, platform: DeepLinkPlatform): string | undefined;
+```
+
+Returns where to install `wallet` on `platform`, or `undefined`. Show it when the page is still in front about two seconds after the tap.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `defineDeepLinkWallet` [#defineDeepLinkWallet]
+
+```ts signature
+function defineDeepLinkWallet(entry: DeepLinkWallet): DeepLinkWallet;
+```
+
+Describes an app that the catalog lacks. It has to open a `wc:` URI.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `DeepLinkWallet` [#DeepLinkWallet]
+
+```ts signature
+type DeepLinkWallet = {
+  id: string;
+  name: string;
+  icon?: string;
+  link: string;
+  desktopLink?: string;
+  appStoreId?: string;
+  playStoreId?: string;
+  website?: string;
+};
+```
+
+An app in the catalog.
+
+- `link`: what opens the app to pair, without the query, such as `https://wallet.example/wc`.
+- `desktopLink`: the same for a computer.
+- `icon`: a URL or a data URI.
+- `appStoreId`, `playStoreId`, `website`: where to install it.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `DeepLinkPlatform` [#DeepLinkPlatform]
+
+```ts signature
+type DeepLinkPlatform = "ios" | "android" | "desktop";
+```
+
+Where a wallet runs. `"ios"` covers the iPhone and the iPad.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+## Wallets [#wallets]
+
+### `ambire` [#ambire]
+
+```ts signature
+const ambire: DeepLinkWallet;
+```
+
+Ambire. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `base` [#base]
+
+```ts signature
+const base: DeepLinkWallet;
+```
+
+Base, formerly Coinbase Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `family` [#family]
+
+```ts signature
+const family: DeepLinkWallet;
+```
+
+Family, for the iPhone only. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `imToken` [#imToken]
+
+```ts signature
+const imToken: DeepLinkWallet;
+```
+
+imToken. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `ledger` [#ledger]
+
+```ts signature
+const ledger: DeepLinkWallet;
+```
+
+Ledger. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `metaMask` [#metaMask]
+
+```ts signature
+const metaMask: DeepLinkWallet;
+```
+
+MetaMask. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `okx` [#okx]
+
+```ts signature
+const okx: DeepLinkWallet;
+```
+
+OKX Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `oneInch` [#oneInch]
+
+```ts signature
+const oneInch: DeepLinkWallet;
+```
+
+1inch. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `phantom` [#phantom]
+
+```ts signature
+const phantom: DeepLinkWallet;
+```
+
+Phantom. Its link follows the common pattern. Phantom does not document one for WalletConnect. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `rabby` [#rabby]
+
+```ts signature
+const rabby: DeepLinkWallet;
+```
+
+Rabby. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `rainbow` [#rainbow]
+
+```ts signature
+const rainbow: DeepLinkWallet;
+```
+
+Rainbow. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `safe` [#safe]
+
+```ts signature
+const safe: DeepLinkWallet;
+```
+
+Safe. It connects a Safe to an app outside of Safe. For an app inside Safe, use `safeWallet`. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `trust` [#trust]
+
+```ts signature
+const trust: DeepLinkWallet;
+```
+
+Trust Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `uniswap` [#uniswap]
+
+```ts signature
+const uniswap: DeepLinkWallet;
+```
+
+Uniswap Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `zerion` [#zerion]
+
+```ts signature
+const zerion: DeepLinkWallet;
+```
+
+Zerion. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).

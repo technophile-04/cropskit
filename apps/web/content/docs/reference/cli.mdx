@@ -1,0 +1,151 @@
+---
+title: "@cropskit/cli"
+description: Every command, flag and code of the cropskit command.
+---
+
+The command checks an app, adds packages to it, and drives a local chain. It asks no questions.
+
+```sh
+npx @cropskit/cli doctor
+```
+
+Installed as a dev dependency, the command is `cropskit`.
+
+## `doctor` [#doctor]
+
+```sh
+cropskit doctor [--cwd <dir>] [--json]
+```
+
+Reads `package.json` and the source files of an app, and runs none of it. Each finding has a `code`, a `severity`, a `file`, a `message` and a `fix`. Only an `error` makes the command exit with 1.
+
+It judges what is plain to see. A config whose options come from another file passes. Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### Findings [#findings]
+
+| Code                    | Severity | What it found                                                                |
+| ----------------------- | -------- | ---------------------------------------------------------------------------- |
+| `D_PEER_MISSING`        | error    | wagmi, viem, React Query or React is not installed                           |
+| `D_PEER_VERSION`        | error    | one of them has another major version than cropskit needs                    |
+| `D_RECONNECT_ON_MOUNT`  | error    | a `WagmiProvider` without `reconnectOnMount={false}`                         |
+| `D_SSR_FLAG`            | error    | a `createConfig` without `ssr: true`                                         |
+| `D_EAGER_WALLETCONNECT` | error    | the WalletConnect SDK loads for every visitor                                |
+| `D_STYLES_MISSING`      | error    | `@cropskit/ui` without its stylesheet                                        |
+| `D_LEFTOVER_IMPORT`     | error    | an import of RainbowKit                                                      |
+| `D_LEFTOVER_PACKAGE`    | warning  | RainbowKit is still a dependency                                             |
+| `D_SERVER_IMPORT`       | warning  | a file that the server runs imports `@cropskit/core`, not its `config`       |
+| `D_DUPLICATE_INJECTED`  | warning  | two connectors for the same extension                                        |
+| `D_STYLES_OVERRIDDEN`   | warning  | a `*` rule outside every layer, which wins over the styles of `@cropskit/ui` |
+| `D_LAYER_ORDER`         | warning  | Tailwind without a place for the layer of `@cropskit/ui`                     |
+| `D_CSP_UNSAFE_INLINE`   | warning  | a Content Security Policy that runs every inline script                      |
+| `D_UNREADABLE`          | warning  | a file with a syntax error, which it could not check                         |
+
+## `add` [#add]
+
+```sh
+cropskit add <adapter|ui> [--dry-run] [--registry <address>] [--cwd <dir>] [--json]
+```
+
+Installs a package with the app's own package manager, and prints the code to wire it up. An app without wagmi also gets a config and providers.
+
+- The adapters are `walletconnect`, `privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` and `dev`.
+- `ui` installs `@cropskit/ui`. In an app with a `components.json` it runs `npx shadcn@latest add` instead, which copies the source into the app.
+
+Concept: [Take only what you use](/docs/learn/why-cropskit#pick-what-you-use).
+
+## Local chain [#local-chain]
+
+These commands work with Anvil and Hardhat. Balances are strings, in ETH.
+
+### `dev status` [#dev-status]
+
+```sh
+cropskit dev status [--address <address>]
+```
+
+Shows the node, its chain and its block. With `--address`, it shows the balance of that account too. Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `dev accounts` [#dev-accounts]
+
+```sh
+cropskit dev accounts
+```
+
+Lists the accounts that the node can send for. Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `dev fund` [#dev-fund]
+
+```sh
+cropskit dev fund --address <address> [--amount <eth>]
+```
+
+Adds ETH to an account, 10 by default. A new [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) needs this first.
+
+### `dev impersonate` [#dev-impersonate]
+
+```sh
+cropskit dev impersonate --address <address>
+```
+
+Makes the node accept transactions from an account without its key. In the app, use [`devWallet`](/docs/reference/dev#devWallet) with `impersonateAddress`. Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+### `dev reset` [#dev-reset]
+
+```sh
+cropskit dev reset [--address <address>]
+```
+
+Starts the chain over. Deployed contracts are gone, and a forked Anvil stays forked. With `--address`, it stops impersonating that account and empties it, and the chain stays. Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+
+## Flags [#flags]
+
+| Flag                   | What it does                                                           |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `--json`               | prints one JSON value on stdout, whatever happens                      |
+| `--cwd <dir>`          | the directory with the app's `package.json`. Defaults to this one      |
+| `--dry-run`            | shows what `add` would do, and installs nothing                        |
+| `--registry <address>` | where `add ui` gets the blocks from: a URL, a file or a GitHub address |
+| `--rpc <url>`          | the node of `dev`. Defaults to `http://127.0.0.1:8545`                 |
+| `--address <address>`  | the account of a `dev` command                                         |
+| `--amount <eth>`       | how much `dev fund` adds                                               |
+| `--version`            | prints the version                                                     |
+| `--help`               | prints every command                                                   |
+
+## Output [#output]
+
+With `--json`, the value has `schemaVersion: 1` and `ok`. A command that could not do its work has an `error`:
+
+```json
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "error": {
+    "code": "E_NODE_UNREACHABLE",
+    "message": "Nothing answers at http://127.0.0.1:8545.",
+    "remediation": "Start `anvil` or `npx hardhat node`, or pass the URL of a running one with --rpc."
+  }
+}
+```
+
+`cause` is there too if something else failed first.
+
+| Exit code | Meaning                        |
+| --------- | ------------------------------ |
+| 0         | all is well                    |
+| 1         | something is wrong             |
+| 2         | the command was not understood |
+
+### Failures [#failures]
+
+| Code                  | What happened                                                      |
+| --------------------- | ------------------------------------------------------------------ |
+| `E_USAGE`             | the command or a flag does not exist                               |
+| `E_NODE_UNREACHABLE`  | nothing answers at the URL of `--rpc`                              |
+| `E_NODE_TIMEOUT`      | the node runs, and did not answer in time                          |
+| `E_NOT_LOCAL_NODE`    | the node is neither Anvil nor Hardhat                              |
+| `E_RESET_UNSUPPORTED` | this node cannot start over, such as Hardhat 3 or a forked Hardhat |
+| `E_RPC_FAILED`        | the node answered with an error                                    |
+| `E_NOT_A_PROJECT`     | there is no `package.json`                                         |
+| `E_MANIFEST_INVALID`  | the `package.json` is broken                                       |
+| `E_INSTALL_FAILED`    | the package manager did not succeed                                |
+| `E_UNEXPECTED`        | something else went wrong                                          |

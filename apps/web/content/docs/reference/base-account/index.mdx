@@ -1,0 +1,50 @@
+---
+title: "@cropskit/base-account"
+description: Base Account, the passkey wallet from Base.
+package: "@cropskit/base-account"
+---
+
+```npm
+npm install @cropskit/base-account @cropskit/core @base-org/account
+```
+
+[The setup](/docs/guides/connect-vendor-wallets#base-account) is in the guide.
+
+### `baseAccountWallet` [#baseAccountWallet]
+
+```ts signature
+function baseAccountWallet(
+  options?: BaseAccountWalletOptions,
+): CreateConnectorFn<EIP1193Provider | undefined>;
+```
+
+Uses Base Account as a Wallet. Its id is `baseAccount`. It loads the SDK when the user connects, or comes back while connected.
+
+Closing the window is `E_USER_REJECTED`. Disconnecting ends the session in Base Account too.
+
+Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+
+### `BaseAccountWalletOptions` [#BaseAccountWalletOptions]
+
+```ts signature
+type BaseAccountWalletOptions = {
+  appName?: string;
+  appLogoUrl?: string;
+  preference?: {
+    telemetry?: false;
+    walletUrl?: string;
+    [preference: string]: unknown;
+  };
+  paymasterUrls?: Record<number, string>;
+  subAccounts?: object;
+};
+```
+
+Options of `baseAccountWallet`.
+
+- `appName`, `appLogoUrl`: what Base Account's window shows.
+- `preference`: passed on to Base Account's SDK. Its telemetry stays off.
+- `paymasterUrls`: the paymaster of each chain, by chain id.
+- `subAccounts`: passed on to Base Account's SDK.
+
+Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).

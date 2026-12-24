@@ -1,0 +1,144 @@
+---
+title: "@cropskit/core/capabilities"
+description: Ask what a Wallet can do, and send atomic batches.
+package: "@cropskit/core/capabilities"
+---
+
+In React, use the hooks of [`@cropskit/react/capabilities`](/docs/reference/react/capabilities).
+
+## Capabilities [#capabilities]
+
+### `getMergedCapabilities` [#getMergedCapabilities]
+
+```ts signature
+function getMergedCapabilities(config: Config, scope?: CapabilityScope): Promise<Capabilities>;
+```
+
+Asks the Wallet for its Capabilities on one chain, with `wallet_getCapabilities` of EIP-5792. It opens no prompt.
+
+A Wallet without EIP-5792 has none, and the result is empty. What a Wallet lists for every chain, under `"0x0"`, is included. It rejects with a `CropsKitError`.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+### `Capabilities` [#Capabilities]
+
+```ts signature
+type Capabilities = {
+  readonly [capability: string]: unknown;
+};
+```
+
+The Capabilities of a Wallet on one chain, by name, as the Wallet reported them. Read `atomic` with `getAtomicStatus`, and `paymasterService` with `hasPaymasterService`.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+### `CapabilityScope` [#CapabilityScope]
+
+```ts signature
+type CapabilityScope = {
+  account?: Address;
+  chainId?: number;
+  connector?: Connector;
+};
+```
+
+Which Wallet to ask, and about what. The current Wallet, its account and its chain are the defaults.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+### `getAtomicStatus` [#getAtomicStatus]
+
+```ts signature
+function getAtomicStatus(capabilities: Capabilities): AtomicStatus;
+```
+
+Reads the `atomic` Capability. A Wallet that does not mention it is `"unsupported"`.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `AtomicStatus` [#AtomicStatus]
+
+```ts signature
+type AtomicStatus = "supported" | "ready" | "unsupported";
+```
+
+Whether a Wallet can run calls as one. With `"ready"`, it first asks the user to upgrade the account.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `hasPaymasterService` [#hasPaymasterService]
+
+```ts signature
+function hasPaymasterService(capabilities: Capabilities): boolean;
+```
+
+Whether the Wallet lets the app pay for gas through an ERC-7677 paymaster.
+
+Concept: [Paymasters](/docs/learn/capabilities-and-siwe#paymasters).
+
+## Batches [#batches]
+
+### `sendAtomicCalls` [#sendAtomicCalls]
+
+```ts signature
+function sendAtomicCalls<const Calls extends readonly unknown[]>(
+  config: Config,
+  parameters: SendAtomicCallsParameters<Calls>,
+): Promise<SendCallsReturnType>;
+```
+
+Sends calls that all succeed or all have no effect. It resolves with an `id` for wagmi's `waitForCallsStatus`.
+
+It never splits the batch. It rejects with `E_ATOMIC_UNSUPPORTED` when the Wallet cannot promise that, and with `E_UPGRADE_REJECTED` when the user declines the account upgrade.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+### `SendAtomicCallsParameters` [#SendAtomicCallsParameters]
+
+```ts signature
+type SendAtomicCallsParameters<Calls extends readonly unknown[] = readonly unknown[]> =
+  CapabilityScope & Pick<SendCallsParameters<Config, number, Calls>, "calls" | "capabilities">;
+```
+
+What `sendAtomicCalls` takes: `calls` and `capabilities` as in wagmi's `sendCalls`, and which Wallet to ask.
+
+Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+
+## Delegation [#delegation]
+
+### `getAccountDelegation` [#getAccountDelegation]
+
+```ts signature
+function getAccountDelegation(
+  config: Config,
+  target: { address: Address; chainId: number },
+): Promise<AccountDelegation>;
+```
+
+Reads from the chain what kind of account an address is. The request goes to the `transports` of the config, not to the Wallet. It rejects with a `CropsKitError`.
+
+Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+
+### `AccountDelegation` [#AccountDelegation]
+
+```ts signature
+type AccountDelegation =
+  | {
+      kind: "eoa";
+    }
+  | {
+      kind: "delegated-eoa";
+      delegate: Address;
+    }
+  | {
+      kind: "contract";
+    };
+```
+
+What kind of account an address is on one chain.
+
+- `eoa`: a key controls it, and it has no code.
+- `delegated-eoa`: a key controls it, and it runs the code of `delegate`.
+- `contract`: it is a contract.
+
+Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).

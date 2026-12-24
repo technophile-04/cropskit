@@ -1,0 +1,156 @@
+---
+title: Migrate from RainbowKit
+description: Move an app from RainbowKit and wagmi v2 to cropskit and wagmi v3.
+---
+
+You end with the same connect button, account and network switch, on wagmi v3 and without RainbowKit.
+
+Read [Restoring the last Wallet](/docs/learn/connection-flow#restore) first. It says why the providers change.
+
+## List what the app uses [#inventory]
+
+```sh
+grep -rnE "@rainbow-me/rainbowkit|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next .
+```
+
+Every hit needs a replacement from the steps below.
+
+## Swap the packages [#packages]
+
+```npm
+npm uninstall @rainbow-me/rainbowkit
+npm install wagmi@^3 viem@^2 @tanstack/react-query@^5
+npm install @cropskit/ui @cropskit/react @cropskit/core
+```
+
+To keep wallets on a phone, add WalletConnect too:
+
+```npm
+npm install @cropskit/walletconnect @walletconnect/universal-provider
+```
+
+Remove the `indexedDB` stubs, webpack aliases and `transpilePackages` entries that were there for RainbowKit.
+
+## Rename the wagmi hooks [#wagmi]
+
+| wagmi v2                     | wagmi v3              |
+| ---------------------------- | --------------------- |
+| `useAccount`                 | `useConnection`       |
+| `useAccountEffect`           | `useConnectionEffect` |
+| `useSwitchAccount`           | `useSwitchConnection` |
+| `useConnect().connectors`    | `useConnectors()`     |
+| `useSwitchChain().chains`    | `useChains()`         |
+| `useDisconnect().connectors` | `useConnections()`    |
+
+The first three old names still work, and are deprecated. A connector from `wagmi/connectors` now needs its SDK installed by the app. `injected()` needs none.
+
+## Replace the config and the providers [#providers]
+
+```diff
+-import { darkTheme, getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
+-import "@rainbow-me/rainbowkit/styles.css";
++import "@cropskit/ui/styles.css";
++import { walletConnectWallet } from "@cropskit/walletconnect";
++import { createConfig, http, injected } from "wagmi";
+
+-const config = getDefaultConfig({ appName: "My app", projectId, chains: [mainnet], ssr: true });
++const config = createConfig({
++  chains: [mainnet],
++  connectors: [injected(), walletConnectWallet({ projectId })],
++  ssr: true,
++  transports: { [mainnet.id]: http() },
++});
+
+-<WagmiProvider config={config}>
++<WagmiProvider config={config} reconnectOnMount={false}>
+   <QueryClientProvider client={queryClient}>
+-    <RainbowKitProvider theme={darkTheme()}>{children}</RainbowKitProvider>
++    {children}
+   </QueryClientProvider>
+ </WagmiProvider>
+```
+
+- There is no provider of cropskit.
+- `connectorsForWallets` and wallet lists go away. Installed wallets [announce themselves](/docs/learn/wallets-and-discovery#discovery).
+- For links to apps on a phone, pass `mobileWallets` to [`ConnectButton`](/docs/reference/ui#ConnectButton), with entries of the [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+## Replace the components [#components]
+
+`RainbowKitAuthenticationProvider` becomes [`useSiwe`](/docs/reference/react/siwe#useSiwe). The [sign-in guide](/docs/guides/sign-in-with-ethereum) sets it up. The rest:
+
+| RainbowKit                 | cropskit                                                                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| its connect button         | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                           |
+| its `showBalance` prop     | the same prop. The balance is in the account, and off by default                                                                              |
+| its custom button          | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover), each around a button of your own |
+| `useConnectModal`          | [`ConnectModal`](/docs/reference/ui#ConnectModal) around the button that called `openConnectModal`                                            |
+| `useAccountModal`          | [`AccountPopover`](/docs/reference/ui#AccountPopover) around the button that called `openAccountModal`                                        |
+| `useChainModal`            | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                       |
+| `darkTheme`, `lightTheme`  | nothing. Colors [follow the system](/docs/reference/ui/styles#color-scheme)                                                                   |
+| `theme.colors.accentColor` | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                                      |
+| `theme.radii`              | `--cropskit-radius`                                                                                                                           |
+
+A custom button reads the [Wallet State](/docs/learn/connection-flow#wallet-state):
+
+```tsx
+import { useWallet } from "@cropskit/react";
+import { AccountPopover, ConnectModal } from "@cropskit/ui";
+
+export function WalletButton() {
+  const wallet = useWallet();
+  if (wallet.status === "loading") return <button disabled>…</button>;
+  if (wallet.status === "disconnected")
+    return (
+      <ConnectModal>
+        <button>Connect</button>
+      </ConnectModal>
+    );
+  return (
+    <AccountPopover>
+      <button>{wallet.address}</button>
+    </AccountPopover>
+  );
+}
+```
+
+## The complete result [#result]
+
+```tsx
+import "@cropskit/ui/styles.css";
+import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { walletConnectWallet } from "@cropskit/walletconnect";
+import { metaMask, rainbow } from "@cropskit/walletconnect/catalog";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createConfig, http, injected, WagmiProvider } from "wagmi";
+import { mainnet } from "wagmi/chains";
+
+const config = createConfig({
+  chains: [mainnet],
+  connectors: [injected(), walletConnectWallet({ projectId: "YOUR_PROJECT_ID" })],
+  ssr: true,
+  transports: { [mainnet.id]: http() },
+});
+const queryClient = new QueryClient();
+const mobileWallets = [rainbow, metaMask];
+
+export function App() {
+  return (
+    <WagmiProvider config={config} reconnectOnMount={false}>
+      <QueryClientProvider client={queryClient}>
+        <ConnectButton mobileWallets={mobileWallets} showBalance />
+        <NetworkSwitcher />
+      </QueryClientProvider>
+    </WagmiProvider>
+  );
+}
+```
+
+## Prove it [#prove]
+
+```sh
+npx @cropskit/cli doctor --json
+```
+
+The migration is done when `ok` is `true`, `findings` is empty, and the `grep` of the first step finds nothing.
+
+Tell your users that they have to connect once more. The ids of the connectors are different, so the old session is not restored.

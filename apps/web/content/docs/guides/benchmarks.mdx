@@ -1,0 +1,43 @@
+---
+title: Benchmarks & Bundle Size
+description: What each wallet kit adds to a page, measured the same way.
+---
+
+You end with the numbers of five setups, and with the command that measures them again.
+
+[Work that nobody asked for](/docs/learn/why-cropskit#quiet) says why they matter.
+
+## The numbers [#numbers]
+
+<Benchmarks />
+
+JS and CSS are minified and gzipped. They are the difference to the same page with wagmi and no kit. **Runs on** names that page. **JS on load** is what every visitor gets. **JS in total** includes what loads later, such as a wallet's SDK. **Packages** counts all of `node_modules`.
+
+The table comes from `benchmarks/results.json` in the repository. The file also has the versions of every dependency and the hosts of every idle request.
+
+## Where cropskit does not win [#losses]
+
+- `@cropskit/ui` has more CSS than RainbowKit. ConnectKit and AppKit show 0.0 kB because their CSS is inside the JS.
+- The largest part of its JS on load is Base UI, which draws the dialogs and handles the focus.
+
+`@cropskit/react` without `@cropskit/ui` avoids both. You draw the dialog on [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+
+## How it is measured [#method]
+
+Each setup is the same small app, built with Vite. A headless Chromium opens the built page and leaves it alone for 10 seconds. Every request in that time counts.
+
+- The packages of cropskit are packed and installed the way npm would.
+- ConnectKit runs on React 18, because it does not support 19.
+- The WalletConnect project id is a placeholder, so its services refuse some requests.
+- Idle requests vary by one or two between runs.
+
+## Measure it yourself [#run]
+
+In the repository:
+
+```sh
+pnpm install
+pnpm bench
+```
+
+It writes `benchmarks/results.json`.

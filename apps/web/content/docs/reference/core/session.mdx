@@ -1,0 +1,90 @@
+---
+title: "@cropskit/core/session"
+description: Turn the login of an authentication product into a Wallet.
+package: "@cropskit/core/session"
+---
+
+Privy, Dynamic, thirdweb and Para have [packages of their own](/docs/guides/connect-vendor-wallets). Use this entry point for another vendor.
+
+### `sessionConnector` [#sessionConnector]
+
+```ts signature
+function sessionConnector(
+  options: SessionConnectorOptions,
+): CreateConnectorFn<EIP1193Provider | undefined>;
+```
+
+Turns a Wallet Session into a wagmi connector.
+
+Connecting uses the session if there is one, and logs in if not. Disconnecting logs the user out of the vendor.
+
+Concept: [Session Connector](/docs/learn/session-adapters#session-connector).
+
+### `SessionConnectorOptions` [#SessionConnectorOptions]
+
+```ts signature
+type SessionConnectorOptions = {
+  id: string;
+  name: string;
+  icon?: string;
+  session: WalletSession;
+  restoreTimeoutMs?: number;
+  meta?: WalletMeta;
+};
+```
+
+Options of `sessionConnector`.
+
+- `id`: the id of the connector. Keep it the same between releases, or users are logged out.
+- `name`, `icon`: what the list shows.
+- `session`: the Wallet Session.
+- `restoreTimeoutMs`: how long `restore` may take before the user counts as logged out. Defaults to 3000.
+- `meta`: Wallet Metadata. Here `presents` defaults to `"external"`.
+
+Concept: [Session Connector](/docs/learn/session-adapters#session-connector).
+
+### `WalletSession` [#WalletSession]
+
+```ts signature
+type WalletSession = {
+  restore(): Promise<EIP1193Provider | null>;
+  login(options?: { chainId?: number | undefined }): Promise<EIP1193Provider>;
+  logout(): Promise<void>;
+  subscribe(onChange: (provider: EIP1193Provider | null) => void): () => void;
+};
+```
+
+The login that a vendor keeps for the user.
+
+- `restore`: the provider of a user who is still logged in, or `null`. It never opens UI.
+- `login`: opens the vendor's UI and resolves with a provider. When the user closes it, reject with an `AbortError` or code `4001`. `chainId` is the chain that the app wants.
+- `logout`: logs the user out within 15 seconds. It is also called when nobody is logged in.
+- `subscribe`: reports logins and logouts from the vendor's own UI, with `null` for a logout. It does not report the state that it starts with.
+
+Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).
+
+### `viemClientToEip1193` [#viemClientToEip1193]
+
+```ts signature
+function viemClientToEip1193(client: Client, options?: ViemClientToEip1193Options): EIP1193Provider;
+```
+
+Makes an EIP-1193 provider out of a viem client, for a vendor that has only the client.
+
+- `client`: a client with one account. With a `json-rpc` account, requests go to its transport unchanged. With a `local` account, viem signs.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+
+### `ViemClientToEip1193Options` [#ViemClientToEip1193Options]
+
+```ts signature
+type ViemClientToEip1193Options = {
+  onSwitchChain?: (chainId: number) => Promise<Client>;
+};
+```
+
+Options of `viemClientToEip1193`.
+
+- `onSwitchChain`: resolves with a client for the same account on another chain. Reject when the vendor does not support the chain. Without this option the vendor gets the request itself.
+
+Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).

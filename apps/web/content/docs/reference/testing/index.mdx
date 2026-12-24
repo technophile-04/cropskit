@@ -1,0 +1,148 @@
+---
+title: "@cropskit/testing"
+description: Scripted Wallets for tests.
+package: "@cropskit/testing"
+---
+
+```npm
+npm install -D @cropskit/testing @cropskit/core
+```
+
+## Mock [#mock]
+
+### `mockWallet` [#mockWallet]
+
+```ts signature
+function mockWallet(options?: MockWalletOptions): MockWallet;
+```
+
+Makes a Wallet that a test controls. It answers its prompts by itself.
+
+Its state is in the returned value. Pass the same one to two `createConfig` calls to act out a reload.
+
+Concept: [Scripted Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+
+### `MockWalletOptions` [#MockWalletOptions]
+
+```ts signature
+type MockWalletOptions = {
+  id?: string;
+  name?: string;
+  icon?: string;
+  rdns?: string | readonly string[];
+  accounts?: readonly [Address, ...Address[]];
+  chainId?: number;
+  isAuthorized?: boolean | (() => Promise<boolean>);
+  connectDelayMs?: number;
+  failOnConnect?: Error;
+  onSwitchChain?: (chainId: number) => Promise<void>;
+  eip5792Capabilities?: Record<Hex, Record<string, unknown>>;
+  answers?: Partial<Record<string, (params: readonly any[]) => unknown>>;
+};
+```
+
+How the Wallet and its user behave.
+
+- `id`: the id of the connector. Defaults to `rdns`, then to `"mock"`.
+- `accounts`: what the user shares. Defaults to the first account of Anvil and Hardhat.
+- `chainId`: the chain that it starts on. Defaults to Ethereum.
+- `isAuthorized`: whether the user approved the site before. A function scripts the answer. Connecting or disconnecting replaces it.
+- `connectDelayMs`: how long the user takes to answer. `Infinity` leaves the prompt open.
+- `failOnConnect`: what it rejects with instead of connecting.
+- `onSwitchChain`: resolve to approve a change of chain, or reject to decline.
+- `eip5792Capabilities`: its Capabilities by chain, with `"0x0"` for every chain.
+- `answers`: answers by method name, such as `personal_sign`. Without one, signing and sending fail with code `4200`.
+
+Concept: [Scripted Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+
+### `MockWallet` [#MockWallet]
+
+```ts signature
+type MockWallet = CreateConnectorFn & {
+  readonly provider: EIP1193Provider;
+  promptCount(): number;
+  announce(): () => void;
+  emitAccountsChanged(accounts: readonly Address[]): void;
+  emitChainChanged(chainId: number): void;
+  emitDisconnect(): void;
+};
+```
+
+A wagmi connector, with the Wallet's side of it.
+
+- `provider`: its EIP-1193 provider.
+- `promptCount`: how many times it has opened its UI.
+- `announce`: announces it over EIP-6963. It returns a function that stops it.
+- `emitAccountsChanged`: the user picks other accounts, or removes the site with `[]`.
+- `emitChainChanged`: the user changes chain.
+- `emitDisconnect`: the Wallet loses its connection.
+
+Concept: [Scripted Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+
+### `eip5792Wallet` [#eip5792Wallet]
+
+```ts signature
+function eip5792Wallet(options?: MockWalletOptions): MockWallet;
+```
+
+A `mockWallet` with Capabilities under `"0x0"` and for Ethereum.
+
+Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+
+## Hostile Wallets [#hostile-wallets]
+
+Each takes the options of `mockWallet`.
+
+### `hungAuthorizedWallet` [#hungAuthorizedWallet]
+
+```ts signature
+function hungAuthorizedWallet(options?: MockWalletOptions): MockWallet;
+```
+
+Never answers whether the site is authorized. Connecting still works.
+
+Concept: [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+
+### `lockedWallet` [#lockedWallet]
+
+```ts signature
+function lockedWallet(options?: MockWalletOptions): MockWallet;
+```
+
+Shares no accounts, and its unlock prompt stays open. Asking again fails with `-32002`.
+
+Concept: [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+
+### `rejectingWallet` [#rejectingWallet]
+
+```ts signature
+function rejectingWallet(options?: MockWalletOptions): MockWallet;
+```
+
+Its user declines every request, with code `4001`.
+
+Concept: [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+
+### `wrongChainWallet` [#wrongChainWallet]
+
+```ts signature
+function wrongChainWallet(options?: MockWalletOptions): MockWallet;
+```
+
+Connects on a chain that no app has.
+
+Concept: [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+
+### `delayedDiscoveryWallet` [#delayedDiscoveryWallet]
+
+```ts signature
+function delayedDiscoveryWallet(
+  options?: MockWalletOptions & { announceAfterMs?: number },
+): MockWallet & { uninstall(): void };
+```
+
+Announces itself after `announceAfterMs`. wagmi finds it by itself, so leave it out of `connectors`. It needs a `window`.
+
+Call `uninstall` when the test ends, or later tests find it too.
+
+Concept: [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet).

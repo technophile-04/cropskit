@@ -1,0 +1,44 @@
+---
+title: "@cropskit/core/experimental/erc7846"
+description: Connect and ask for Capabilities in one prompt. A draft that can change in any release.
+package: "@cropskit/core/experimental/erc7846"
+---
+
+ERC-7846 is a draft. This entry point can change or go away in any release. To connect and sign in at once, use `useSiwe` with a `connector`.
+
+### `walletConnectWithCapabilities` [#walletConnectWithCapabilities]
+
+```ts signature
+function walletConnectWithCapabilities(
+  connector: Connector,
+  capabilities: { readonly [name: string]: unknown },
+): Promise<WalletConnectResult>;
+```
+
+Asks a Wallet to connect and to grant Capabilities in one prompt. It rejects with a `CropsKitError` when the user declines.
+
+wagmi does not hear about it. Call its `connect` afterwards. The Wallet knows the site by then and does not ask again.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+
+### `WalletConnectResult` [#WalletConnectResult]
+
+```ts signature
+type WalletConnectResult =
+  | {
+      status: "connected";
+      accounts: readonly {
+        address: Address;
+        capabilities: {
+          readonly [name: string]: unknown;
+        };
+      }[];
+    }
+  | {
+      status: "unsupported";
+    };
+```
+
+What `walletConnectWithCapabilities` resolves with. `accounts` has what the Wallet granted for each account. `unsupported` means that the Wallet does not know the method.
+
+Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).

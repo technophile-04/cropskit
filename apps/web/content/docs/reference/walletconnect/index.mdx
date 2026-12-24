@@ -1,0 +1,84 @@
+---
+title: "@cropskit/walletconnect"
+description: Phone wallets over WalletConnect.
+package: "@cropskit/walletconnect"
+---
+
+```npm
+npm install @cropskit/walletconnect @cropskit/core @walletconnect/universal-provider
+```
+
+With a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src` and `https://verify.walletconnect.org` in `frame-src`.
+
+### `walletConnectWallet` [#walletConnectWallet]
+
+```ts signature
+function walletConnectWallet(
+  options: WalletConnectOptions,
+): CreateConnectorFn<EIP1193Provider | undefined>;
+```
+
+Connects phone wallets over WalletConnect. Put it in the `connectors` of `createConfig`. Its id is `walletConnect`, so do not add `walletConnect()` from wagmi next to it.
+
+It loads the SDK when the user connects, or when there is a session to restore. It fails with one of the `E_PAIRING_*` [codes](/docs/reference/core/errors).
+
+What a Wallet approved on one chain counts for that chain only. A request on another one is refused with code `4200`.
+
+Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
+
+### `WalletConnectOptions` [#WalletConnectOptions]
+
+```ts signature
+type WalletConnectOptions = {
+  projectId: string;
+  metadata?: AppMetadata;
+};
+```
+
+Options of `walletConnectWallet`.
+
+- `projectId`: from https://dashboard.reown.com. Add the origins of your app to its allowed domains there.
+- `metadata`: what Wallets show when they ask the user. Defaults to the title and icon of the page.
+
+Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
+
+### `AppMetadata` [#AppMetadata]
+
+```ts signature
+type AppMetadata = {
+  name: string;
+  description: string;
+  url: string;
+  icons: string[];
+};
+```
+
+What a Wallet shows about your app. `url` must match the origin of the page, or Wallets warn the user.
+
+Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
+
+### `walletConnectTransport` [#walletConnectTransport]
+
+```ts signature
+function walletConnectTransport(options: WalletConnectTransportOptions): PairingTransport;
+```
+
+The Pairing Transport behind `walletConnectWallet`, for use without wagmi. Creating it does nothing.
+
+Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+
+### `WalletConnectTransportOptions` [#WalletConnectTransportOptions]
+
+```ts signature
+type WalletConnectTransportOptions = WalletConnectOptions & {
+  chains: readonly [Chain, ...Chain[]];
+  transports?: Record<number, Transport> | undefined;
+};
+```
+
+Options of `walletConnectTransport`. It adds two fields to `WalletConnectOptions`.
+
+- `chains`: the chains to ask the Wallet for, with the default one first.
+- `transports`: where reads go. Without them the provider only signs.
+
+Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).

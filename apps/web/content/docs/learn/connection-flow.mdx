@@ -1,0 +1,230 @@
+---
+title: Connection Flow
+description: From a page load to a connected Wallet, through failures and back out.
+---
+
+## Wallet State [#wallet-state]
+
+A returning user opens the page. For a moment the header says "Connect". Then it shows their address. The flash comes from this code:
+
+```tsx
+import { useConnection } from "wagmi";
+
+export function Header() {
+  const { isConnected, address } = useConnection();
+  return <button>{isConnected ? address : "Connect"}</button>;
+}
+```
+
+A boolean has two answers, and the page has more. It may not know yet. It may also be connected to a chain that the app does not support, where `isConnected` is `true` and every read fails.
+
+**Wallet State** names all four:
+
+| `status`            | What it has                       | What to show             |
+| ------------------- | --------------------------------- | ------------------------ |
+| `loading`           |                                   | a placeholder            |
+| `disconnected`      |                                   | a connect button         |
+| `connected`         | `address`, `connector`, `chain`   | the account              |
+| `unsupported-chain` | `address`, `connector`, `chainId` | the account and a notice |
+
+[`useWallet`](/docs/reference/react#useWallet) returns it, and TypeScript makes you handle each:
+
+```tsx
+import { useWallet } from "@cropskit/react";
+
+export function Header() {
+  const wallet = useWallet();
+  switch (wallet.status) {
+    case "loading":
+      return <button disabled>…</button>;
+    case "disconnected":
+      return <button>Connect</button>;
+    case "connected":
+      return <button>{wallet.address}</button>;
+    case "unsupported-chain":
+      return <button>Unsupported network</button>;
+  }
+}
+```
+
+Wallet State is computed from wagmi on every read. Nothing stores it, so it cannot go stale.
+
+<Aside title="Server rendering">
+  The server cannot see the user's extensions. [`useWallet`](/docs/reference/react#useWallet)
+  returns `loading` there and during hydration, so the server and the browser draw the same thing.
+</Aside>
+
+## Restoring the last Wallet [#restore]
+
+The user reloads. wagmi's own `reconnect` asks every extension that ever approved the site. Two things go wrong. A user who disconnected one wallet gets another one back. And one extension that never answers keeps the page in `reconnecting` forever.
+
+cropskit restores one Wallet, the one that the user connected last. It gives that Wallet three seconds, and never opens a prompt. [`useWallet`](/docs/reference/react#useWallet) starts this by itself the first time a component calls it.
+
+wagmi must leave the job to cropskit, so every setup has these two options:
+
+- **`reconnectOnMount={false}`** on `WagmiProvider` turns off wagmi's own `reconnect`.
+- **`ssr: true`** in `createConfig` keeps the connection when `WagmiProvider` renders again. An app without a server needs it too.
+
+A page that never calls [`useWallet`](/docs/reference/react#useWallet) renders [`<CropsKitSession />`](/docs/reference/react#CropsKitSession) once instead. It draws nothing.
+
+<Aside title="Outside of React">
+  [`restoreSession`](/docs/reference/core#restoreSession) does the same for any wagmi config. It
+  never rejects. A Wallet that hangs or throws is listed in `failures`.
+</Aside>
+
+## Connection Attempt [#connection-attempt]
+
+The user clicks a wallet, waits, and cancels. They pick another one. Then the first wallet answers, and the app connects to a wallet that the user gave up on.
+
+The click started something that has a life of its own: it can be slow, fail, be cancelled, or be replaced. An `isPending` flag cannot say which click an answer belongs to.
+
+A **Connection Attempt** can. Each one has an id. An answer that belongs to an earlier attempt is turned down. [`useConnectFlow`](/docs/reference/react#useConnectFlow) tracks the attempt:
+
+```tsx
+import { useConnectFlow, useWallets } from "@cropskit/react";
+
+export function Picker() {
+  const wallets = useWallets();
+  const { attempt, connect, cancel, retry } = useConnectFlow();
+
+  if (attempt.status === "pending")
+    return (
+      <p>
+        {attempt.delayed ? "Still waiting. Check your wallet." : "Approve in your wallet."}
+        <button onClick={cancel}>Cancel</button>
+      </p>
+    );
+  if (attempt.status === "failed")
+    return (
+      <p>
+        {attempt.error.message} <button onClick={retry}>Try again</button>
+      </p>
+    );
+  return wallets.map(({ connector }) => (
+    <button key={connector.uid} onClick={() => connect(connector)}>
+      {connector.name}
+    </button>
+  ));
+}
+```
+
+After 4 seconds the attempt is `delayed`. After 5 minutes it fails. Both times are options.
+
+Success is not a status of the attempt. The attempt goes back to `idle`, and [Wallet State](#wallet-state) says `connected`.
+
+<Aside title="Outside of React">
+  [`transition`](/docs/reference/core#transition) is the state machine behind the hook. It is a pure
+  function from an attempt and an event to the next attempt.
+</Aside>
+
+## Errors [#errors]
+
+A declined prompt is code `4001` in one wallet, `ACTION_REJECTED` in another, and a sentence in a third. viem and wagmi wrap each in errors of their own.
+
+cropskit turns all of them into one type, [`CropsKitError`](/docs/reference/core/config#CropsKitError):
+
+- `code` is one of a fixed list. Branch on it.
+- `message` is a sentence for the user.
+- `remediation` says what to do about it.
+- `cause` is the original error.
+
+[`normalizeError`](/docs/reference/core/config#normalizeError) does this for anything you catch yourself:
+
+```ts
+// [!fold]
+import { normalizeError } from "@cropskit/core";
+
+declare function sendPayment(): Promise<void>;
+declare function toast(message: string): void;
+// [!endfold]
+export async function pay() {
+  try {
+    await sendPayment();
+  } catch (thrown) {
+    const error = normalizeError(thrown);
+    // The user said no. That needs no message.
+    if (error.code !== "E_USER_REJECTED") toast(error.message);
+  }
+}
+```
+
+[Errors](/docs/reference/core/errors) lists every code.
+
+## Disconnect [#disconnect]
+
+The user clicks "Disconnect" and sees an address again: a second wallet was connected behind the first. Or the wallet throws while logging out, and the button does nothing.
+
+[`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet) returns a function that ends every connection at once. It never rejects. A Wallet that fails to log out is listed in `failures`. The app is disconnected all the same, and the next reload does not bring that Wallet back.
+
+```tsx
+import { useDisconnectWallet } from "@cropskit/react";
+
+export function DisconnectButton() {
+  const disconnect = useDisconnectWallet();
+  return <button onClick={() => void disconnect()}>Disconnect</button>;
+}
+```
+
+## The right network [#network]
+
+A form sends a transaction on Base. The wallet is on Ethereum. Replacing the form with "Wrong network" throws away what the user typed.
+
+[`<NetworkSwitcher />`](/docs/reference/ui#NetworkSwitcher) sits next to the form. It shows a notice while the wallet is on another network than `chainId`, and nothing otherwise:
+
+```tsx
+import { NetworkSwitcher } from "@cropskit/ui";
+import { base } from "wagmi/chains";
+
+export function SendForm() {
+  return (
+    <form>
+      <NetworkSwitcher chainId={base.id} />
+      <input name="amount" />
+    </form>
+  );
+}
+```
+
+## One hook for a whole dialog [#connect-dialog]
+
+A connect dialog has a list, a waiting screen, an error, an empty state, and more once phones join in. Wiring the hooks above into all of that is a day of work.
+
+[`useConnectDialog`](/docs/reference/react#useConnectDialog) does everything that a dialog does and draws nothing. You render its `view` by `name`, and pass the clicks back:
+
+```tsx
+import { useConnectDialog } from "@cropskit/react";
+
+export function Dialog() {
+  const { isOpen, setOpen, view, choose, retry, back } = useConnectDialog();
+  if (!isOpen) return <button onClick={() => setOpen(true)}>Connect</button>;
+  switch (view.name) {
+    case "picker":
+      return view.groups.flatMap(({ wallets }) =>
+        wallets.map(({ connector }) => (
+          <button key={connector.uid} onClick={() => choose(connector)}>
+            {connector.name}
+          </button>
+        )),
+      );
+    case "pending":
+      return <button onClick={back}>Waiting for {view.connector.name}. Cancel</button>;
+    case "error":
+      return <button onClick={retry}>{view.error.message} Try again</button>;
+    default:
+      return <button onClick={back}>Back</button>;
+  }
+}
+```
+
+It has [`useConnectFlow`](/docs/reference/react#useConnectFlow) inside. Call one or the other.
+
+## The finished components [#components]
+
+Most apps want the dialog drawn too. `@cropskit/ui` does that:
+
+- [`<ConnectButton />`](/docs/reference/ui#ConnectButton) connects, then shows the account.
+- [`<ConnectModal>`](/docs/reference/ui#ConnectModal) and [`<AccountPopover>`](/docs/reference/ui#AccountPopover) are its two halves. A button of your own opens each.
+
+They take their colors from your CSS variables. [Customize UI with CSS Tokens](/docs/guides/customize-ui) shows how.
+
+So far every Wallet was in the same browser as the page. [Pairing & Mobile](/docs/learn/pairing-and-mobile) reaches the ones that are not.

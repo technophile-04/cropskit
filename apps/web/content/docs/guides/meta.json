@@ -1,0 +1,10 @@
+{
+  "pages": [
+    "migrate-from-rainbowkit",
+    "sign-in-with-ethereum",
+    "connect-vendor-wallets",
+    "customize-ui",
+    "benchmarks",
+    "run-agent-and-hostile-wallet-tests"
+  ]
+}

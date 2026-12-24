@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "core",
+    "react",
+    "ui",
+    "walletconnect",
+    "privy",
+    "dynamic",
+    "thirdweb",
+    "para",
+    "safe",
+    "base-account",
+    "dev",
+    "testing",
+    "cli"
+  ]
+}

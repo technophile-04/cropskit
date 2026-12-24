@@ -1,0 +1,41 @@
+---
+title: "@cropskit/safe"
+description: Connect an app that is open in Safe.
+package: "@cropskit/safe"
+---
+
+```npm
+npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-global/safe-apps-provider
+```
+
+[The setup](/docs/guides/connect-vendor-wallets#safe) is in the guide.
+
+### `safeWallet` [#safeWallet]
+
+```ts signature
+function safeWallet(options?: SafeWalletOptions): CreateConnectorFn<EIP1193Provider | undefined>;
+```
+
+Connects an app that is open in Safe to that Safe, by itself. On any other page it never connects, never loads Safe's SDK and stays out of the list. Its id is `safe`.
+
+- After a disconnect the app stays disconnected in that tab.
+- A Safe stays on its own chain. Switching to another one fails.
+- `sendTransaction` resolves with the hash of a Safe transaction. It is on the chain only once enough owners have signed.
+
+Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+
+### `SafeWalletOptions` [#SafeWalletOptions]
+
+```ts signature
+type SafeWalletOptions = {
+  allowedDomains?: RegExp[];
+  timeoutMs?: number;
+};
+```
+
+Options of `safeWallet`.
+
+- `allowedDomains`: the sites that may answer as Safe. Defaults to `https://app.safe.global`. Anchor each pattern with `^` and `$`. Never allow every site, because any page can embed the app and claim to be a Safe.
+- `timeoutMs`: how long Safe may take to answer. Defaults to 1500.
+
+Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).

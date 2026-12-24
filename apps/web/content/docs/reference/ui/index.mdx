@@ -1,0 +1,152 @@
+---
+title: "@cropskit/ui"
+description: The connect button, the dialog, the account and the network notice.
+package: "@cropskit/ui"
+---
+
+Components for React 19, built on Base UI. Import the stylesheet once:
+
+```tsx
+import "@cropskit/ui/styles.css";
+```
+
+```npm
+npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
+```
+
+[Styles](/docs/reference/ui/styles) lists every CSS variable and data attribute.
+
+## Connect [#connect]
+
+### `ConnectButton` [#ConnectButton]
+
+```ts signature
+function ConnectButton(props: ConnectButtonProps): ReactNode;
+```
+
+Connects a Wallet, then shows the account.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+### `ConnectButtonProps` [#ConnectButtonProps]
+
+```ts signature
+type ConnectButtonProps = {
+  mobileWallets?: readonly MobileWallet[] | undefined;
+  ensName?: string | undefined;
+  ensAvatar?: string | undefined;
+  resolveEns?: boolean | undefined;
+  showBalance?: boolean | undefined;
+  accountActions?: ReactNode | ((close: () => void) => ReactNode);
+  portalContainer?: PortalContainer | undefined;
+};
+type PortalContainer = Dialog.Portal.Props["container"];
+```
+
+Props of `ConnectButton`. All are optional.
+
+- `mobileWallets`: apps to open from a phone. They need a Wallet that pairs.
+- `ensName`, `ensAvatar`: a name and picture that you already looked up. They are shown as they are, so check that they belong to the address.
+- `resolveEns`: looks both up through the Ethereum transport of your config. It shows a name only if the name points back at the address. Off by default.
+- `showBalance`: reads the balance while the account is open. Off by default.
+- `accountActions`: buttons and links of your own in the account. A function gets `close`, which closes the account.
+- `portalContainer`: where to mount the dialog and the popover. Defaults to `<body>`.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+### `ConnectModal` [#ConnectModal]
+
+```ts signature
+function ConnectModal(props: ConnectModalProps): ReactNode;
+```
+
+The connect dialog, opened by a button of your own.
+
+Wait until it has closed before you open another dialog. It gives the focus back on closing.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+### `ConnectModalProps` [#ConnectModalProps]
+
+```ts signature
+type ConnectModalProps = {
+  children: ReactElement;
+  mobileWallets?: readonly MobileWallet[] | undefined;
+  portalContainer?: Dialog.Portal.Props["container"];
+};
+```
+
+Props of `ConnectModal`.
+
+- `children`: the button that opens it.
+- `mobileWallets`: apps to open from a phone.
+- `portalContainer`: where to mount the dialog. Defaults to `<body>`.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+## Account [#account]
+
+### `AccountPopover` [#AccountPopover]
+
+```ts signature
+function AccountPopover(props: AccountPopoverProps): ReactNode;
+```
+
+The connected account, opened by a button of your own. It renders nothing while no Wallet is connected.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+### `AccountPopoverProps` [#AccountPopoverProps]
+
+```ts signature
+type AccountPopoverProps = {
+  ensName?: string | undefined;
+  ensAvatar?: string | undefined;
+  resolveEns?: boolean | undefined;
+  showBalance?: boolean | undefined;
+  accountActions?: ReactNode | ((close: () => void) => ReactNode);
+  portalContainer?: PortalContainer | undefined;
+  children: ReactElement;
+};
+type PortalContainer = Dialog.Portal.Props["container"];
+```
+
+Props of `AccountPopover`. `children` is the button that opens it. The others are as in `ConnectButtonProps`.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+### `Blockie` [#Blockie]
+
+```ts signature
+function Blockie(props: { address: string }): ReactNode;
+```
+
+The picture that wallets and block explorers show for an address. It is computed, not fetched. It fills its container, so set the size there.
+
+Concept: [The finished components](/docs/learn/connection-flow#components).
+
+## Network [#network]
+
+### `NetworkSwitcher` [#NetworkSwitcher]
+
+```ts signature
+function NetworkSwitcher(props: NetworkSwitcherProps): ReactNode;
+```
+
+Asks the Wallet to change network. Put it next to a form, never in its place.
+
+Concept: [The right network](/docs/learn/connection-flow#network).
+
+### `NetworkSwitcherProps` [#NetworkSwitcherProps]
+
+```ts signature
+type NetworkSwitcherProps = {
+  chainId?: number | undefined;
+};
+```
+
+Props of `NetworkSwitcher`.
+
+- `chainId`: the network that this part of the page needs. A notice shows while the Wallet is on another one. Without `chainId`, it lists every network of the config.
+
+Concept: [The right network](/docs/learn/connection-flow#network).

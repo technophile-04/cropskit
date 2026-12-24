@@ -1,0 +1,194 @@
+---
+title: "@cropskit/core/config"
+description: What a wagmi config file needs, safe to import on a server.
+package: "@cropskit/core/config"
+---
+
+Import from here in wagmi config files and in server code. Nothing here acts on a connection.
+
+## Wallet Metadata [#wallet-metadata]
+
+### `wallet` [#wallet]
+
+```ts signature
+function wallet<const connectorFn extends CreateConnectorFn>(
+  connectorFn: connectorFn,
+  meta: WalletMeta,
+): connectorFn;
+```
+
+Attaches Wallet Metadata to a wagmi connector, and returns that connector.
+
+- `connectorFn`: any connector, such as `injected()`.
+- `meta`: how to present it.
+
+Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
+
+### `WalletMeta` [#WalletMeta]
+
+```ts signature
+type WalletMeta = {
+  presents?: "inline" | "external";
+  group?: "installed" | "mobile" | "social" | "hardware" | "dev" | (string & {});
+  listed?: boolean;
+};
+```
+
+How to present a Wallet. Every field is optional.
+
+- `presents`: `"external"` when the Wallet opens its own window. Defaults to `"inline"`.
+- `group`: the section of the list. The six named ones have a heading in `@cropskit/ui`. Any other string works.
+- `listed`: `false` keeps the Wallet out of the list. It can still reconnect. Defaults to `true`.
+
+Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
+
+### `getWalletMeta` [#getWalletMeta]
+
+```ts signature loose
+function getWalletMeta(connector: Connector): ResolvedWalletMeta;
+```
+
+Reads the Wallet Metadata of a connector, with the defaults filled in. A connector without any gets all of the defaults.
+
+Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
+
+### `ResolvedWalletMeta` [#ResolvedWalletMeta]
+
+```ts signature
+type ResolvedWalletMeta = WalletMeta & Required<Pick<WalletMeta, "presents" | "listed">>;
+```
+
+`WalletMeta` with its defaults applied. Only `group` can be missing.
+
+Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
+
+## The list [#list]
+
+### `orderWallets` [#orderWallets]
+
+```ts signature
+function orderWallets(
+  config: Config,
+  options?: {
+    recentConnectorId?: string | null | undefined;
+  },
+): readonly Connector[];
+```
+
+Returns the connectors to show, one for each Wallet. Installed Wallets come first, and the last-used one comes before its peers.
+
+- `recentConnectorId`: the id of the last-used Wallet. wagmi keeps it in `config.storage` under `recentConnectorId`.
+
+`injected()` is in the result only when no extension has announced itself. Call `orderWallets` again when `config.connectors` changes.
+
+Concept: [Discovery](/docs/learn/wallets-and-discovery#discovery).
+
+## Errors [#errors]
+
+### `CropsKitError` [#CropsKitError]
+
+```ts signature
+class CropsKitError extends Error {
+  override readonly name: "CropsKitError";
+  readonly code: CropsKitErrorCode;
+  readonly remediation: string;
+  readonly docsUrl: string;
+  constructor(
+    code: CropsKitErrorCode,
+    options?: {
+      cause?: unknown;
+    },
+  );
+  toJSON(): CropsKitErrorJson;
+}
+```
+
+The one error type of cropskit. Branch on `code`, and show `message`.
+
+- `code`: one of the [error codes](/docs/reference/core/errors).
+- `remediation`: what to do about it.
+- `docsUrl`: the documentation of the code.
+- `cause`: the original error, if there is one.
+- `toJSON`: a plain object for logs, with `cause` as text.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `CropsKitErrorCode` [#CropsKitErrorCode]
+
+```ts signature
+type CropsKitErrorCode =
+  | "E_USER_REJECTED"
+  | "E_WALLET_LOCKED"
+  | "E_CONNECT_TIMEOUT"
+  | "E_RECONNECT_TIMEOUT"
+  | "E_UNSUPPORTED_CHAIN"
+  | "E_CONNECTOR_NOT_FOUND"
+  | "E_PROVIDER_UNAVAILABLE"
+  | "E_PAIRING_EXPIRED"
+  | "E_PAIRING_CANCELLED"
+  | "E_PAIRING_DOMAIN_NOT_ALLOWED"
+  | "E_PAIRING_PROJECT_INVALID"
+  | "E_PAIRING_RELAY_UNREACHABLE"
+  | "E_SESSION_EXPIRED"
+  | "E_STORAGE_UNAVAILABLE"
+  | "E_SESSION_RESTORE_FAILED"
+  | "E_DISCONNECT_FAILED"
+  | "E_METHOD_UNSUPPORTED"
+  | "E_ATOMIC_UNSUPPORTED"
+  | "E_UPGRADE_REJECTED"
+  | "E_SIGN_IN_FAILED"
+  | "E_INTERNAL";
+```
+
+Every code that a `CropsKitError` can have. [Errors](/docs/reference/core/errors) says what each means.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `CropsKitErrorJson` [#CropsKitErrorJson]
+
+```ts signature
+type CropsKitErrorJson = {
+  name: "CropsKitError";
+  code: CropsKitErrorCode;
+  message: string;
+  remediation: string;
+  docsUrl: string;
+  cause?: string;
+};
+```
+
+What `toJSON` of `CropsKitError` returns.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `ERROR_CODES` [#ERROR_CODES]
+
+```ts signature
+const ERROR_CODES: readonly CropsKitErrorCode[];
+```
+
+Every `CropsKitErrorCode` as an array, for code that checks a value at runtime.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `normalizeError` [#normalizeError]
+
+```ts signature
+function normalizeError(error: unknown): CropsKitError;
+```
+
+Turns anything that a wallet, viem or wagmi throws into a `CropsKitError`. The original is its `cause`.
+
+Libraries wrap wallet errors in their own. The innermost error that cropskit recognizes decides the code. An error that it does not recognize becomes `E_INTERNAL`.
+
+Concept: [Errors](/docs/learn/connection-flow#errors).
+
+### `VERSION` [#VERSION]
+
+```ts signature
+const VERSION: string;
+```
+
+The version of the installed `@cropskit/core`. Put it in bug reports.
+
+Concept: [A second copy of the connection](/docs/learn/why-cropskit#one-store).

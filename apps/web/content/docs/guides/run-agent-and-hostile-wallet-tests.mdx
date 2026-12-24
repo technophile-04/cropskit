@@ -1,0 +1,121 @@
+---
+title: Run Agent & Hostile Wallet Tests
+description: Let a script or a coding agent click through your app, and test the wallets that misbehave.
+---
+
+You end with one Playwright file that connects a Dev Wallet, and proves that your app survives a declined, a stuck and a misplaced wallet.
+
+This guide builds on the [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet). You need an app with a [`ConnectButton`](/docs/reference/ui#ConnectButton).
+
+## Install the test Wallets [#install]
+
+```npm
+npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
+```
+
+## Choose the Wallet from the URL [#config]
+
+A test opens `/?wallet=rejecting` to meet that Wallet. A visitor of a production build never does:
+
+```ts title="src/test-wallets.ts"
+import { devWallet } from "@cropskit/dev";
+import { lockedWallet, rejectingWallet, wrongChainWallet } from "@cropskit/testing";
+import type { CreateConnectorFn } from "wagmi";
+
+const wallets: Record<string, () => CreateConnectorFn> = {
+  dev: () => devWallet(),
+  locked: () => lockedWallet({ name: "Test Wallet" }),
+  rejecting: () => rejectingWallet({ name: "Test Wallet" }),
+  "wrong-chain": () => wrongChainWallet({ name: "Test Wallet" }),
+};
+
+export function testWallets(): CreateConnectorFn[] {
+  const name = new URLSearchParams(window.location.search).get("wallet") ?? "";
+  const wallet = wallets[name];
+  return wallet ? [wallet()] : [];
+}
+```
+
+```ts title="src/wagmi.ts"
+import { createConfig, http, injected } from "wagmi";
+import { foundry } from "wagmi/chains";
+import { testWallets } from "./test-wallets";
+
+const isTest = process.env.NODE_ENV !== "production";
+
+export const config = createConfig({
+  chains: [foundry],
+  connectors: [injected(), ...(isTest ? testWallets() : [])],
+  ssr: true,
+  transports: { [foundry.id]: http("http://127.0.0.1:8545") },
+});
+```
+
+## Write the tests [#tests]
+
+Select by the [data attributes](/docs/reference/ui/styles#attributes). They stay the same between releases, and the text does not:
+
+```ts title="tests/wallet.spec.ts"
+import { expect, type Page, test } from "@playwright/test";
+
+const button = '[data-slot="connect-button"]';
+const dialog = '[data-slot="connect-modal"]';
+
+async function connect(page: Page, wallet: string): Promise<void> {
+  await page.goto(`http://localhost:5173/?wallet=${wallet}`);
+  await page.click(button);
+  await page.click(`${dialog} [data-slot="wallet-option"]`);
+}
+
+test("connects, and is still connected after a reload", async ({ page }) => {
+  await connect(page, "dev");
+  await expect(page.locator(button)).toHaveAttribute("data-state", "connected");
+  await page.reload();
+  await expect(page.locator(button)).toHaveAttribute("data-state", "connected");
+});
+
+test("says so when the user declines", async ({ page }) => {
+  await connect(page, "rejecting");
+  await expect(page.locator(dialog)).toHaveAttribute("data-error-code", "E_USER_REJECTED");
+});
+
+test("lets the user leave a wallet that stays locked", async ({ page }) => {
+  await connect(page, "locked");
+  await expect(page.locator(dialog)).toHaveAttribute("data-state", "pending");
+  await page.click(`${dialog} [data-slot="back"]`);
+  await expect(page.locator(`${dialog} [data-slot="wallet-option"]`)).toBeVisible();
+});
+
+test("notices a wallet on another network", async ({ page }) => {
+  await connect(page, "wrong-chain");
+  await expect(page.locator(button)).toHaveAttribute("data-state", "unsupported-chain");
+});
+```
+
+## Run them [#run]
+
+Start the app and a local chain, then the tests:
+
+```sh
+anvil
+npx vite
+npx playwright test
+```
+
+To send a transaction, give the account some ETH first:
+
+```sh
+npx cropskit dev fund --address 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
+```
+
+## Give it to an agent [#agent]
+
+A coding agent needs no extension for any of this. Tell it these three things:
+
+- `npx cropskit doctor --json` names what is wrong with the setup, and how to fix it.
+- `/?wallet=dev` has a Wallet that approves everything by itself.
+- `npx cropskit dev` drives the chain. `--json` makes each answer one JSON value.
+
+## Test a Wallet of your own [#conformance]
+
+[`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) runs the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) on it.

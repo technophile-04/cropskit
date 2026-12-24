@@ -1,0 +1,55 @@
+---
+title: "@cropskit/testing/conformance"
+description: The tests that every Wallet has to pass.
+package: "@cropskit/testing/conformance"
+---
+
+This entry point needs Vitest. The scripted Wallets do not.
+
+### `runAdapterConformanceSuite` [#runAdapterConformanceSuite]
+
+```ts signature
+function runAdapterConformanceSuite(
+  name: string,
+  createAdapter: (scenario: ConformanceScenario) => ConformanceAdapter,
+): void;
+```
+
+Registers the tests of the Conformance Suite. Call it at the top level of a test file.
+
+- `name`: the title of the tests.
+- `createAdapter`: runs once for each test. It returns a Wallet without a session.
+
+Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
+
+### `ConformanceAdapter` [#ConformanceAdapter]
+
+```ts signature
+type ConformanceAdapter = {
+  connector: CreateConnectorFn;
+  promptCount(): number;
+  endSession(): void | Promise<void>;
+};
+```
+
+What `createAdapter` returns.
+
+- `connector`: your Wallet, as an app would put it in `connectors`.
+- `promptCount`: how many times the vendor has opened UI.
+- `endSession`: logs the user out on the vendor's side.
+
+Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
+
+### `ConformanceScenario` [#ConformanceScenario]
+
+```ts signature
+type ConformanceScenario = "approves" | "cancels" | "never-restores";
+```
+
+What the vendor behind your Wallet does in a test.
+
+- `"approves"`: the user completes every login.
+- `"cancels"`: the user closes or declines every login.
+- `"never-restores"`: login works, and the check for an existing session never answers.
+
+Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).

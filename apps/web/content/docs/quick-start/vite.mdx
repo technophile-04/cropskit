@@ -1,0 +1,61 @@
+---
+title: Vite
+description: A connect button in a client-rendered React app.
+---
+
+You end with a connect button in a React app that has no server.
+
+## Install [#install]
+
+```npm
+npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
+```
+
+## Set up wagmi and show the button [#app]
+
+```tsx title="src/main.tsx"
+import "@cropskit/ui/styles.css";
+import { ConnectButton } from "@cropskit/ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import { createConfig, http, injected, WagmiProvider } from "wagmi";
+import { mainnet, sepolia } from "wagmi/chains";
+
+const config = createConfig({
+  chains: [mainnet, sepolia],
+  connectors: [injected()],
+  ssr: true,
+  transports: { [mainnet.id]: http(), [sepolia.id]: http() },
+});
+const queryClient = new QueryClient();
+
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing #root");
+
+createRoot(root).render(
+  <WagmiProvider config={config} reconnectOnMount={false}>
+    <QueryClientProvider client={queryClient}>
+      <ConnectButton />
+    </QueryClientProvider>
+  </WagmiProvider>,
+);
+```
+
+[`ConnectButton`](/docs/reference/ui#ConnectButton) lists the [Wallets](/docs/learn/wallets-and-discovery#wallet) of this browser, then shows the account.
+
+An app without a server needs `ssr: true` too. [Restoring the last Wallet](/docs/learn/connection-flow#restore) says why.
+
+## Check the setup [#check]
+
+```sh
+npx vite
+npx @cropskit/cli doctor
+```
+
+`doctor` reads the app and names what is missing. See [its findings](/docs/reference/cli#findings).
+
+## Next [#next]
+
+- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
+- [Customize UI with CSS Tokens](/docs/guides/customize-ui) makes the button match your app.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.
