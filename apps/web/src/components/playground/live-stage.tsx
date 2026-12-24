@@ -80,7 +80,7 @@ export default function LiveStage({ mode, portal }: Props): ReactNode {
             />
           </header>
           <WalletPanel />
-          <SendCard isDemo={isDemo} recipient={isDemo ? "vitalik.eth" : ""} />
+          <SendCard isDemo={isDemo} recipient={isDemo ? "atg.eth" : ""} />
         </div>
         {scan && <ScanButton portal={portal} onScan={scan} />}
       </QueryClientProvider>
