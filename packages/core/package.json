@@ -13,6 +13,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./pairing": "./src/pairing.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -25,9 +26,17 @@
         "types": "./dist/config.d.ts",
         "default": "./dist/config.js"
       },
+      "./pairing": {
+        "types": "./dist/pairing.d.ts",
+        "default": "./dist/pairing.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "jsqr": "^1.4.0"
   },
   "peerDependencies": {
     "@wagmi/core": ">=3",

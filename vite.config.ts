@@ -46,7 +46,7 @@ export default defineConfig({
   },
   pack: {
     workspace: ["packages/*"],
-    entry: ["src/{index,config,conformance}.ts"],
+    entry: ["src/{index,config,conformance,pairing,catalog}.ts"],
     format: "esm",
     platform: "neutral",
     target: "es2023",
