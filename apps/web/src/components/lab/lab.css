@@ -1,0 +1,162 @@
+.lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lab-list {
+  padding: 1.5rem 1rem;
+}
+.lab-stage {
+  min-height: 31rem;
+}
+/* Twice, to win over the two columns that the playground gives it. */
+.pg-app.lab-app {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 27rem;
+}
+.lab-report {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1rem;
+  font-size: 0.9375rem;
+
+  & h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  & > p {
+    margin-block-start: 0.5rem;
+    color: var(--color-fd-muted-foreground);
+    text-wrap: pretty;
+  }
+  & code {
+    color: var(--color-fd-foreground);
+    font-size: 0.8125rem;
+  }
+}
+.lab-checks {
+  margin-block-start: 1.25rem;
+  border-block-start: 1px solid var(--color-fd-border);
+
+  & > li {
+    display: flex;
+    gap: 0.625rem;
+    padding-block: 0.625rem;
+    border-block-end: 1px solid var(--color-fd-border);
+    color: var(--color-fd-muted-foreground);
+  }
+  & > [data-outcome="passed"] {
+    color: var(--color-fd-foreground);
+  }
+}
+.lab-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 1.5em;
+  color: var(--lab-good);
+
+  [data-outcome="failed"] > & {
+    color: var(--lab-bad);
+  }
+  [data-outcome="waiting"] > &::before {
+    width: 9px;
+    height: 9px;
+    border: 1px solid currentColor;
+    color: var(--color-fd-muted-foreground);
+    content: "";
+  }
+}
+.lab {
+  --lab-good: #126749;
+  --lab-bad: #b4233e;
+
+  .dark & {
+    --lab-good: #73ddb4;
+    --lab-bad: #ff96a7;
+  }
+}
+/* As tall as the longest run, so that nothing below it moves. */
+.lab-trace {
+  overflow-x: auto;
+  min-height: 15.5rem;
+  margin-block: 1.25rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+
+  & table {
+    width: 100%;
+  }
+  & :is(th, td) {
+    padding: 0.125rem 0.5rem 0.125rem 0;
+    text-align: start;
+    white-space: nowrap;
+  }
+  & th {
+    color: var(--color-fd-muted-foreground);
+    font-weight: 400;
+  }
+  & :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
+}
+.lab-again {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-fd-border);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.lab-again:hover {
+  border-color: var(--color-fd-foreground);
+}
+.lab-abilities {
+  width: 100%;
+  border: 1px solid var(--border);
+  font-size: 0.8125rem;
+
+  & :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+  }
+  & thead {
+    color: var(--muted-foreground);
+  }
+  & tbody tr {
+    border-block-start: 1px solid var(--border);
+  }
+  & th {
+    font-weight: 500;
+  }
+}
+@media (min-width: 640px) {
+  .lab-list,
+  .lab-report {
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .lab {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lab-list {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .lab {
+    grid-template-columns: 14rem minmax(0, 1fr) 23rem;
+  }
+  .lab-list {
+    grid-column: auto;
+  }
+  .lab-stage {
+    border-inline: 1px solid var(--color-fd-border);
+  }
+}
