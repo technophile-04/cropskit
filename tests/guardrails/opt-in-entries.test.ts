@@ -18,14 +18,16 @@ async function codeOf(entry: string): Promise<string> {
 
 /** What only the opt-in entry points say to a wallet, a node or `viem`. */
 const OPT_IN =
-  /viem\/siwe|@cropskit\/(?:core|react)\/(?:capabilities|siwe|experimental)|\bgetCode\b|wallet_(?:getCapabilities|sendCalls|connect|getAssets|requestExecutionPermissions)\b/;
+  /viem\/siwe|@cropskit\/(?:core|react)\/(?:capabilities|siwe|experimental)|\bgetCode\b|\bkeccak256\b|wallet_(?:getCapabilities|sendCalls|connect|getAssets|requestExecutionPermissions)\b/;
 
-test.each(["core/src/capabilities.ts", "core/src/siwe.ts", "react/src/capabilities.ts"])(
-  "%s is an opt-in, and we would notice",
-  async (entry) => {
-    expect(await codeOf(entry)).toMatch(OPT_IN);
-  },
-);
+test.each([
+  "core/src/capabilities.ts",
+  "core/src/siwe.ts",
+  "react/src/capabilities.ts",
+  "react/src/siwe.ts",
+])("%s is an opt-in, and we would notice", async (entry) => {
+  expect(await codeOf(entry)).toMatch(OPT_IN);
+});
 
 test.each(["core/src/index.ts", "core/src/config.ts", "react/src/index.ts", "ui/src/index.ts"])(
   "%s costs nothing for the features an app did not import",

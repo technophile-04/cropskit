@@ -468,6 +468,9 @@ importers:
       react:
         specifier: '>=19'
         version: 19.3.1
+      viem:
+        specifier: '>=2'
+        version: 2.58.15(bufferutil@4.3.0)(typescript@7.1.2)(utf-8-validate@6.2.0)(zod@4.6.7)
       wagmi:
         specifier: '>=3'
         version: 3.7.12(803012331f35275aab9e9c8331b38517)

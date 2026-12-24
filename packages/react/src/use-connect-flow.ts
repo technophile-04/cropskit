@@ -28,7 +28,11 @@ export type ConnectFlow = {
   reset: () => void;
 };
 
-type Answer = Awaited<ReturnType<Connector["connect"]>>;
+export type Answer = Awaited<ReturnType<Connector["connect"]>>;
+type FlowOptions = ConnectFlowOptions & {
+  /** Asks the wallet to connect, in place of a plain `connect`. */
+  askWallet?: (connector: Connector) => Promise<Answer>;
+};
 
 const IDLE: ConnectAttempt = { status: "idle" };
 
@@ -45,7 +49,15 @@ function admit(config: Config, connector: Connector, answer: Answer): Promise<un
   }
 }
 
-function createFlow(config: Config) {
+/** The Connection Attempts of one caller. */
+export function createFlow(config: Config): {
+  read: () => ConnectAttempt;
+  subscribe: (listener: () => void) => () => void;
+  connect: (connector: Connector, options: FlowOptions) => void;
+  retry: (options: FlowOptions) => void;
+  cancel: () => void;
+  reset: () => void;
+} {
   // oxlint-disable-next-line no-underscore-dangle, typescript/unbound-method -- `wagmi` only exposes the handler here, and `off` needs the very same function.
   const { connect: connectFromWallet } = config._internal.events;
   const listeners = new Set<() => void>();
@@ -78,7 +90,11 @@ function createFlow(config: Config) {
   const isWanted = (connector: Connector): boolean =>
     attempt.status !== "idle" && attempt.connector === connector;
 
-  const ask = async (attemptId: string, connector: Connector): Promise<void> => {
+  const ask = async (
+    attemptId: string,
+    connector: Connector,
+    askWallet: NonNullable<FlowOptions["askWallet"]>,
+  ): Promise<void> => {
     const { emitter } = connector;
     const onMessage = ({ type, data }: { type: string; data?: unknown }): void => {
       if (type === "display_uri" && typeof data === "string")
@@ -90,7 +106,7 @@ function createFlow(config: Config) {
     emitter.off("connect", connectFromWallet);
     asked.push(connector);
     try {
-      const answer = await connector.connect({});
+      const answer = await askWallet(connector);
       if (isWanted(connector)) {
         await admit(config, connector, answer);
         if (attempt.status === "pending")
@@ -109,7 +125,11 @@ function createFlow(config: Config) {
 
   const begin = (
     event: { type: "start"; connector: Connector } | { type: "retry" },
-    { delayedMs = 4_000, timeoutMs = 5 * 60_000 }: ConnectFlowOptions,
+    {
+      delayedMs = 4_000,
+      timeoutMs = 5 * 60_000,
+      askWallet = (connector) => connector.connect({}),
+    }: FlowOptions,
   ): void => {
     attempts += 1;
     const attemptId = String(attempts);
@@ -126,21 +146,21 @@ function createFlow(config: Config) {
     ];
     // As `wagmi` does, so that its hooks know and a session being restored makes way.
     config.setState((state) => ({ ...state, status: "connecting" }));
-    void ask(attemptId, attempt.connector);
+    void ask(attemptId, attempt.connector, askWallet);
   };
 
   return {
     read: () => attempt,
-    subscribe: (listener: () => void): (() => void) => {
+    subscribe: (listener) => {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    connect: (connector: Connector, options: ConnectFlowOptions): void => {
+    connect: (connector, options) => {
       const isAsking = attempt.status === "pending" && attempt.connector === connector;
       if (isAsking || connector.uid === config.state.current) return;
       begin({ type: "start", connector }, options);
     },
-    retry: (options: ConnectFlowOptions) => begin({ type: "retry" }, options),
+    retry: (options) => begin({ type: "retry" }, options),
     cancel: () => dispatch({ type: "cancel" }),
     reset: () => dispatch({ type: "reset" }),
   };

@@ -120,7 +120,7 @@ The user declined the account upgrade that batching needs.
 
 ## E_SIGN_IN_FAILED
 
-The app's server did not complete the sign-in.
+The app's server did not complete the sign-in or sign-out.
 
 **What to do:** Let the user try again. If it keeps failing, check that the server expects this page's host and a nonce it issued itself. The `cause` holds its answer.
 

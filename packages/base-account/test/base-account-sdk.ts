@@ -1,15 +1,37 @@
 /**
  * Stands in for `@base-org/account@2.6`. It copies what matters to an adapter from the real SDK:
  * creating it reaches the network, telemetry is on unless it is `false`, the account outlives the
- * page, and closing the window is a "Request rejected" with code 4001.
+ * page, and closing the window is a "Request rejected" with code 4001. It signs in with an ordinary
+ * key, where the real one has a smart account.
  */
+import type { Hex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { createSiweMessage } from "viem/siwe";
 import { vi } from "vite-plus/test";
 
 type Options = { appName?: string; appChainIds?: number[]; preference?: { telemetry?: boolean } };
 type Request = { method: string; params?: readonly Record<string, unknown>[] };
 
-const ALICE = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-export const SIGNED = { message: "app.example wants you to sign in", signature: "0x5160" };
+// The second Hardhat account.
+const alice = privateKeyToAccount(
+  "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d",
+);
+const ALICE = alice.address;
+
+type SignInRequest = { nonce: string; chainId: Hex; domain?: string; uri?: string };
+
+/** Fills in the page's own `domain` and `uri` if the app left them out, as ERC-7846 says. */
+async function signIn({ nonce, chainId, domain, uri }: SignInRequest) {
+  const message = createSiweMessage({
+    address: ALICE,
+    chainId: Number(chainId),
+    domain: domain ?? window.location.host,
+    nonce,
+    uri: uri ?? window.location.origin,
+    version: "1",
+  });
+  return { message, signature: await alice.signMessage({ message }) };
+}
 
 /** What the user and the browser do to Base Account, and what the app asked of it. */
 export const baseAccount = {
@@ -54,8 +76,8 @@ export function createBaseAccountSDK(options: Options) {
       if (method !== "wallet_connect") throw new Error(`Unexpected ${method}`);
       await baseAccount.onOpen(param);
       baseAccount.account = ALICE;
-      const wanted = Object(param?.["capabilities"]);
-      const capabilities = "signInWithEthereum" in wanted ? { signInWithEthereum: SIGNED } : {};
+      const { signInWithEthereum: wanted } = Object(param?.["capabilities"]);
+      const capabilities = wanted ? { signInWithEthereum: await signIn(wanted) } : {};
       // The real one reports addresses in lower case or not, depending on the account.
       return { accounts: [{ address: ALICE.toLowerCase(), capabilities }], chainIds: [chainId] };
     },

@@ -15,12 +15,16 @@ import {
 import { http } from "viem";
 import { base, mainnet } from "viem/chains";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { baseAccount, closeWindow, SIGNED } from "./base-account-sdk.ts";
+import { baseAccount, closeWindow } from "./base-account-sdk.ts";
 
 vi.mock("@base-org/account", () => import("./base-account-sdk.ts"));
 
 const ALICE = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const signInWithEthereum = { nonce: "abc12345", chainId: "0x1" } as const;
+const SIGNED = {
+  message: expect.stringContaining("Nonce: abc12345"),
+  signature: expect.stringMatching(/^0x/),
+};
 
 runAdapterConformanceSuite("baseAccountWallet", (scenario) => {
   baseAccount.reset();

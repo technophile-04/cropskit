@@ -115,7 +115,7 @@ const CATALOG: Record<CropsKitErrorCode, CatalogEntry> = {
     remediation: "Explain what the upgrade is for, then let the user try again.",
   },
   E_SIGN_IN_FAILED: {
-    message: "The app's server did not complete the sign-in.",
+    message: "The app's server did not complete the sign-in or sign-out.",
     remediation:
       "Let the user try again. If it keeps failing, check that the server expects this page's host and a nonce it issued itself. The `cause` holds its answer.",
   },

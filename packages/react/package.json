@@ -14,6 +14,7 @@
     "./config": "./src/config.ts",
     "./session": "./src/session.ts",
     "./capabilities": "./src/capabilities.ts",
+    "./siwe": "./src/siwe.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -34,6 +35,10 @@
         "types": "./dist/capabilities.d.ts",
         "default": "./dist/capabilities.js"
       },
+      "./siwe": {
+        "types": "./dist/siwe.d.ts",
+        "default": "./dist/siwe.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
@@ -51,6 +56,7 @@
     "@cropskit/core": "workspace:^",
     "@tanstack/react-query": ">=5",
     "react": ">=19",
+    "viem": ">=2",
     "wagmi": ">=3"
   }
 }

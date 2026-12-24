@@ -34,7 +34,7 @@ function pageOf(config: Config): Page {
   return page;
 }
 
-function watchWallet(config: Config, onChange: () => void): () => void {
+export function watchWallet(config: Config, onChange: () => void): () => void {
   const { listeners } = pageOf(config);
   listeners.add(onChange);
   const unsubscribe = config.subscribe((state) => state, onChange);
@@ -44,7 +44,7 @@ function watchWallet(config: Config, onChange: () => void): () => void {
   };
 }
 
-function readWallet(config: Config): WalletState {
+export function readWallet(config: Config): WalletState {
   const page = pages.get(config);
   if (!page) return LOADING;
   const wallet = projectWalletState(config);
