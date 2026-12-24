@@ -8,6 +8,9 @@ Headless wallet connection for `wagmi` v3 and `viem` v2. It adds no store: conne
 - `@cropskit/core` has everything in `/config`, plus the functions that act on a connection.
 - `@cropskit/core/pairing` reaches wallets on another device, and draws QR codes.
 - `@cropskit/core/session` turns the login of an authentication product into a wallet.
+- `@cropskit/core/capabilities` asks what a wallet can do: EIP-5792 batches, ERC-7677 paymasters, EIP-7702.
+- `@cropskit/core/siwe` signs users in, on the server too.
+- `@cropskit/core/experimental/` has `erc7715`, `erc7811`, `erc7828` and `erc7846`. They can break in any release.
 
 None of them touches the browser when imported.
 
@@ -156,6 +159,13 @@ export const vendor = sessionConnector({ id: "vendor", name: "Vendor", session }
 - `subscribe` reports logins and logouts from the vendor's own UI. Do not report the state it starts with.
 - If the vendor has a `viem` client and no EIP-1193 provider, use `viemClientToEip1193(client)`.
 - Run `runAdapterConformanceSuite` from `@cropskit/testing/conformance` on the result.
+
+## Batches and sign-in
+
+- `sendAtomicCalls` never splits a batch up. Without support it rejects with `E_ATOMIC_UNSUPPORTED`.
+- Visitors can read a paymaster's `url`. Point it at your own server, and keep the API key there.
+- `verifySiwePayload(clients, { message, signature, domain, nonce })` checks a sign-in on the server. Pass one `viem` client for each chain, your own host as `domain`, and the nonce you stored, which you delete first.
+- `betterAuthSiweAdapter(authClient)` needs Better Auth 1.7 or later. Call `verifySiwePayload` in the `verifyMessage` of its `siwe` plugin.
 
 ## Errors
 

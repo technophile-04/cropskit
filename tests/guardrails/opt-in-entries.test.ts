@@ -25,6 +25,7 @@ test.each([
   "core/src/siwe.ts",
   "react/src/capabilities.ts",
   "react/src/siwe.ts",
+  "ui/src/siwe.ts",
 ])("%s is an opt-in, and we would notice", async (entry) => {
   expect(await codeOf(entry)).toMatch(OPT_IN);
 });

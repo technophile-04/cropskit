@@ -28,6 +28,7 @@ export function SendForm() {
 - `<ConnectModal>` and `<AccountPopover>`: the same surfaces, opened by the button you pass as `children`. The popover renders nothing while disconnected.
 - `<NetworkSwitcher chainId />`: a notice while the wallet is on another network than `chainId`. Without `chainId`, a list of the config's networks. Put it next to a form, never in its place.
 - `<Blockie address />`: the usual picture of an address. Size it from outside.
+- `<SiweVerifyStep adapter />` from `@cropskit/ui/siwe`: asks a connected user to sign in. Put it once next to the connect button. It opens by itself until the user signs in or closes it, and again when your app calls `signIn` of `useSiwe` with the same adapter.
 
 Props, all optional:
 
@@ -54,8 +55,8 @@ These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, 
 Select these in tests and CSS. Anything else may change.
 
 - `data-cropskit`: on the root of each component and surface.
-- `data-slot`: the part, such as `connect-button`, `connect-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `back`, `close`, `disconnect`.
-- `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialog and switcher. The dialog is also `connected` for a moment, before it closes by itself.
+- `data-slot`: the part, such as `connect-button`, `connect-modal`, `siwe-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `sign-in`, `back`, `close`, `disconnect`.
+- `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialogs and switcher. The connect dialog is also `connected` for a moment, before it closes by itself.
 - `data-view`: what a dialog or popover shows. `data-error-code`: why it failed, an `E_*` code.
 - `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.
 - `data-group` on groups of wallets, and `data-availability` on wallets.

@@ -1,7 +1,7 @@
 import type { Dialog } from "@base-ui/react/dialog";
 import type { Popover } from "@base-ui/react/popover";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
-import { Icon } from "./icon.tsx";
+import { Icon, Progress } from "./icon.tsx";
 
 export type PortalContainer = Dialog.Portal.Props["container"];
 
@@ -73,5 +73,28 @@ export function Panel({
         </div>
       </div>
     </>
+  );
+}
+
+type Outcome = "connected" | "failed";
+
+type NoticeProps = {
+  icon: ReactNode;
+  /** Whether the user waits for this wallet, or what came of that. */
+  progress?: "waiting" | Outcome | undefined;
+  children: ReactNode;
+};
+
+/** A centred message about one wallet. */
+export function Notice({ icon, progress, children }: NoticeProps): ReactNode {
+  return (
+    <div data-slot="notice">
+      <span data-slot="notice-icon" data-outcome={progress === "waiting" ? undefined : progress}>
+        {icon}
+        {progress && <Progress />}
+        {progress === "connected" && <Icon name="check" />}
+      </span>
+      {children}
+    </div>
   );
 }

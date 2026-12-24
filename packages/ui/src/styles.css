@@ -294,6 +294,7 @@
     [data-cropskit]:is(
       [data-slot="backdrop"],
       [data-slot="connect-modal"],
+      [data-slot="siwe-modal"],
       [data-slot="account-positioner"]
     )
   ) {
@@ -312,7 +313,13 @@
       transition-duration: 120ms;
     }
   }
-  :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
+  :where(
+    [data-cropskit]:is(
+      [data-slot="connect-modal"],
+      [data-slot="siwe-modal"],
+      [data-slot="account-popover"]
+    )
+  ) {
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -333,7 +340,7 @@
       transition-duration: 120ms;
     }
   }
-  :where([data-cropskit][data-slot="connect-modal"]) {
+  :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="siwe-modal"])) {
     position: fixed;
     inset: 0;
     inline-size: min(408px, calc(100% - 32px));
@@ -361,7 +368,13 @@
         transition-duration: 200ms;
       }
     }
-    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
+    :where(
+      [data-cropskit]:is(
+        [data-slot="connect-modal"],
+        [data-slot="siwe-modal"],
+        [data-slot="account-popover"]
+      )
+    ) {
       inset: auto 0 0;
       inline-size: 100%;
       max-block-size: calc(100dvh - 24px);
@@ -1032,10 +1045,11 @@
      * surface, and nothing fades for someone who works by keyboard.
      */
     :where(
-        [data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"]):not(
-            [data-starting-style],
-            [data-instant]
-          )
+        [data-cropskit]:is(
+            [data-slot="connect-modal"],
+            [data-slot="siwe-modal"],
+            [data-slot="account-popover"]
+          ):not([data-starting-style], [data-instant])
       )
       :where(
         [data-slot="view"],
@@ -1109,18 +1123,24 @@
         color 150ms linear;
     }
     :where([data-cropskit] :is(button, a), button[data-cropskit]):where(:active),
-    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])):where(
-      [data-starting-style],
-      [data-ending-style]
-    ),
+    :where(
+      [data-cropskit]:is(
+        [data-slot="connect-modal"],
+        [data-slot="siwe-modal"],
+        [data-slot="account-popover"]
+      )
+    ):where([data-starting-style], [data-ending-style]),
     :where([data-cropskit] [data-slot="copy-icon"] > [data-icon]) {
       filter: none;
       transform: none;
     }
-    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])):where(
-      [data-starting-style],
-      [data-ending-style]
-    ) {
+    :where(
+      [data-cropskit]:is(
+        [data-slot="connect-modal"],
+        [data-slot="siwe-modal"],
+        [data-slot="account-popover"]
+      )
+    ):where([data-starting-style], [data-ending-style]) {
       opacity: 0;
     }
     :where([data-cropskit][data-instant]) {

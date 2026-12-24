@@ -8,13 +8,16 @@ import { resolve } from "node:path";
 /**
  * `wagmi@3.7.12` and `@wagmi/core@3.6.10` publish query types that fail on every TypeScript and
  * TanStack Query version we tried. The WalletConnect SDK's classes (2.26.2) do not match their own
- * base classes under `exactOptionalPropertyTypes`. Drop an entry once its package is fixed.
+ * base classes under `exactOptionalPropertyTypes`, and neither do the plugin options of Better Auth
+ * 1.7.31, which only a test uses. Drop an entry once its package is fixed.
  */
 const BROKEN_UPSTREAM = new Set([
   "wagmi",
   "@wagmi/core",
   "@walletconnect/core",
   "@walletconnect/sign-client",
+  "better-auth",
+  "@better-auth/core",
 ]);
 
 const tsc = resolve(import.meta.dirname, "../node_modules/.bin/tsc");

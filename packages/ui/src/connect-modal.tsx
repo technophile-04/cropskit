@@ -18,9 +18,9 @@ import {
   useState,
 } from "react";
 import { CopyButton } from "./copy-button.tsx";
-import { Icon, Picture, Progress, WalletIcon } from "./icon.tsx";
+import { Icon, Picture, WalletIcon } from "./icon.tsx";
 import { QrCode } from "./qr-code.tsx";
-import { Panel, type PortalContainer } from "./surface.tsx";
+import { Notice, Panel, type PortalContainer } from "./surface.tsx";
 
 export type ConnectModalProps = {
   /** The button that opens it. */
@@ -337,29 +337,6 @@ function Onboarding(): ReactNode {
         <Icon name="external" />
       </a>
     </p>
-  );
-}
-
-type Outcome = "connected" | "failed";
-
-type NoticeProps = {
-  icon: ReactNode;
-  /** Whether the user waits for this wallet, or what came of that. */
-  progress?: "waiting" | Outcome | undefined;
-  children: ReactNode;
-};
-
-/** A centred message about one wallet. */
-function Notice({ icon, progress, children }: NoticeProps): ReactNode {
-  return (
-    <div data-slot="notice">
-      <span data-slot="notice-icon" data-outcome={progress === "waiting" ? undefined : progress}>
-        {icon}
-        {progress && <Progress />}
-        {progress === "connected" && <Icon name="check" />}
-      </span>
-      {children}
-    </div>
   );
 }
 

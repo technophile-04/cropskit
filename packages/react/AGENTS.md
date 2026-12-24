@@ -73,6 +73,47 @@ export function Wallet() {
 }
 ```
 
+## Opt-in hooks
+
+From `@cropskit/react/capabilities`:
+
+- `useCapabilities({ chainId })`: `atomic`, `hasPaymaster` and the raw `capabilities` once `ready`.
+- `useAtomicCalls()`: `batch`, `send({ calls })` and `reset()`. A `sent` batch has the `id` for `wagmi`'s `useWaitForCallsStatus`.
+- `useDelegation({ chainId })`: whether the account runs a contract's code through EIP-7702.
+
+`useSiwe(adapter)` from `@cropskit/react/siwe` signs the user in with your server. Components that pass the same adapter share one session, so create it outside of them.
+
+```tsx
+import type { SiweAdapter } from "@cropskit/core/siwe";
+import { useSiwe } from "@cropskit/react/siwe";
+
+const post = (path: string, body: unknown, signal: AbortSignal) =>
+  fetch(path, { method: "POST", body: JSON.stringify(body), signal });
+
+const adapter: SiweAdapter = {
+  getNonce: async ({ signal }) => (await fetch("/api/nonce", { signal })).text(),
+  verify: async ({ message, signature, signal }) =>
+    (await post("/api/verify", { message, signature }, signal)).ok,
+  signOut: () => fetch("/api/sign-out", { method: "POST" }),
+};
+
+export function SignIn() {
+  const { session, signIn, cancel, signOut } = useSiwe(adapter);
+  if (session.status === "signed-in") return <button onClick={signOut}>Sign out</button>;
+  if (session.status === "signing") return <button onClick={cancel}>Cancel</button>;
+  return (
+    <>
+      {session.status === "failed" && <p>{session.error.message}</p>}
+      <button onClick={() => signIn()}>Sign in</button>
+    </>
+  );
+}
+```
+
+- Add `getSession`, or a reload signs the user out in the UI.
+- Changing account or disconnecting ends the session. Changing chain only ends an attempt.
+- `signIn({ connector })` connects first, with a single prompt if the wallet can do both (ERC-7846).
+
 ## Vendor SDKs that only offer hooks
 
 `createSessionHandle<T>()` carries a hook's result to a connector. Call `handle.set(value)` in an effect below the vendor's provider, and `await handle.until(matches, { signal })` in the connector. Import it from `@cropskit/react/config` in files that the server loads.

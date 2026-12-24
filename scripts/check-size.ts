@@ -27,6 +27,7 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/react/session": 3,
   "@cropskit/react/siwe": 4,
   "@cropskit/ui": 10,
+  "@cropskit/ui/siwe": 3,
   "@cropskit/walletconnect": 3,
   // All 15 icons at once. An app pays only for the wallets it imports.
   "@cropskit/walletconnect/catalog": 10,

@@ -14,6 +14,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./siwe": "./src/siwe.ts",
     "./styles.css": {
       "types": "./src/styles.d.ts",
       "default": "./src/styles.css"
@@ -25,6 +26,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./siwe": {
+        "types": "./dist/siwe.d.ts",
+        "default": "./dist/siwe.js"
       },
       "./styles.css": {
         "types": "./dist/styles.d.ts",
