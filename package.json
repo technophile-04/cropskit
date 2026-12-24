@@ -23,6 +23,7 @@
     "@cropskit/core": "workspace:*",
     "@cropskit/react": "workspace:*",
     "@cropskit/testing": "workspace:*",
+    "@cropskit/walletconnect": "workspace:*",
     "@types/node": "^26.6.12",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",

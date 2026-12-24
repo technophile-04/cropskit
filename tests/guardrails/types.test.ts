@@ -52,7 +52,7 @@ test.each(["@cropskit/core", "viem"])("fails on broken declarations in %s", (dep
   expect(ok).toBe(false);
 });
 
-test.each(["wagmi", "@wagmi/core"])(
+test.each(["wagmi", "@wagmi/core", "@walletconnect/core", "@walletconnect/sign-client"])(
   "reports but tolerates broken declarations in %s",
   (dependency) => {
     const { ok, output } = checkTypes(dependency, broken);

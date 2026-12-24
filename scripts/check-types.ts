@@ -7,9 +7,15 @@ import { resolve } from "node:path";
 
 /**
  * `wagmi@3.7.12` and `@wagmi/core@3.6.10` publish query types that fail on every TypeScript and
- * TanStack Query version we tried. Drop an entry once its package is fixed.
+ * TanStack Query version we tried. The WalletConnect SDK's classes (2.26.2) do not match their own
+ * base classes under `exactOptionalPropertyTypes`. Drop an entry once its package is fixed.
  */
-const BROKEN_UPSTREAM = new Set(["wagmi", "@wagmi/core"]);
+const BROKEN_UPSTREAM = new Set([
+  "wagmi",
+  "@wagmi/core",
+  "@walletconnect/core",
+  "@walletconnect/sign-client",
+]);
 
 const tsc = resolve(import.meta.dirname, "../node_modules/.bin/tsc");
 

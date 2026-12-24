@@ -1,16 +1,17 @@
 {
   "name": "@cropskit/walletconnect",
   "version": "0.0.0",
-  "private": true,
   "description": "WalletConnect Pairing Transport for cropskit.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -19,11 +20,23 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./catalog": {
+        "types": "./dist/catalog.d.ts",
+        "default": "./dist/catalog.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
   },
-  "dependencies": {
-    "@cropskit/core": "workspace:^"
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@wagmi/core": "^3.6.10",
+    "@walletconnect/universal-provider": "2.26.2",
+    "viem": "^2.58.15"
+  },
+  "peerDependencies": {
+    "@cropskit/core": "workspace:^",
+    "@walletconnect/universal-provider": "^2.26.0"
   }
 }
