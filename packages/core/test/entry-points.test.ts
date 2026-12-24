@@ -46,3 +46,18 @@ test("@cropskit/core/pairing loads and creates connectors on a server without br
   expect(renderQrSvg(encodeQr("wc:"))).toMatch(/^<svg /);
   expect(connect).not.toHaveBeenCalled();
 });
+
+test("@cropskit/core/session loads and creates connectors on a server without browser globals", async () => {
+  vi.resetModules();
+  const { sessionConnector } = await import("@cropskit/core/session");
+  const session = {
+    restore: vi.fn(async () => null),
+    login: vi.fn(() => Promise.reject(new Error("Logged in on the server."))),
+    logout: vi.fn(async () => {}),
+    subscribe: () => () => {},
+  };
+  // oxlint-disable-next-line no-underscore-dangle -- `createConfig` itself looks for a `window`.
+  config._internal.connectors.setup(sessionConnector({ id: "vendor", name: "Vendor", session }));
+  expect(session.restore).not.toHaveBeenCalled();
+  expect(session.login).not.toHaveBeenCalled();
+});

@@ -1,17 +1,11 @@
 import {
-  ChainNotConfiguredError,
   ConnectorUnavailableReconnectingError,
   createConnector,
   type CreateConnectorFn,
   ProviderNotFoundError,
 } from "@wagmi/core";
-import {
-  type EIP1193Provider,
-  getAddress,
-  numberToHex,
-  SwitchChainError,
-  UserRejectedRequestError,
-} from "viem";
+import { type EIP1193Provider, getAddress } from "viem";
+import { accountsOf, chainIdOf, connected, listen, switchChain } from "./eip1193.ts";
 
 /**
  * Pairing Transport: a way to reach a wallet on another device. `pairingConnector` decides when each
@@ -43,12 +37,6 @@ export type PairingConnectorOptions = {
   /** Shown in the picker: a URL or a data URI. */
   icon?: string;
 };
-
-/** Wallets often throw bare `{ code, message }` objects. */
-const codeOf = (error: unknown): unknown =>
-  typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error("The wallet refused.", { cause: error });
 
 /**
  * What `normalizeError` knows as `E_PAIRING_CANCELLED` and `E_PAIRING_EXPIRED`. Not a `CropsKitError`,
@@ -144,36 +132,16 @@ export function pairingConnector({
         name,
         icon,
         type: "pairing",
-        async connect({ chainId, isReconnecting, withCapabilities } = {}) {
-          const next = isReconnecting ? await restore() : await pair();
+        async connect(options = {}) {
+          const next = options.isReconnecting ? await restore() : await pair();
           if (!next) throw new ConnectorUnavailableReconnectingError({ connector: { name } });
           endSession();
           provider = next;
+          stopListening = listen(next, this);
 
-          const onAccountsChanged = this.onAccountsChanged.bind(this);
-          const onChainChanged = this.onChainChanged.bind(this);
-          const onDisconnect = this.onDisconnect.bind(this);
-          next.on("accountsChanged", onAccountsChanged);
-          next.on("chainChanged", onChainChanged);
-          next.on("disconnect", onDisconnect);
-          stopListening = () => {
-            next.removeListener("accountsChanged", onAccountsChanged);
-            next.removeListener("chainChanged", onChainChanged);
-            next.removeListener("disconnect", onDisconnect);
-          };
-
-          const accounts = await this.getAccounts();
+          const accounts = await accountsOf(next);
           await remember(true);
-          // The wallet is connected either way, and the app can offer to switch again.
-          if (chainId !== undefined && chainId !== (await this.getChainId()))
-            await this.switchChain?.({ chainId }).catch(() => undefined);
-          return {
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- wagmi's own connectors cast here: the type depends on `withCapabilities`.
-            accounts: (withCapabilities
-              ? accounts.map((address) => ({ address, capabilities: {} }))
-              : accounts) as never,
-            chainId: await this.getChainId(),
-          };
+          return connected(next, accounts, chains, options);
         },
         async disconnect() {
           pairing?.abort();
@@ -183,10 +151,10 @@ export function pairingConnector({
           if (hadSession) await transport.disconnect?.();
         },
         async getAccounts() {
-          return (await ask().request({ method: "eth_accounts" })).map((a) => getAddress(a));
+          return accountsOf(ask());
         },
         async getChainId() {
-          return Number(await ask().request({ method: "eth_chainId" }));
+          return chainIdOf(ask());
         },
         async getProvider() {
           return provider;
@@ -194,38 +162,8 @@ export function pairingConnector({
         async isAuthorized() {
           return (await restore()) !== undefined && (await this.getAccounts()).length > 0;
         },
-        async switchChain({ chainId, addEthereumChainParameter: custom }) {
-          const chain = chains.find(({ id }) => id === chainId);
-          if (!chain) throw new SwitchChainError(new ChainNotConfiguredError());
-          const target = { chainId: numberToHex(chainId) };
-          const switchTo = () =>
-            ask().request({ method: "wallet_switchEthereumChain", params: [target] });
-          const addAndSwitch = async (): Promise<void> => {
-            const explorer = chain.blockExplorers?.default.url;
-            const added = {
-              ...target,
-              chainName: custom?.chainName ?? chain.name,
-              nativeCurrency: custom?.nativeCurrency ?? chain.nativeCurrency,
-              rpcUrls: custom?.rpcUrls ?? chain.rpcUrls.default.http,
-              blockExplorerUrls: custom?.blockExplorerUrls ?? (explorer ? [explorer] : undefined),
-              iconUrls: custom?.iconUrls,
-            };
-            await ask().request({ method: "wallet_addEthereumChain", params: [added] });
-            // EIP-3085 leaves it to the wallet whether adding a chain also switches to it.
-            if ((await this.getChainId()) !== chainId) await switchTo();
-          };
-          try {
-            await switchTo().catch((error: unknown) => {
-              // EIP-3326: the wallet does not know this chain.
-              if (codeOf(error) !== SwitchChainError.code) throw error;
-              return addAndSwitch();
-            });
-          } catch (error) {
-            throw codeOf(error) === UserRejectedRequestError.code
-              ? new UserRejectedRequestError(toError(error))
-              : new SwitchChainError(toError(error));
-          }
-          return chain;
+        async switchChain(options) {
+          return switchChain(ask(), chains, options);
         },
         onAccountsChanged(accounts) {
           if (accounts.length === 0) this.onDisconnect();

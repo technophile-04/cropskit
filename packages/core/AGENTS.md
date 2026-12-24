@@ -7,6 +7,7 @@ Headless wallet connection for `wagmi` v3 and `viem` v2. It adds no store: conne
 - `@cropskit/core/config` is for `wagmi` config files and server code.
 - `@cropskit/core` has everything in `/config`, plus the functions that act on a connection.
 - `@cropskit/core/pairing` reaches wallets on another device, and draws QR codes.
+- `@cropskit/core/session` turns the login of an authentication product into a wallet.
 
 None of them touches the browser when imported.
 
@@ -136,6 +137,25 @@ export const pairingCode = (uri: string): string => renderQrSvg(encodeQr(uri));
 - `disconnect()` on the connector calls off a pairing that nobody has answered.
 - `renderQrSvg` returns black on white with a 4-module border. Do not recolor or invert it.
 - To pass the Conformance Suite, implement `restore` and `disconnect` too.
+
+## Bridge a vendor's login
+
+Privy, Dynamic, thirdweb, Para, Safe and Base Account have ready-made packages. For another vendor, write a `WalletSession` and pass it to `sessionConnector`, which makes it a `wagmi` connector.
+
+```ts
+import { sessionConnector, type WalletSession } from "@cropskit/core/session";
+
+declare const session: WalletSession;
+
+export const vendor = sessionConnector({ id: "vendor", name: "Vendor", session });
+```
+
+- `restore` must never open UI. After `restoreTimeoutMs` (3 seconds) the user counts as logged out.
+- `login` rejects with an `AbortError` when the user closes the vendor's window.
+- `logout` runs on every disconnect. Resolve it only once the vendor agrees that the user is out.
+- `subscribe` reports logins and logouts from the vendor's own UI. Do not report the state it starts with.
+- If the vendor has a `viem` client and no EIP-1193 provider, use `viemClientToEip1193(client)`.
+- Run `runAdapterConformanceSuite` from `@cropskit/testing/conformance` on the result.
 
 ## Errors
 

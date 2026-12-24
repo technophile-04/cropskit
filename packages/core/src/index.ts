@@ -8,5 +8,5 @@ export {
   restoreSession,
   type SessionFailure,
   type SessionOptions,
-} from "./session.ts";
+} from "./restore.ts";
 export { projectWalletState, type WalletState } from "./wallet-state.ts";
