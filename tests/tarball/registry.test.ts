@@ -53,7 +53,10 @@ describe.concurrent("the shadcn registry", () => {
       for (const area of ["header", "main"]) {
         const button = page.locator(area).getByRole("button", { name: "Connect wallet" });
         await button.waitFor();
-        expect(await styleOf(button, "background-color"), area).toBe("rgb(154, 52, 18)");
+        // It fades in from the placeholder.
+        await check
+          .poll(() => styleOf(button, "background-color"), { message: area })
+          .toBe("rgb(154, 52, 18)");
         expect(await styleOf(button, "border-top-left-radius"), area).toBe("3px");
         await button.click();
         await slot("connect-modal").waitFor();
@@ -82,7 +85,11 @@ describe.concurrent("the shadcn registry", () => {
       await slot("back").click();
       await slot("disconnect").click();
       await block.getByRole("button", { name: "Connect wallet" }).waitFor();
-      expect(complaints).toEqual([]);
+      // The scroll lock in the app's own Radix dialog adds this `<style>`. Any other one is ours.
+      const scrollLock = "sha256-nzTgYzXYDNe6BAHiiI7NNlfK8n/auuOAhh2t92YvuXo=";
+      const isScrollLock = (complaint: string): boolean =>
+        style === "radix-nova" && complaint.includes(scrollLock);
+      expect(complaints.filter((complaint) => !isScrollLock(complaint))).toEqual([]);
     },
   );
 });
