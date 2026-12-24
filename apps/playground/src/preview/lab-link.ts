@@ -42,6 +42,7 @@ export function report(config: Config): void {
 
 let pairingUri = "";
 
+/** For a simulation inside the lab. */
 export function installLabControls(config: Config): void {
   for (const connector of config.connectors)
     connector.emitter.on("message", ({ type, data }) => {

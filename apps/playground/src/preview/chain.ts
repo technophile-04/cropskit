@@ -43,11 +43,19 @@ function resolveEns(data: Hex): Hex {
   return encodeAbiParameters(parseAbiParameters("bytes, address"), [record, NOBODY]);
 }
 
+/** Every transfer makes it into a block, after long enough to see that it had to. */
+async function minedReceipt(params: unknown): Promise<unknown> {
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  const [transactionHash]: unknown[] = Array.isArray(params) ? params : [];
+  return { transactionHash, blockNumber: "0x1", status: "0x1", logs: [] };
+}
+
 /** A chain inside this page, where every account has 1.5 ETH. */
 export function simulatedChain(): CustomTransport {
   return custom({
     request: async ({ method, params }: { method: string; params?: unknown }) => {
       if (method === "eth_getBalance") return "0x14d1120d7b160000";
+      if (method === "eth_getTransactionReceipt") return minedReceipt(params);
       const [call]: [{ data?: Hex }?] = Array.isArray(params) ? [params[0]] : [];
       return method === "eth_call" && call?.data ? resolveEns(call.data) : "0x1";
     },

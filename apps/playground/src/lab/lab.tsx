@@ -1,8 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { BUGS, isScenario, type Report, type ScenarioId, SCENARIOS, VIEWS } from "../scenarios.ts";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { RELAY_PROJECT_ID } from "../relay-project.ts";
+import { BUGS, isScenario, type ScenarioId, SCENARIOS, VIEWS } from "../scenarios.ts";
+import { useReport } from "../use-report.ts";
 import { applyTheme, contrast, DEFAULTS, JADE, type Scheme, type Theme } from "./theme.ts";
 
-type Start = { scenario: ScenarioId; run: number; projectId: string; isReal: boolean };
+type Start = { scenario: ScenarioId; run: number; projectId: string };
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)";
 
@@ -13,14 +15,12 @@ function firstStart(): Start {
     scenario: isScenario(scenario) ? scenario : "form",
     run: Date.now(),
     projectId: "",
-    isReal: query.has("real"),
   };
 }
 
-function addressOf({ scenario, run, projectId, isReal }: Start): string {
+function addressOf({ scenario, run, projectId }: Start): string {
   const query = new URLSearchParams({ scenario, run: String(run) });
   if (projectId) query.set("projectId", projectId);
-  if (isReal) query.set("real", "");
   return `/preview.html?${query}`;
 }
 
@@ -30,11 +30,12 @@ function firstScheme(): Scheme {
 
 export function Lab(): ReactNode {
   const [start, setStart] = useState(firstStart);
-  const [report, setReport] = useState<Report>();
   const [scheme, setScheme] = useState<Scheme>(firstScheme);
   const [theme, setTheme] = useState<Record<Scheme, Theme>>();
   const [isPhone, setIsPhone] = useState(() => new URLSearchParams(location.search).has("phone"));
   const frame = useRef<HTMLIFrameElement>(null);
+  const demoWindow = useCallback(() => frame.current?.contentWindow, []);
+  const report = useReport(demoWindow);
 
   const dress = (): void => {
     const page = frame.current?.contentDocument;
@@ -49,17 +50,10 @@ export function Lab(): ReactNode {
     dress();
     document.documentElement.className = scheme;
   });
-  useEffect(() => {
-    const onMessage = ({ origin, source, data }: MessageEvent<Report>): void => {
-      if (origin === location.origin && source === frame.current?.contentWindow) setReport(data);
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
 
   const go = (change: Partial<Start>): void =>
-    setStart((current) => ({ ...current, isReal: false, ...change, run: Date.now() }));
-  const { scenario, isReal } = start;
+    setStart((current) => ({ ...current, ...change, run: Date.now() }));
+  const { scenario } = start;
   return (
     <div className="lab">
       <header className="brand">
@@ -109,7 +103,7 @@ export function Lab(): ReactNode {
             <button
               key={id}
               type="button"
-              aria-pressed={!isReal && scenario === id}
+              aria-pressed={scenario === id}
               onClick={() => go({ scenario: id })}
             >
               {label}
@@ -138,7 +132,7 @@ export function Lab(): ReactNode {
               <li key={id}>
                 <button
                   type="button"
-                  aria-pressed={!isReal && scenario === id}
+                  aria-pressed={scenario === id}
                   onClick={() => go({ scenario: id })}
                 >
                   {label}
@@ -146,11 +140,7 @@ export function Lab(): ReactNode {
               </li>
             ))}
           </ul>
-          <p role="status">
-            {isReal
-              ? "Only the wallets in this browser. Nothing is simulated."
-              : SCENARIOS[scenario].note}
-          </p>
+          <p role="status">{SCENARIOS[scenario].note}</p>
           <div className="row">
             <button
               type="button"
@@ -159,14 +149,10 @@ export function Lab(): ReactNode {
             >
               Reload demo
             </button>
-            <button
-              type="button"
-              className="outlined"
-              aria-pressed={isReal}
-              onClick={() => go({ isReal: !isReal })}
-            >
+            {/* Not in the frame: many extensions, such as Rainbow and Phantom, stay out of those. */}
+            <a className="outlined" href={`/preview.html?real&theme=${scheme}`}>
               Use my wallets
-            </button>
+            </a>
           </div>
         </section>
 
@@ -199,11 +185,16 @@ export function Lab(): ReactNode {
           >
             <label>
               Project ID for the real relay
-              <input name="projectId" autoComplete="off" spellCheck={false} />
+              <input
+                name="projectId"
+                autoComplete="off"
+                spellCheck={false}
+                defaultValue={RELAY_PROJECT_ID}
+              />
             </label>
             <div className="row">
               <button type="submit" className="outlined">
-                Show a code
+                Show a real code
               </button>
               <button
                 type="button"

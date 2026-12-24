@@ -20,6 +20,12 @@ const VIEWS: Record<string, readonly [scenario: string, ...clicks: string[]]> = 
   "unsupported-account": ["unsupported", "connect-button"],
   "networks-list": ["account", "network-button"],
   recipient: ["form"],
+  "recipient-address": ["form"],
+};
+/** What to type as the recipient in some of them. */
+const RECIPIENTS: Record<string, string> = {
+  recipient: "atg.eth",
+  "recipient-address": "0x34aA3F359A9D614239015126635CE7732c18fDF3",
 };
 const DEVICES = {
   desktop: { viewport: { width: 1024, height: 768 } },
@@ -87,7 +93,8 @@ try {
             // The lab normally does this.
             await page.evaluate(`document.documentElement.className = "${colorScheme}"`);
             for (const slot of clicks) await page.click(`[data-slot="${slot}"]:enabled`);
-            if (view === "recipient") await page.fill("[name=recipient]", "atg.eth");
+            const recipient = RECIPIENTS[view];
+            if (recipient !== undefined) await page.fill("[name=recipient]", recipient);
           },
         );
       }),

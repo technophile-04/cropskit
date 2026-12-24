@@ -9,6 +9,8 @@
   --accent: var(--cropskit-primary, light-dark(#5044c8, #b5aeff));
   --on-accent: var(--cropskit-primary-foreground, light-dark(#fff, #171331));
   --corner: var(--cropskit-radius, 10px);
+  --good: light-dark(#126749, #73ddb4);
+  --bad: light-dark(#b4233e, #ff96a7);
 }
 :root.dark {
   color-scheme: dark;
@@ -75,6 +77,7 @@ body {
   font-size: 0.8125rem;
 }
 .field {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
@@ -89,8 +92,9 @@ body {
 }
 .input {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  column-gap: 10px;
   min-height: 48px;
   padding: 0 12px;
   border: 1px solid light-dark(#7d8498, #7c859c);
@@ -102,8 +106,8 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.input[data-status="missing"] {
-  border-color: light-dark(#b4233e, #ff96a7);
+.input[data-invalid="true"] {
+  border-color: var(--bad);
 }
 .input input {
   flex: 1;
@@ -124,7 +128,9 @@ body {
 }
 .input [data-hex="true"] {
   font-family: ui-monospace, monospace;
-  font-size: 0.875rem;
+  /* A whole address fits, except on a phone. */
+  font-size: 0.8125rem;
+  letter-spacing: -0.02em;
 }
 /* Who it is, or what it is. */
 .face {
@@ -165,10 +171,11 @@ body {
   align-items: center;
   gap: 4px;
   max-width: 60%;
+  overflow-wrap: anywhere;
   padding: 4px 8px;
   border-radius: 99px;
   background: light-dark(#e2f3ec, #17362c);
-  color: light-dark(#126749, #73ddb4);
+  color: var(--good);
   font-size: 0.8125rem;
   font-weight: 550;
   transition:
@@ -191,6 +198,31 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Next to an address, or on a phone, there is no room. Then it goes below, and squeezes nothing. */
+.input[data-long="true"] .pill {
+  max-width: calc(100% - 38px);
+  margin: 0 0 10px 38px;
+}
+.input[data-long="true"] input {
+  flex-basis: calc(100% - 38px);
+}
+.typed {
+  display: none;
+}
+@container (max-width: 339px) {
+  .pill {
+    max-width: calc(100% - 38px);
+    margin: 0 0 10px 38px;
+  }
+  .input:has(.pill) input {
+    flex-basis: calc(100% - 38px);
+  }
+  .field .typed {
+    display: block;
+    font-family: ui-monospace, monospace;
+    overflow-wrap: anywhere;
+  }
+}
 .unit {
   color: var(--dim);
   font-weight: 550;
@@ -200,11 +232,11 @@ body {
   color: var(--dim);
   font-size: 0.8125rem;
 }
-.field > [data-visible="true"] {
-  color: light-dark(#b4233e, #ff96a7);
+.field > [data-problem="true"] {
+  color: var(--bad);
 }
 /* The field itself says as much to anyone who sees it. */
-.field > [data-visible="false"] {
+.field > [data-problem="false"] {
   position: absolute;
   overflow: hidden;
   width: 1px;
@@ -259,8 +291,117 @@ body {
     transition-property: opacity, color, background-color;
   }
 }
-.app form button:disabled {
+.app form button:is(:disabled, [aria-disabled="true"]) {
   background: light-dark(#e6e9f2, #252a38);
   color: var(--dim);
   cursor: not-allowed;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buttons button {
+  flex: 1 0 auto;
+  padding: 0 14px;
+}
+.app form .secondary:enabled {
+  box-shadow: inset 0 0 0 1px light-dark(#7d8498, #7c859c);
+  background: none;
+  color: var(--ink);
+}
+.app form > [role="status"] {
+  min-height: 24px;
+  line-height: 1.5rem;
+  overflow-wrap: anywhere;
+
+  &[data-tone="good"] {
+    color: var(--good);
+  }
+  &[data-tone="bad"] {
+    color: var(--bad);
+  }
+  & a {
+    margin-inline-start: 6px;
+    color: var(--accent);
+  }
+  & .chip {
+    margin-inline-start: 6px;
+  }
+  & code {
+    font:
+      0.75rem / 1rem ui-monospace,
+      monospace;
+  }
+}
+
+/* The window of a simulated wallet: not a part of the app, and it should not look like one. */
+.wallet-window {
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+
+  &::backdrop {
+    background: light-dark(#10152852, #03050a99);
+  }
+  & h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  & small {
+    color: var(--dim);
+  }
+  & p {
+    margin: 16px 0;
+  }
+  & form {
+    display: flex;
+    gap: 8px;
+  }
+  & button {
+    flex: 1;
+    min-height: 44px;
+    border: 1px solid light-dark(#7d8498, #7c859c);
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  & [value="confirm"] {
+    border-color: transparent;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  & button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Around the page with the user's own wallets, in place of the lab. */
+.real-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  border-block-end: 1px solid var(--line);
+  background: var(--card);
+  color: var(--dim);
+
+  & a {
+    color: var(--accent);
+    font-weight: 550;
+  }
+  & output {
+    color: var(--ink);
+    font-weight: 700;
+  }
 }

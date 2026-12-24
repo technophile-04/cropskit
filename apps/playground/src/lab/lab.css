@@ -105,6 +105,7 @@ output {
     monospace;
 }
 button,
+a.outlined,
 select,
 .lab input:not([type="color"]) {
   min-height: 44px;
@@ -123,7 +124,8 @@ select,
     color 120ms cubic-bezier(0.23, 1, 0.32, 1),
     transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-button:enabled:active {
+button:enabled:active,
+a.outlined:active {
   transform: scale(0.97);
 }
 /* As wide as their panel, where the same scale would move far more. */
@@ -272,9 +274,16 @@ aside li [aria-pressed="true"] {
   display: flex;
   gap: 8px;
 }
-.row button {
+.row > * {
   flex: 1;
   padding: 0 8px;
+}
+/* Leaves the lab, and looks like the button next to it. */
+a.outlined {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  text-decoration: none;
 }
 .title {
   display: flex;
@@ -308,6 +317,7 @@ aside li [aria-pressed="true"] {
 }
 @media (hover: hover) {
   .outlined:enabled:hover,
+  a.outlined:hover,
   aside li button:hover {
     background: var(--soft);
   }
@@ -317,7 +327,8 @@ aside li [aria-pressed="true"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button:enabled:active {
+  button:enabled:active,
+  a.outlined:active {
     transform: none !important;
   }
 }

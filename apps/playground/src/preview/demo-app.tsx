@@ -1,12 +1,22 @@
+import type { WalletState } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
 import { base, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
+import { parseEther } from "viem";
+import { useBalance } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { AmountField } from "./amount-field.tsx";
 import { RecipientField } from "./recipient-field.tsx";
+import { RequestStatus } from "./request-status.tsx";
+import { amountProblem, recipientProblem } from "./transfer.ts";
+import { useRecipient } from "./use-recipient.ts";
+import { useWalletRequest } from "./use-wallet-request.ts";
 
 const PHONE_WALLETS = [metaMask, rainbow, rabby, base];
+/** Little enough to approve by accident. */
+const TINY_AMOUNT = "0.0001";
+const MESSAGE = "Hello from the cropskit playground! Signing this is free and moves nothing.";
 
 type Props = {
   /** The user's name, if the app has looked it up already. */
@@ -18,14 +28,47 @@ type Props = {
 /** The app that the kit has to get along with: a form whose draft must survive everything. */
 export function DemoApp({ ensName, isSimulated }: Props): ReactNode {
   const wallet = useWallet();
-  const [recipient, setRecipient] = useState("");
-  const [amount, setAmount] = useState("0.025");
+  const address = "address" in wallet ? wallet.address : undefined;
+
   const [hasStarted, setHasStarted] = useState(false);
   const asks = isSimulated || hasStarted;
-  const [isReviewed, setIsReviewed] = useState(false);
-  const isReady = wallet.status === "connected" && wallet.chain.id === mainnet.id;
-  const address = "address" in wallet ? wallet.address : undefined;
-  const me = address && (ensName ?? address);
+  const { data: balance } = useBalance({
+    address,
+    chainId: mainnet.id,
+    query: { enabled: asks && address !== undefined },
+  });
+
+  const [draft, setDraft] = useState({ recipient: "", amount: TINY_AMOUNT });
+  /** From the first try to send on, the form says all that is wrong with it while the user types. */
+  const [isChecked, setIsChecked] = useState(false);
+  const recipient = useRecipient(draft.recipient);
+  const problems = {
+    recipient: recipientProblem(draft.recipient, recipient.status),
+    amount: amountProblem(draft.amount, address && balance?.value),
+  };
+
+  // An answer from ENS is news at any time.
+  const isAnswered = recipient.status === "missing" || recipient.status === "failed";
+
+  const { state, send, sign, forget } = useWalletRequest(address);
+  const isWaiting = state.status === "waiting";
+  const edit = (change: Partial<typeof draft>): void => {
+    setDraft((current) => ({ ...current, ...change }));
+    // What was said about the last draft does not hold for this one. An open request still does.
+    if (!isWaiting) forget();
+  };
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (isWaiting) return;
+    forget();
+    setIsChecked(true);
+    const wrong = problems.recipient ? "recipient" : problems.amount && "amount";
+    if (wrong) event.currentTarget.querySelector<HTMLInputElement>(`[name=${wrong}]`)?.focus();
+    else if (recipient.address) {
+      setIsChecked(false);
+      send(recipient.address, parseEther(draft.amount.trim()));
+    }
+  };
   return (
     <div className="app">
       <header>
@@ -35,38 +78,65 @@ export function DemoApp({ ensName, isSimulated }: Props): ReactNode {
           ensName={ensName}
           resolveEns={asks}
           showBalance
-          accountActions={
-            me !== undefined && (
-              <button type="button" onClick={() => setRecipient(me)}>
-                <svg data-icon="fill" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8a7 7 0 0 1 14 0" />
-                </svg>
-                Fill recipient
-              </button>
-            )
-          }
         />
       </header>
       <main>
         <NetworkSwitcher chainId={mainnet.id} />
-        <form
-          onFocus={() => setHasStarted(true)}
-          onSubmit={(event) => {
-            event.preventDefault();
-            setIsReviewed(true);
-          }}
-        >
+        <form onFocus={() => setHasStarted(true)} onSubmit={onSubmit}>
           <h1>Send ETH</h1>
-          <RecipientField value={recipient} onChange={setRecipient} me={me} />
-          <AmountField value={amount} onChange={setAmount} owner={asks ? address : undefined} />
-          <button type="submit" disabled={!isReady}>
-            {address && !isReady ? "Switch network to review" : "Review transfer"}
-          </button>
-          <p role="status">
-            {isReviewed ? "Reviewed. Nothing was sent." : "Simulation only. Nothing will be sent."}
-          </p>
+          <RecipientField
+            value={draft.recipient}
+            onChange={(next) => edit({ recipient: next })}
+            recipient={recipient}
+            problem={isChecked || isAnswered ? problems.recipient : undefined}
+            me={address && (ensName ?? address)}
+          />
+          <AmountField
+            value={draft.amount}
+            onChange={(next) => edit({ amount: next })}
+            balance={address && balance?.value}
+            problem={isChecked ? problems.amount : undefined}
+          />
+          <Buttons
+            wallet={wallet}
+            amount={problems.amount ? undefined : draft.amount.trim()}
+            isWaiting={isWaiting}
+            onSign={() => sign(MESSAGE)}
+          />
+          <RequestStatus state={state} isSimulated={isSimulated} onStopWaiting={forget} />
         </form>
       </main>
+    </div>
+  );
+}
+
+type ButtonsProps = {
+  wallet: WalletState;
+  /** How much the form would send, if that makes sense. */
+  amount: string | undefined;
+  /** While the wallet has a request open, these keep the focus but do nothing. */
+  isWaiting: boolean;
+  onSign: () => void;
+};
+
+function Buttons({ wallet, amount, isWaiting, onSign }: ButtonsProps): ReactNode {
+  const isConnected = wallet.status === "connected";
+  const isReady = isConnected && wallet.chain.id === mainnet.id;
+  const missing = "address" in wallet ? "Switch network to send" : "Connect a wallet to send";
+  return (
+    <div className="buttons">
+      <button type="submit" disabled={!isReady} aria-disabled={isWaiting}>
+        {isReady ? ["Send", amount, "ETH"].filter(Boolean).join(" ") : missing}
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        disabled={!isConnected}
+        aria-disabled={isWaiting}
+        onClick={isWaiting ? undefined : onSign}
+      >
+        Sign message
+      </button>
     </div>
   );
 }

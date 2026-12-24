@@ -9,15 +9,22 @@ import { isScenario, SCENARIOS } from "../scenarios.ts";
 import { simulatedChain } from "./chain.ts";
 import { DemoApp } from "./demo-app.tsx";
 import { click, installLabControls, report } from "./lab-link.ts";
-import { type Memory, type Wallets, walletsFor } from "./wallets.ts";
+import { RealWalletsBar } from "./real-wallets-bar.tsx";
+import { type Memory, realWallets, walletsFor } from "./wallets.ts";
 
 const query = new URLSearchParams(location.search);
 const asked = query.get("scenario");
 const scenario = isScenario(asked) ? asked : "form";
 /** With an id, codes go through WalletConnect's own relay and any phone can scan them. */
 const projectId = query.get("projectId") ?? undefined;
-/** Only the browser's own extensions, nothing simulated. */
+/**
+ * Only the user's own wallets, nothing simulated. The lab opens it as a page of its own, because
+ * many extensions, such as Rainbow and Phantom, stay out of frames.
+ */
 const isReal = query.has("real");
+const scheme = query.get("theme") === "dark" ? "dark" : "light";
+// In the lab's frame, the lab does this.
+if (isReal) document.documentElement.className = scheme;
 
 if (projectId === undefined && !isReal) {
   await import("../../../../packages/walletconnect/test/relay.ts");
@@ -39,9 +46,7 @@ const run = query.get("run") ?? "";
 const isBack = sessionStorage.getItem("bug-lab-run") === run;
 const isConnected = !sessionStorage.getItem("bug-lab.store")?.includes('"current":null');
 const memory: Memory = isBack ? (isConnected ? "approved" : "revoked") : undefined;
-const wallets: Wallets = isReal
-  ? { connectors: [], discovers: true }
-  : walletsFor(scenario, projectId, memory);
+const wallets = isReal ? realWallets(projectId) : walletsFor(scenario, projectId, memory);
 if (!isBack) {
   sessionStorage.setItem("bug-lab-run", run);
   for (const key of Object.keys(sessionStorage))
@@ -68,6 +73,7 @@ createRoot(root).render(
   <StrictMode>
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
+        {isReal && <RealWalletsBar scheme={scheme} />}
         <DemoApp
           ensName={["account", "receive"].includes(scenario) ? "atg.eth" : undefined}
           isSimulated={!isReal}
@@ -76,6 +82,6 @@ createRoot(root).render(
     </WagmiProvider>
   </StrictMode>,
 );
-installLabControls(config);
+if (!isReal) installLabControls(config);
 report(config);
 for (const slot of isReal || isBack ? [] : SCENARIOS[scenario].clicks) await click(slot);

@@ -1,28 +1,23 @@
 import { type ReactNode, useId } from "react";
-import { type Address, formatEther } from "viem";
-import { useBalance } from "wagmi";
-import { mainnet } from "wagmi/chains";
+import { formatEther } from "viem";
 
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  /** Whose balance to show. Leave it out to not ask for one. */
-  owner: Address | undefined;
+  /** What there is to spend, if anyone knows. */
+  balance: bigint | undefined;
+  /** Why this much cannot be sent, once that is worth saying. */
+  problem: string | undefined;
 };
 
 /** An amount of ETH, next to what there is to spend. */
-export function AmountField({ value, onChange, owner }: Props): ReactNode {
+export function AmountField({ value, onChange, balance, problem }: Props): ReactNode {
   const id = useId();
-  const { data: balance } = useBalance({
-    address: owner,
-    chainId: mainnet.id,
-    query: { enabled: owner !== undefined },
-  });
-  const most = balance && formatEther(balance.value);
+  const most = balance === undefined ? undefined : formatEther(balance);
   return (
     <div className="field">
       <label htmlFor={id}>Amount</label>
-      <div className="input">
+      <div className="input" data-invalid={problem !== undefined}>
         <span className="face" aria-hidden="true">
           <svg data-coin="" viewBox="2 2 20 20">
             <path fill="#8ffcf3" d="M12 3v6.7l5.6 2.5z" />
@@ -39,12 +34,17 @@ export function AmountField({ value, onChange, owner }: Props): ReactNode {
           autoComplete="off"
           inputMode="decimal"
           placeholder="0"
+          aria-describedby={`${id}-problem`}
+          aria-invalid={problem !== undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
         <span className="unit">ETH</span>
       </div>
-      {most !== undefined && owner && (
+      <p id={`${id}-problem`} role="status" data-problem={problem !== undefined}>
+        {problem}
+      </p>
+      {most !== undefined && (
         <p className="balance">
           Balance {most} ETH
           <span aria-hidden="true">·</span>
