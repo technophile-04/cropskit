@@ -6,7 +6,7 @@ export const repo = resolve(import.meta.dirname, "../..");
 export const run = promisify(execFile);
 
 /** The packages under test, packed the way they are published. */
-export const PACKAGES = ["core", "react", "ui", "walletconnect"];
+const PACKAGES = ["core", "react", "ui", "walletconnect"];
 export const TARBALLS = PACKAGES.map((name) => `cropskit-${name}.tgz`);
 
 /** SDKs an app must never receive unless it asks for them. */

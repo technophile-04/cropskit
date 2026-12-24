@@ -2,7 +2,7 @@ import type { Outcome } from "./outcome.ts";
 import { openProject, type Project } from "./project.ts";
 import { moduleName, readSources, type Source } from "./source.ts";
 
-export type Finding = {
+type Finding = {
   code: `D_${string}`;
   /** An `error` breaks wallets for users. A `warning` is a rough edge. */
   severity: "error" | "warning";

@@ -1,0 +1,65 @@
+name: Canary
+
+# Tells us before our users do that a release of wagmi or viem breaks cropskit. CI itself sticks to
+# the lockfile, and the apps of the tarball tests to exact versions.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary
+  cancel-in-progress: true
+
+env:
+  # pnpm holds back releases of the last day, and those are the ones this is about.
+  pnpm_config_minimum_release_age: 0
+
+jobs:
+  conformance:
+    name: conformance (${{ matrix.release }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # `next` is a look ahead. As long as `viem@next` is a major that wagmi does not run on, it fails.
+    continue-on-error: ${{ matrix.release == 'next' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [latest, next]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Move to wagmi and viem @${{ matrix.release }}
+        run: node scripts/use-release.ts ${{ matrix.release }}
+      - run: pnpm install --no-frozen-lockfile
+      - name: Conformance Suite, unit and integration tests
+        run: pnpm exec vp test run --project unit --project integration
+
+  tarball:
+    name: tarball (${{ matrix.release }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.release == 'next' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [latest, next]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Move to wagmi and viem @${{ matrix.release }}
+        run: node scripts/use-release.ts ${{ matrix.release }}
+      - run: pnpm install --no-frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Install, build, typecheck and drive the packed tarballs
+        run: pnpm test:tarball
