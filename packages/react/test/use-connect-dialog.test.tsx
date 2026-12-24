@@ -79,6 +79,12 @@ const setVisibility = (state: DocumentVisibilityState) => {
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
 };
 
+/** A wallet with its own UI, which ends in this error after a while. */
+const vendor = (failOnConnect?: Error) =>
+  wallet(mockWallet({ connectDelayMs: 100, ...(failOnConnect && { failOnConnect }) }), {
+    presents: "external",
+  });
+
 describe("choosing a wallet", () => {
   test("offers wallets by group: installed, unnamed, then the rest in a fixed order", async () => {
     const { connector } = phone();
@@ -110,7 +116,7 @@ describe("choosing a wallet", () => {
     expect(app.view()).toEqual({ name: "empty" });
   });
 
-  test("closes once connected, still showing what it showed, and stays closed after a disconnect", async () => {
+  test("says that it worked, then closes by itself and stays closed after a disconnect", async () => {
     const app = await start([mockWallet({ connectDelayMs: 100 })]);
     app.open();
     app.choose("mock");
@@ -121,8 +127,12 @@ describe("choosing a wallet", () => {
     });
     await wait(100);
     expect(connectedIds(app.config)).toEqual(["mock"]);
+    const success = { name: "connected", from: { name: "pending", connector: { id: "mock" } } };
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject(success);
+    await wait(400);
     expect(app.dialog().isOpen).toBe(false);
-    expect(app.view()).toMatchObject({ name: "pending" });
+    expect(app.view()).toMatchObject(success);
 
     app.act((dialog) => dialog.disconnect());
     await wait();
@@ -148,16 +158,71 @@ describe("choosing a wallet", () => {
     expect(app.view()).toMatchObject({ name: "pending", delayed: true });
   });
 
-  test("steps aside while a wallet shows its own UI, and returns if that fails", async () => {
-    const failOnConnect = Object.assign(new Error("Closed"), { code: 4001 });
-    const vendor = mockWallet({ connectDelayMs: 100, failOnConnect });
-    const app = await start([wallet(vendor, { presents: "external" })]);
+  test("does not hold up a user who disconnects right away", async () => {
+    const app = await start([mockWallet()]);
+    app.open();
+    app.choose("mock");
+    await wait();
+    expect(app.view()).toMatchObject({ name: "connected" });
+    app.act((dialog) => dialog.disconnect());
+    await wait();
+    expect(app.dialog().isOpen).toBe(false);
+  });
+
+  test("steps aside while a wallet shows its own UI, and never comes back once connected", async () => {
+    const app = await start([vendor()]);
     app.open();
     app.choose("mock");
     expect(app.dialog().isOpen).toBe(false);
     await wait(100);
+    expect(connectedIds(app.config)).toEqual(["mock"]);
+    expect(app.dialog().isOpen).toBe(false);
+  });
+
+  test("returns to the picker when the user closes a wallet's own UI", async () => {
+    const app = await start([vendor(Object.assign(new Error("Closed"), { code: 4001 }))]);
+    app.open();
+    app.choose("mock");
+    await wait(100);
     expect(app.dialog().isOpen).toBe(true);
-    expect(app.view()).toMatchObject({ name: "error", error: { code: "E_USER_REJECTED" } });
+    expect(app.view()).toMatchObject({ name: "picker" });
+    app.choose("mock");
+    expect(app.dialog().isOpen).toBe(false);
+  });
+
+  test("has the links ready again after that, on a phone", async () => {
+    onPhone();
+    const { connector, active } = phone();
+    const closed = Object.assign(new Error("Closed"), { code: 4001 });
+    const app = await start([vendor(closed), connector], [pocket]);
+    app.open();
+    app.choose("mock");
+    await wait(100);
+    expect(active()).toHaveLength(1);
+    expect(app.view()).toMatchObject({
+      name: "picker",
+      linksFailed: false,
+      links: [{ href: expect.stringContaining("https://pocket.example/wc?uri=") }],
+    });
+  });
+
+  test("explains any other failure of a wallet with its own UI", async () => {
+    const app = await start([vendor(Object.assign(new Error("Gone"), { code: 4900 }))]);
+    app.open();
+    app.choose("mock");
+    await wait(100);
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject({ name: "error", error: { code: "E_PROVIDER_UNAVAILABLE" } });
+  });
+
+  test("stays closed when a wallet's own UI is left alone", async () => {
+    const app = await start([wallet(lockedWallet(), { presents: "external" })]);
+    app.open();
+    app.choose("locked");
+    await wait(5 * 60_000);
+    expect(app.dialog().isOpen).toBe(false);
+    app.open();
+    expect(app.view()).toMatchObject({ name: "picker" });
   });
 
   test("can be opened again while a wallet's own UI hangs", async () => {

@@ -1,5 +1,5 @@
 import { type ConnectAttempt, type CropsKitError, getWalletMeta } from "@cropskit/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Connector, useConfig } from "wagmi";
 import { linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
 import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
@@ -29,7 +29,14 @@ export type ConnectView =
   /** The page is still in front two seconds later, so the app is probably not installed. */
   | { name: "fallback"; link: MobileLink }
   | { name: "expired"; connector: Connector }
-  | { name: "error"; connector: Connector; error: CropsKitError };
+  | { name: "error"; connector: Connector; error: CropsKitError }
+  /**
+   * The wallet said yes, and the dialog closes by itself in a moment. `from` is what it showed until
+   * then, so that the same screen can finish instead of making way for another one.
+   */
+  | { name: "connected"; from: WaitingView };
+
+type WaitingView = Extract<ConnectView, { name: "pending" | "qr" | "handoff" | "fallback" }>;
 
 export type ConnectDialogOptions = ConnectFlowOptions & {
   /** Wallet apps to link to on a phone. They need a connector that pairs. */
@@ -64,6 +71,8 @@ const BROWSING: Path = { by: "browsing" };
 const CHOOSING: Path = { by: "choosing" };
 const NO_WALLETS: readonly MobileWallet[] = [];
 const FALLBACK_AFTER_MS = 2_000;
+/** Long enough to see that it worked, short enough not to wait for. */
+const CONNECTED_FOR_MS = 400;
 
 /** Named groups in a fixed order, with an app's own ones between them. Nobody can pay to move up. */
 const FIRST_GROUPS = ["installed", "other", "mobile", "social", "hardware"];
@@ -170,7 +179,32 @@ function toView(
   return { name: "pending", connector, delayed: attempt.delayed };
 }
 
+/** State that goes back to `undefined` by itself. */
+function useMoment<Value>(ms: number) {
+  const [value, setValue] = useState<Value>();
+  useEffect(() => {
+    if (value === undefined) return undefined;
+    const timer = setTimeout(() => setValue(undefined), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return [value, setValue] as const;
+}
+
+/** What to do about a wallet with its own UI, which hides ours while it shows. */
+function externalPhase(attempt: ConnectAttempt): "showing" | "declined" | "ignored" | undefined {
+  if (attempt.status === "idle" || getWalletMeta(attempt.connector).presents !== "external")
+    return undefined;
+  if (attempt.status === "pending") return "showing";
+  // The user has just closed that UI, or left it alone for minutes. Neither needs a second
+  // explanation from us.
+  if (attempt.error.code === "E_USER_REJECTED") return "declined";
+  return attempt.error.code === "E_CONNECT_TIMEOUT" ? "ignored" : undefined;
+}
+
 const CLOSED_VIEW: ConnectView = { name: "empty" };
+
+const isWaiting = (view: ConnectView): view is WaitingView =>
+  ["pending", "qr", "handoff", "fallback"].includes(view.name);
 
 /**
  * Everything a connect dialog does, without drawing it: the picker, one Connection Attempt at a
@@ -201,15 +235,21 @@ export function useConnectDialog({
   );
 
   const isConnected = "address" in wallet;
-  if (wantsOpen && isConnected) setWantsOpen(false);
-  const isAside =
-    attempt.status === "pending" && getWalletMeta(attempt.connector).presents === "external";
-  const isOpen = wantsOpen && !isConnected && !isAside;
+  const [connected, setConnected] = useMoment<ConnectView>(CONNECTED_FOR_MS);
+  if (wantsOpen && isConnected) {
+    setWantsOpen(false);
+    // Nothing to celebrate if the wallet has shown its own UI, or connected in another way.
+    if (isWaiting(shown)) setConnected({ name: "connected", from: shown });
+  }
 
-  const live = useMemo(
-    () => (isOpen ? toView(attempt, path, wallets, mobileWallets, isExpired) : undefined),
-    [isOpen, attempt, path, wallets, mobileWallets, isExpired],
-  );
+  const external = externalPhase(attempt);
+  if (wantsOpen && external === "ignored") setWantsOpen(false);
+  const isOpen = isConnected ? connected !== undefined : wantsOpen && external === undefined;
+
+  const live = useMemo(() => {
+    if (!isOpen) return undefined;
+    return connected ?? toView(attempt, path, wallets, mobileWallets, isExpired);
+  }, [isOpen, connected, attempt, path, wallets, mobileWallets, isExpired]);
   if (live && live !== shown) setShown(live);
 
   const stop = (): void => {
@@ -222,11 +262,19 @@ export function useConnectDialog({
     const pairing = wallets.find(({ connector }) => pairs(connector));
     if (pairing && linksFor(mobileWallets, undefined).length > 0) connect(pairing.connector);
   };
+  const browseRef = useRef(browse);
+  useEffect(() => {
+    browseRef.current = browse;
+  });
+  useEffect(() => {
+    if (external === "declined") browseRef.current();
+  }, [external]);
   return {
     isOpen,
     view: live ?? shown,
     setOpen(next) {
       setWantsOpen(next);
+      setConnected(undefined);
       if (next) browse();
       else stop();
     },
