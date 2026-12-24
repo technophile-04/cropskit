@@ -83,8 +83,14 @@ export async function serveStatic(dir: string, onFinished: OnFinished): Promise<
   return `http://localhost:${(server.address() as AddressInfo).port}/`;
 }
 
-/** A script that puts a wallet extension in the page before any of the page's own scripts run. */
-export async function bundleExtension(): Promise<string> {
+const ONE_WALLET = `import { mockWallet } from "@cropskit/testing";
+mockWallet({ name: "${EXTENSION.name}", rdns: "${EXTENSION.rdns}", accounts: ["${ADDRESS}"], isAuthorized: true }).announce();`;
+
+/**
+ * A script that puts wallet extensions in the page before any of the page's own scripts run: the
+ * one above, or those that `source` announces with `@cropskit/testing`.
+ */
+export async function bundleExtension(source = ONE_WALLET): Promise<string> {
   const entry = "virtual:extension";
   const bundle = await rolldown({
     input: entry,
@@ -99,11 +105,7 @@ export async function bundleExtension(): Promise<string> {
             : id === "@cropskit/testing"
               ? join(repo, "packages/testing/dist/index.js")
               : null,
-        load: (id) =>
-          id === entry
-            ? `import { mockWallet } from "@cropskit/testing";
-mockWallet({ name: "${EXTENSION.name}", rdns: "${EXTENSION.rdns}", accounts: ["${ADDRESS}"], isAuthorized: true }).announce();`
-            : null,
+        load: (id) => (id === entry ? source : null),
       },
     ],
   });

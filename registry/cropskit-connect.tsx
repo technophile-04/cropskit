@@ -8,9 +8,10 @@ import {
   useConnectDialog,
   useWallet,
 } from "@cropskit/react";
-import { WalletIcon as WalletGlyph } from "lucide-react";
+import { ChevronLeft, QrCode as QrGlyph } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Account } from "@/components/cropskit-account";
+import { CopyButton, Frame, NoticeIcon, WalletIcon } from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +21,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type ConnectButtonProps = {
@@ -61,7 +61,7 @@ export function ConnectButton({ mobileWallets }: ConnectButtonProps) {
   );
 }
 
-const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed"> = {
+const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed" | "connected"> = {
   picker: "idle",
   empty: "idle",
   pending: "pending",
@@ -70,18 +70,21 @@ const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed"> = {
   fallback: "pending",
   expired: "failed",
   error: "failed",
+  connected: "connected",
 };
 
 /** Failures that the user can do something about. The others come with their own words. */
-const ADVICE: Partial<Record<CropsKitErrorCode, [title: string, text: string]>> = {
-  E_USER_REJECTED: [
+const ADVICE: Partial<
+  Record<CropsKitErrorCode, (wallet: string) => [title: string, text: string]>
+> = {
+  E_USER_REJECTED: () => [
     "Connection declined",
     "You declined the request. Try again when you’re ready.",
   ],
-  E_WALLET_LOCKED: ["Unlock your wallet", "Open your wallet, unlock it, then try again."],
-  E_CONNECT_TIMEOUT: [
+  E_WALLET_LOCKED: (wallet) => ["Unlock your wallet", `Open ${wallet}, unlock it, then try again.`],
+  E_CONNECT_TIMEOUT: (wallet) => [
     "Wallet didn’t respond",
-    "Open your wallet and check for an existing request.",
+    `Open ${wallet} and check for an existing request.`,
   ],
 };
 
@@ -90,8 +93,8 @@ function describe(view: ConnectView): [title: string, text: string] {
   switch (view.name) {
     case "empty":
       return [
-        "No wallet found",
-        "Install a wallet in this browser, or open this page in your wallet’s browser.",
+        "Connect wallet",
+        "No wallet found. Install one in this browser, or open this page in your wallet’s browser.",
       ];
     case "pending":
       return [
@@ -110,18 +113,33 @@ function describe(view: ConnectView): [title: string, text: string] {
     case "fallback":
       return ["Didn’t open?", `${view.link.wallet.name} may not be installed on this device.`];
     case "expired":
-      return ["Pairing code expired", "Get a new code to carry on."];
+      return ["Pairing code expired", "Codes only last a few minutes. Get a new one to carry on."];
     case "error":
       return (
-        ADVICE[view.error.code] ?? [
+        ADVICE[view.error.code]?.(view.connector.name) ?? [
           "Couldn’t connect",
           `${view.error.message} ${view.error.remediation}`,
         ]
       );
+    case "connected":
+      return [
+        "Connected",
+        view.from.name === "pending"
+          ? `${view.from.connector.name} is connected.`
+          : describe(view.from)[1],
+      ];
     default:
       return ["Connect wallet", "Choose the wallet to use on this site."];
   }
 }
+
+/** From the bottom of a phone, where thumbs are. Anywhere else it is your dialog as it is. */
+const SHEET = [
+  "max-[479.98px]:top-auto max-[479.98px]:bottom-0 max-[479.98px]:max-w-full max-[479.98px]:translate-y-0 max-[479.98px]:rounded-b-none max-[479.98px]:duration-280",
+  "max-[479.98px]:data-open:slide-in-from-bottom max-[479.98px]:data-open:zoom-in-100",
+  "max-[479.98px]:data-closed:slide-out-to-bottom max-[479.98px]:data-closed:zoom-out-100",
+  "motion-reduce:data-open:slide-in-from-bottom-0 motion-reduce:data-closed:slide-out-to-bottom-0",
+].join(" ");
 
 function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
   const { view } = dialog;
@@ -133,27 +151,43 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
     if (shownView.current !== view.name) titleRef.current?.focus();
     shownView.current = view.name;
   }, [view.name]);
+  const hasBack = STATES[view.name] === "pending" || STATES[view.name] === "failed";
   return (
     <Dialog open={dialog.isOpen} onOpenChange={dialog.setOpen}>
       <DialogContent
-        className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto max-[479.98px]:top-auto max-[479.98px]:bottom-0 max-[479.98px]:max-w-full max-[479.98px]:translate-y-0 max-[479.98px]:rounded-b-none"
+        className={`max-h-[calc(100dvh-1.5rem)] overflow-y-auto ${SHEET}`}
         data-slot="connect-modal"
         data-state={STATES[view.name]}
         data-view={view.name}
         data-error-code={view.name === "error" ? view.error.code : undefined}
       >
-        <DialogHeader>
-          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none" data-slot="title">
+        {hasBack && (
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="absolute top-0.5 left-0.5 size-11"
+            aria-label="Back"
+            data-slot="back"
+            onClick={dialog.back}
+          >
+            <ChevronLeft />
+          </Button>
+        )}
+        <DialogHeader className="text-center">
+          <DialogTitle ref={titleRef} tabIndex={-1} className="px-8 outline-none" data-slot="title">
             {title}
           </DialogTitle>
           <DialogDescription
+            className="text-balance"
             data-slot="status"
             role={STATES[view.name] === "failed" ? "alert" : "status"}
           >
             {text}
           </DialogDescription>
         </DialogHeader>
-        <Body view={view} dialog={dialog} />
+        <Frame>
+          <Body view={view} dialog={dialog} />
+        </Frame>
       </DialogContent>
     </Dialog>
   );
@@ -162,50 +196,115 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
 type BodyProps = { view: ConnectView; dialog: ConnectDialogState };
 
 function Body({ view, dialog }: BodyProps) {
-  switch (view.name) {
+  // The screen that waited for the wallet is also the one that says it worked.
+  const isConnected = view.name === "connected";
+  const shown = isConnected ? view.from : view;
+  const waiting = isConnected ? "connected" : "waiting";
+  switch (shown.name) {
     case "picker":
-      return <Picker view={view} dialog={dialog} />;
-    case "empty":
-      return <Onboarding />;
+      return <Picker view={shown} dialog={dialog} />;
     case "pending":
-      return <Exits dialog={dialog} />;
     case "error":
+      return (
+        <>
+          <NoticeIcon progress={shown.name === "error" ? "failed" : waiting}>
+            <WalletIcon {...shown.connector} />
+          </NoticeIcon>
+          {shown.name === "error" && (
+            <Button size="lg" className="h-11" data-slot="retry" onClick={dialog.retry}>
+              Try again
+            </Button>
+          )}
+        </>
+      );
     case "expired":
       return (
-        <>
-          <Button size="lg" className="h-11" data-slot="retry" onClick={dialog.retry}>
-            {view.name === "error" ? "Try again" : "Get a new code"}
-          </Button>
-          <Exits dialog={dialog} />
-        </>
+        <Button size="lg" className="h-11" data-slot="refresh" onClick={dialog.retry}>
+          Get a new code
+        </Button>
       );
     case "qr":
-      return (
-        <>
-          <div className="mx-auto size-64 max-w-full overflow-hidden rounded-lg border bg-white [&_svg]:size-full">
-            {view.uri === undefined ? (
-              <Skeleton className="size-full rounded-none" data-slot="qr-placeholder" />
-            ) : (
-              <QrCode slot="pairing-qr" label="Pairing QR code" text={view.uri} />
-            )}
-          </div>
-          <Exits dialog={dialog} />
-        </>
-      );
-    default: {
-      const { wallet, href, installUrl } = view.link;
-      return (
-        <>
-          <Link slot="mobile-link" href={href} onClick={() => dialog.follow(wallet.id)}>
-            Open {wallet.name} again
-          </Link>
-          {view.name === "fallback" && installUrl !== undefined && (
-            <Link slot="install" href={installUrl} isExternal>
-              Install {wallet.name}
-            </Link>
-          )}
+      return <Pairing view={shown} isConnected={isConnected} />;
+    case "handoff":
+    case "fallback":
+      return <Handoff view={shown} progress={waiting} dialog={dialog} />;
+    default:
+      return <Onboarding />;
+  }
+}
+
+type PairingProps = { view: ConnectView & { name: "qr" }; isConnected: boolean };
+
+/** Has its final size from the start, so that nothing moves once the code arrives. */
+function Pairing({ view: { connector, uri, expiresAt }, isConnected }: PairingProps) {
+  return (
+    <>
+      <div
+        className={`mx-auto grid aspect-square w-64 max-w-full rounded-xl border bg-white transition-opacity [&_[data-slot=pairing-qr]]:grid [&_[data-slot=pairing-qr]]:place-items-center [&_[data-slot=pairing-qr]>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full ${isConnected ? "opacity-20" : ""}`}
+      >
+        {uri === undefined ? (
+          <Skeleton className="size-full" data-slot="qr-placeholder" />
+        ) : (
+          <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+            {connector.icon && <WalletIcon {...connector} />}
+          </QrCode>
+        )}
+      </div>
+      {(uri === undefined || expiresAt !== undefined) && (
+        <p className="text-center text-xs text-muted-foreground" data-slot="expiry">
+          Expires in {expiresAt === undefined ? "–:––" : <Countdown until={expiresAt} />}
+        </p>
+      )}
+      <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">
+        Copy link
+      </CopyButton>
+    </>
+  );
+}
+
+function Countdown({ until }: { until: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.round((until - now) / 1_000));
+  return (
+    <span role="timer" className="tabular-nums">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
+type HandoffProps = {
+  view: ConnectView & { name: "handoff" | "fallback" };
+  progress: "waiting" | "connected";
+  dialog: ConnectDialogState;
+};
+
+function Handoff({ view, progress, dialog }: HandoffProps) {
+  const { wallet, href, installUrl } = view.link;
+  const isStuck = view.name === "fallback";
+  return (
+    <>
+      <NoticeIcon progress={isStuck && progress === "waiting" ? undefined : progress}>
+        <WalletIcon {...wallet} />
+      </NoticeIcon>
+      {isStuck && installUrl !== undefined && (
+        <Link slot="install" href={installUrl} isExternal>
+          Install {wallet.name}
+        </Link>
+      )}
+      <Link slot="mobile-link" href={href} onClick={() => dialog.follow(wallet.id)}>
+        Open {wallet.name} again
+      </Link>
+      {isStuck && (
+        <div className="grid grid-cols-2 gap-2">
+          <CopyButton slot="copy-link" text={href} announcement="Link copied">
+            Copy link
+          </CopyButton>
           <Button
-            variant="outline"
+            variant="ghost"
             size="lg"
             className="h-11"
             data-slot="show-qr"
@@ -213,11 +312,10 @@ function Body({ view, dialog }: BodyProps) {
           >
             Show QR code
           </Button>
-          <Exits dialog={dialog} />
-        </>
-      );
-    }
-  }
+        </div>
+      )}
+    </>
+  );
 }
 
 const HEADINGS: Partial<Record<string, string>> = {
@@ -248,7 +346,7 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
           </p>
           {group === "mobile" && linksFailed && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="lg"
               className="h-11"
               data-slot="retry"
@@ -269,7 +367,8 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
                   if (href !== undefined) dialog.follow(wallet.id);
                 }}
               >
-                {wallet.name}
+                <WalletIcon {...wallet} />
+                <span data-slot="wallet-name">{wallet.name}</span>
               </Link>
             ))}
           {wallets.map(({ connector, isRecent }) => {
@@ -277,14 +376,18 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
             return (
               <Button
                 key={connector.uid}
-                variant="outline"
+                variant="secondary"
                 size="lg"
                 className="h-14 justify-start gap-3 px-3"
                 data-slot={pairs ? "pairing-option" : "wallet-option"}
                 data-availability={group === "installed" ? "installed" : "available"}
                 onClick={() => dialog.choose(connector)}
               >
-                <WalletIcon icon={connector.icon} />
+                {pairs && !connector.icon ? (
+                  <QrGlyph className="size-8 p-1.5" />
+                ) : (
+                  <WalletIcon {...connector} />
+                )}
                 <span data-slot="wallet-name">{pairs ? "Scan QR code" : connector.name}</span>
                 {isRecent && (
                   <span
@@ -299,24 +402,14 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
           })}
         </div>
       ))}
-      <Separator />
       <Onboarding />
     </>
   );
 }
 
-/** Wallets pad their icons with spaces and line breaks. */
-function WalletIcon({ icon }: { icon: string | undefined }) {
-  const [isBroken, setIsBroken] = useState(false);
-  if (icon === undefined || isBroken) return <WalletGlyph className="size-8 p-1.5" />;
-  return (
-    <img src={icon.trim()} alt="" className="size-8 rounded-md" onError={() => setIsBroken(true)} />
-  );
-}
-
 function Onboarding() {
   return (
-    <p className="text-muted-foreground" data-slot="onboarding">
+    <p className="text-center text-muted-foreground" data-slot="onboarding">
       New to Ethereum?{" "}
       <a
         href="https://ethereum.org/wallets/"
@@ -327,31 +420,6 @@ function Onboarding() {
         Learn about wallets
       </a>
     </p>
-  );
-}
-
-function Exits({ dialog }: { dialog: ConnectDialogState }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        variant="outline"
-        size="lg"
-        className="h-11 flex-1"
-        data-slot="choose-wallet"
-        onClick={dialog.back}
-      >
-        Choose another wallet
-      </Button>
-      <Button
-        variant="outline"
-        size="lg"
-        className="h-11 flex-1"
-        data-slot="cancel"
-        onClick={() => dialog.setOpen(false)}
-      >
-        Cancel
-      </Button>
-    </div>
   );
 }
 
@@ -370,7 +438,7 @@ function Link({ slot, href, isExternal = false, onClick, children }: LinkProps) 
       href={href}
       target={isExternal ? "_blank" : undefined}
       rel={isExternal ? "noreferrer" : undefined}
-      className="flex min-h-11 items-center justify-center rounded-lg border px-3 font-medium hover:bg-muted data-[availability=preparing]:opacity-50"
+      className="flex min-h-11 items-center justify-center gap-3 rounded-lg bg-secondary px-3 font-medium has-[>[data-slot=wallet-icon]]:min-h-14 has-[>[data-slot=wallet-icon]]:justify-start text-secondary-foreground hover:bg-secondary/80 data-[availability=preparing]:opacity-50"
       data-slot={slot}
       data-availability={href === undefined ? "preparing" : "available"}
       onClick={onClick}

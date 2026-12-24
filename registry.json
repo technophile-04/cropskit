@@ -27,6 +27,16 @@
           "target": "components/cropskit-network.tsx"
         },
         {
+          "path": "registry/cropskit-parts.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-parts.tsx"
+        },
+        {
+          "path": "packages/ui/src/chain-marks.ts",
+          "type": "registry:component",
+          "target": "components/cropskit-chain-marks.ts"
+        },
+        {
           "path": "packages/ui/src/blockie.tsx",
           "type": "registry:component",
           "target": "components/cropskit-blockie.tsx"
@@ -50,6 +60,16 @@
           "path": "registry/cropskit-network.tsx",
           "type": "registry:component",
           "target": "components/cropskit-network.tsx"
+        },
+        {
+          "path": "registry/cropskit-parts.tsx",
+          "type": "registry:component",
+          "target": "components/cropskit-parts.tsx"
+        },
+        {
+          "path": "packages/ui/src/chain-marks.ts",
+          "type": "registry:component",
+          "target": "components/cropskit-chain-marks.ts"
         }
       ]
     }

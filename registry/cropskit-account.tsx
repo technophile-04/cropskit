@@ -2,10 +2,18 @@
 
 import type { WalletState } from "@cropskit/core";
 import { useDisconnectWallet, useWallet } from "@cropskit/react";
-import { Check, ChevronDown, Copy, ExternalLink, LogOut, QrCode as QrGlyph } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ExternalLink,
+  LogOut,
+  QrCode as QrGlyph,
+  TriangleAlert,
+} from "lucide-react";
+import { Fragment, type RefObject, useRef, useState } from "react";
 import { Blockie } from "@/components/cropskit-blockie";
 import { NetworkSwitcher } from "@/components/cropskit-network";
+import { ChainLogo, CopyButton, Frame } from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,7 +43,6 @@ export function Account({ buttonRef, onConnect }: AccountProps) {
     setView(next);
     requestAnimationFrame(() => titleRef.current?.focus());
   };
-  const chain = wallet.status === "connected" ? wallet.chain.name : "Wrong network";
   return (
     <Popover
       open={wantsOpen && connected !== undefined}
@@ -63,12 +70,17 @@ export function Account({ buttonRef, onConnect }: AccountProps) {
       >
         {connected ? (
           <>
-            <Avatar address={connected.address} className="size-6" />
+            <Avatar address={connected.address} className="size-6 rounded-full" />
             <span className="font-mono text-xs" data-slot="fingerprint">
               {shorten(connected.address)}
             </span>
-            <span className="text-xs text-muted-foreground" data-slot="chain-badge">
-              {chain}
+            <span
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+              data-slot="chain-badge"
+            >
+              <ChainIcon wallet={connected} />
+              {/* On a phone, the mark alone. */}
+              <span className="max-[479.98px]:sr-only">{chainOf(connected)}</span>
             </span>
           </>
         ) : (
@@ -82,52 +94,78 @@ export function Account({ buttonRef, onConnect }: AccountProps) {
         data-slot="account-popover"
         data-view={view}
       >
-        <p ref={titleRef} tabIndex={-1} className="font-medium outline-none" data-slot="title">
-          {TITLES[view]}
-        </p>
-        {connected && view === "account" && (
-          <Overview wallet={connected} chain={chain} onView={goTo} />
-        )}
-        {connected && view === "receive" && <Receive address={connected.address} />}
-        {view === "network" && <NetworkSwitcher onSwitched={() => goTo("account")} />}
         {view !== "account" && (
           <Button
             variant="ghost"
-            size="lg"
-            className="h-11"
+            size="icon-lg"
+            className="absolute top-0.5 left-0.5 size-11"
+            aria-label="Back"
             data-slot="back"
             onClick={() => goTo("account")}
           >
-            Back
+            <ChevronLeft />
           </Button>
         )}
+        <p
+          ref={titleRef}
+          tabIndex={-1}
+          className="px-8 text-center font-medium outline-none"
+          data-slot="title"
+        >
+          {TITLES[view]}
+        </p>
+        <Frame>
+          {connected && view === "account" && <Overview wallet={connected} onView={goTo} />}
+          {connected && view === "receive" && <Receive address={connected.address} />}
+          {view === "network" && <NetworkSwitcher onSwitched={() => goTo("account")} />}
+        </Frame>
       </PopoverContent>
     </Popover>
   );
 }
 
+const chainOf = (wallet: Connected) =>
+  wallet.status === "connected" ? wallet.chain.name : "Unsupported network";
+
+function ChainIcon({ wallet }: { wallet: Connected }) {
+  return wallet.status === "connected" ? (
+    <ChainLogo chain={wallet.chain} />
+  ) : (
+    <TriangleAlert className="text-amber-700 dark:text-amber-400" />
+  );
+}
+
 const ROW = "h-11 justify-start gap-3 px-2";
 
-type OverviewProps = { wallet: Connected; chain: string; onView: (view: View) => void };
+type OverviewProps = { wallet: Connected; onView: (view: View) => void };
 
-function Overview({ wallet, chain, onView }: OverviewProps) {
+function Overview({ wallet, onView }: OverviewProps) {
   const disconnect = useDisconnectWallet();
   const explorer =
     wallet.status === "connected" ? wallet.chain.blockExplorers?.default.url : undefined;
   return (
     <>
       <div className="flex flex-col items-center gap-1">
-        <Avatar address={wallet.address} className="size-16" />
-        <CopyAddress address={wallet.address} />
+        <Avatar address={wallet.address} className="size-16 rounded-2xl" />
+        <CopyButton
+          slot="copy-address"
+          text={wallet.address}
+          announcement="Address copied"
+          className="font-mono text-xs"
+        >
+          <span className="sr-only">Copy address </span>
+          {shorten(wallet.address)}
+        </CopyButton>
         <Button
-          variant="outline"
+          variant="ghost"
           size="lg"
           className="h-11"
-          aria-label={`${chain}. Switch network`}
+          aria-label={`${chainOf(wallet)}. Switch network`}
           data-slot="network-button"
           onClick={() => onView("network")}
         >
-          {chain}
+          <ChainIcon wallet={wallet} />
+          {chainOf(wallet)}
           <ChevronDown />
         </Button>
       </div>
@@ -159,7 +197,7 @@ function Overview({ wallet, chain, onView }: OverviewProps) {
         <Button
           variant="ghost"
           size="lg"
-          className={`${ROW} text-destructive`}
+          className={`${ROW} hover:text-destructive focus-visible:text-destructive`}
           data-slot="disconnect"
           onClick={() => void disconnect()}
         >
@@ -171,61 +209,37 @@ function Overview({ wallet, chain, onView }: OverviewProps) {
   );
 }
 
+/** Where each group of four digits starts, not counting the `0x` that goes with the first. */
+const GROUP_STARTS = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
+
 function Receive({ address }: { address: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <div className="size-48 overflow-hidden rounded-lg border bg-white [&_svg]:size-full">
-        <QrCode slot="receive-qr" label="QR code of your address" text={address} />
+    <div className="flex flex-col items-center gap-3 text-center">
+      <div className="size-48 rounded-xl border bg-white [&_[data-slot=qr-badge]]:size-[12%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=receive-qr]]:grid [&_[data-slot=receive-qr]]:place-items-center [&_[data-slot=receive-qr]>*]:[grid-area:1/1]">
+        <QrCode slot="receive-qr" label="QR code of your address" text={address}>
+          <Avatar address={address} className="rounded-full" />
+        </QrCode>
       </div>
-      <p className="font-mono text-xs break-all select-all" data-slot="full-address">
-        {address}
+      <p className="max-w-56 font-mono text-xs select-all" data-slot="full-address">
+        {/* In groups that eyes can compare. Copying them by hand still gives the bare address. */}
+        {GROUP_STARTS.map((start) => (
+          <Fragment key={start}>
+            <span className="mx-1">{address.slice(start && start + 2, start + 6)}</span>
+            <wbr />
+          </Fragment>
+        ))}
       </p>
-      <CopyAddress address={address} />
+      <CopyButton slot="copy-address" text={address} announcement="Address copied">
+        Copy address
+      </CopyButton>
     </div>
-  );
-}
-
-function CopyAddress({ address }: { address: string }) {
-  const [outcome, setOutcome] = useState<"copied" | "failed">();
-  useEffect(() => {
-    if (!outcome) return undefined;
-    const timer = setTimeout(() => setOutcome(undefined), 1_500);
-    return () => clearTimeout(timer);
-  }, [outcome]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(address);
-      setOutcome("copied");
-    } catch {
-      setOutcome("failed");
-    }
-  };
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="lg"
-        className="h-11 font-mono text-xs"
-        aria-label={`Copy address ${shorten(address)}`}
-        data-slot="copy-address"
-        data-outcome={outcome}
-        onClick={() => void copy()}
-      >
-        {shorten(address)}
-        {outcome === "copied" ? <Check /> : <Copy />}
-      </Button>
-      <span role="status" className="sr-only">
-        {outcome === "copied" && "Address copied"}
-        {outcome === "failed" && "Your browser did not allow copying"}
-      </span>
-    </>
   );
 }
 
 function Avatar({ address, className }: { address: string; className: string }) {
   return (
     <span
-      className={`${className} shrink-0 overflow-hidden rounded-full [&_svg]:size-full!`}
+      className={`${className} block shrink-0 overflow-hidden [&_svg]:size-full!`}
       data-slot="avatar"
     >
       <Blockie address={address} />

@@ -2,8 +2,9 @@
 
 import { normalizeError } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
-import { Check } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { useChains, useSwitchChain } from "wagmi";
+import { ChainLogo } from "@/components/cropskit-parts";
 import { Button } from "@/components/ui/button";
 
 type NetworkSwitcherProps = {
@@ -30,7 +31,7 @@ export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
   const failure = error && isUnmet ? normalizeError(error) : undefined;
   const isDeclined = failure?.code === "E_USER_REJECTED";
   const position = current ? "supported" : "unsupported";
-  const place = current?.name ?? "an unsupported network";
+  const needed = chains.find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
   return (
     <div
       role="group"
@@ -42,9 +43,12 @@ export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
       data-error-code={failure?.code}
     >
       {chainId !== undefined && !failure && (
-        <p className="font-medium" data-slot="status">
-          You’re on {place}
-        </p>
+        <div>
+          <p className="font-medium" data-slot="status">
+            {current ? `You’re on ${current.name}` : "Unsupported network"}
+          </p>
+          {!isWaiting && <p className="text-muted-foreground">This page needs {needed}.</p>}
+        </div>
       )}
       {failure && (
         <div role="alert">
@@ -52,30 +56,51 @@ export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
             {isDeclined ? "Switch declined" : "Couldn’t switch network"}
           </p>
           <p className="text-muted-foreground" data-slot="remediation">
-            Still on {place}.
+            {current ? `Still on ${current.name}.` : "Still on an unsupported network."}{" "}
+            {isDeclined ? "Nothing else changed." : "Try again, or switch in your wallet."}
           </p>
         </div>
       )}
-      {!isWaiting &&
-        chains
-          .filter(({ id }) => chainId === undefined || id === chainId)
-          .map(({ id, name }) => (
+      {chainId === undefined
+        ? chains.map((chain) => (
             <Button
-              key={id}
-              variant={chainId === undefined ? "ghost" : "outline"}
+              key={chain.id}
+              variant="ghost"
               size="lg"
-              className="h-11 justify-between"
-              aria-current={id === current?.id ? "true" : undefined}
+              className="h-11 justify-start gap-3 px-2 aria-disabled:not-data-waiting:opacity-45"
+              aria-current={chain.id === current?.id ? "true" : undefined}
+              aria-disabled={isWaiting}
               data-slot="switch"
+              data-waiting={isWaiting && chain.id === variables?.chainId ? "" : undefined}
               onClick={() => {
-                if (id !== current?.id)
-                  mutate({ chainId: id }, { onSuccess: () => onSwitched?.() });
+                // A wallet that gets a second request while it shows the first stacks its prompts.
+                if (chain.id !== current?.id && !isWaiting)
+                  mutate({ chainId: chain.id }, { onSuccess: () => onSwitched?.() });
               }}
             >
-              {chainId === undefined ? name : failure ? "Try again" : `Switch to ${name}`}
-              {id === current?.id && <Check />}
+              <ChainLogo chain={chain} />
+              <span className="flex-1 text-start" data-slot="chain-name">
+                {chain.name}
+              </span>
+              {chain.id === current?.id && <Check />}
+              {isWaiting && chain.id === variables?.chainId && (
+                <LoaderCircle
+                  className="animate-spin motion-reduce:animate-none"
+                  data-slot="progress"
+                />
+              )}
             </Button>
-          ))}
+          ))
+        : !isWaiting && (
+            <Button
+              size="lg"
+              className="h-11"
+              data-slot="switch"
+              onClick={() => mutate({ chainId })}
+            >
+              {failure ? "Try again" : `Switch to ${needed}`}
+            </Button>
+          )}
       {isWaiting && (
         <>
           <p role="status">Confirm in your wallet…</p>

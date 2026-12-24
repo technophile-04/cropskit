@@ -1,0 +1,173 @@
+"use client";
+
+import { Check, Copy, KeyRound, LoaderCircle, TriangleAlert } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Chain } from "viem";
+import { CHAIN_MARKS } from "@/components/cropskit-chain-marks";
+import { Button } from "@/components/ui/button";
+
+/** Grows and shrinks along with its content, which CSS alone cannot animate. */
+export function Frame({ children }: { children: ReactNode }) {
+  return (
+    // The margin leaves room for focus rings, which the clipping would cut off.
+    <div
+      className="-m-1 overflow-clip transition-[height] duration-240 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+      data-slot="frame"
+    >
+      <div ref={followHeight} className="grid gap-4 p-1" data-slot="view">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function followHeight(content: HTMLElement | null) {
+  const frame = content?.parentElement;
+  if (!frame) return undefined;
+  const observer = new ResizeObserver(() => {
+    // Through the style object, which a Content Security Policy allows, unlike a `style` attribute.
+    frame.style.height = `${content.offsetHeight}px`;
+  });
+  observer.observe(content);
+  return () => observer.disconnect();
+}
+
+type CopyButtonProps = {
+  slot: string;
+  /** `undefined` while there is nothing to copy yet. */
+  text: string | undefined;
+  /** What screen readers hear once it worked. */
+  announcement: string;
+  className?: string;
+  children: ReactNode;
+};
+
+/** Copies `text`. Its icon turns into a check for a moment. */
+export function CopyButton({ slot, text, announcement, className, children }: CopyButtonProps) {
+  /** A new object for each click, so that the last one decides how long it shows. */
+  const [result, setResult] = useState<{ outcome: "copied" | "failed" }>();
+  useEffect(() => {
+    if (!result) return undefined;
+    const timer = setTimeout(() => setResult(undefined), 1_500);
+    return () => clearTimeout(timer);
+  }, [result]);
+  const outcome = result?.outcome;
+  const copy = async () => {
+    if (text === undefined) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setResult({ outcome: "copied" });
+    } catch {
+      setResult({ outcome: "failed" });
+    }
+  };
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="lg"
+        className={`group/copy h-11 ${className ?? ""}`}
+        disabled={text === undefined}
+        data-slot={slot}
+        data-outcome={outcome}
+        onClick={() => void copy()}
+      >
+        {outcome === "failed" ? "Couldn’t copy" : children}
+        <span
+          className="grid *:transition-[opacity,scale,filter] *:duration-150 *:[grid-area:1/1] motion-reduce:*:transition-none"
+          data-slot="copy-icon"
+        >
+          <Copy className="group-data-[outcome=copied]/copy:scale-75 group-data-[outcome=copied]/copy:opacity-0 group-data-[outcome=copied]/copy:blur-[2px]" />
+          <Check className="scale-75 opacity-0 blur-[2px] group-data-[outcome=copied]/copy:scale-100 group-data-[outcome=copied]/copy:opacity-100 group-data-[outcome=copied]/copy:blur-none" />
+        </span>
+      </Button>
+      <span role="status" className="sr-only">
+        {outcome === "copied" && announcement}
+        {outcome === "failed" && "Your browser did not allow copying"}
+      </span>
+    </>
+  );
+}
+
+/** A wallet's own mark. Without one, a key for a passkey, and the first letter of any other name. */
+export function WalletIcon({ name, icon }: { name: string; icon?: string | undefined }) {
+  const [broken, setBroken] = useState<string>();
+  // Wallets pad their icons with spaces and line breaks.
+  const src = icon?.trim();
+  return (
+    <span
+      className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-background font-semibold ring-1 ring-foreground/10 ring-inset [&>img]:size-full"
+      data-slot="wallet-icon"
+      aria-hidden="true"
+    >
+      {src && src !== broken ? (
+        <img src={src} alt="" onError={() => setBroken(src)} />
+      ) : /passkey/i.test(name) ? (
+        <KeyRound className="size-4" />
+      ) : (
+        name.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
+
+type NoticeIconProps = {
+  /** Whether the user waits for this wallet, or what came of that. */
+  progress: "waiting" | "connected" | "failed" | undefined;
+  children: ReactNode;
+};
+
+/** The wallet that a message is about, with a ring that turns while the user waits for it. */
+export function NoticeIcon({ progress, children }: NoticeIconProps) {
+  return (
+    <div
+      className="relative mx-auto grid size-20 place-items-center *:data-[slot=wallet-icon]:size-12"
+      data-slot="notice-icon"
+      data-outcome={progress === "waiting" ? undefined : progress}
+    >
+      {children}
+      {progress === "waiting" && (
+        <LoaderCircle
+          className="absolute inset-0 size-full animate-spin stroke-1 text-primary motion-reduce:animate-none"
+          data-slot="progress"
+          aria-hidden="true"
+        />
+      )}
+      {progress === "connected" && (
+        <Check className="absolute right-1 bottom-1 size-6 animate-in rounded-full bg-primary p-1 text-primary-foreground zoom-in-50 fade-in-0 motion-reduce:animate-none" />
+      )}
+      {progress === "failed" && (
+        <TriangleAlert className="absolute right-1 bottom-1 size-6 rounded-full bg-destructive p-1 text-background" />
+      )}
+    </div>
+  );
+}
+
+/** A network's logo: the app's own, one we know, or its initial. A testnet's is gray. */
+export function ChainLogo({ chain }: { chain: Chain }) {
+  const icon: unknown = Reflect.get(chain, "iconUrl");
+  const [ids, ...paths] = CHAIN_MARKS.find(([known]) => known.includes(chain.id)) ?? [];
+  return (
+    <span
+      className="grid size-5 shrink-0 place-items-center text-xs font-semibold [&>*]:size-full"
+      data-slot="chain-logo"
+      aria-hidden="true"
+    >
+      {typeof icon === "string" ? (
+        <img src={icon} alt="" />
+      ) : ids ? (
+        <svg
+          viewBox="2 2 20 20"
+          fillRule="evenodd"
+          className={ids[0] === chain.id ? undefined : "brightness-130 contrast-50 grayscale"}
+        >
+          {paths.map(([fill, d]) => (
+            <path key={d} fill={fill} d={d} />
+          ))}
+        </svg>
+      ) : (
+        chain.name.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}

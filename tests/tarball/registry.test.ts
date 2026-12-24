@@ -1,15 +1,25 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Browser, chromium, type Locator } from "playwright";
+import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { bundleExtension, EXTENSION, serve, visit } from "./browser.ts";
+import { bundleExtension, EXTENSION, serve, serveStatic, visit } from "./browser.ts";
 import { exec, packAll, pnpm, repo, TARBALLS } from "./pack.ts";
 
 const shadcn = join(repo, "node_modules/.bin/shadcn");
 let workDir: string;
 let browser: Browser;
 let extension: string;
+let phone: string;
+
+/** A phone on a network the app does not know, with one wallet for each way that connecting can go. */
+const PHONE = `import { lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
+Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)" });
+for (const wallet of [
+  mockWallet({ name: "Lost Wallet", rdns: "org.example.lost", chainId: 999_999, connectDelayMs: 300 }),
+  lockedWallet({ rdns: "org.example.locked" }),
+  rejectingWallet({ rdns: "org.example.rejecting" }),
+]) wallet.announce();`;
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "cropskit-registry-"));
@@ -17,12 +27,24 @@ beforeAll(async () => {
     packAll(workDir),
     exec(shadcn, "build", "--output", join(workDir, "registry")),
   ]);
-  [browser, extension] = await Promise.all([chromium.launch(), bundleExtension()]);
+  [browser, extension, phone] = await Promise.all([
+    chromium.launch(),
+    bundleExtension(),
+    bundleExtension(PHONE),
+  ]);
 });
 afterAll(async () => {
   await browser.close();
   await rm(workDir, { recursive: true, force: true });
 });
+
+const apps = new Map<string, Promise<string>>();
+/** One app for each style, however many tests visit it. */
+function appIn(style: string): Promise<string> {
+  const app = apps.get(style) ?? build(style);
+  apps.set(style, app);
+  return app;
+}
 
 /** An app as `shadcn init` leaves it, plus our block, added the way a user adds it. */
 async function build(style: string): Promise<string> {
@@ -41,11 +63,95 @@ async function build(style: string): Promise<string> {
 const styleOf = (element: Locator, property: string): Promise<string> =>
   element.evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property);
 
+/**
+ * Runs in the page: notes what the open dialog says about itself through the DOM contract, each
+ * time that changes. Slots of buttons stand for what the user can do next.
+ */
+const RECORD_DIALOG = `
+window.moments = [];
+new MutationObserver(() => {
+  const modal = document.querySelector('[data-slot="connect-modal"]');
+  if (!modal) return;
+  const { view, state, errorCode = "" } = modal.dataset;
+  const textOf = (slot) => modal.querySelector('[data-slot="' + slot + '"]')?.textContent;
+  const actions = [...modal.querySelectorAll("button[data-slot], a[data-slot]")]
+    .map((action) => action.dataset.slot).filter((slot) => !slot.endsWith("close"));
+  const names = [...modal.querySelectorAll('[data-slot="wallet-name"]')].map((name) => name.textContent);
+  const moment = JSON.stringify([view, state, errorCode, textOf("title"),
+    view === "picker" ? names : textOf("status"), actions]);
+  if (moment !== window.moments.at(-1)) window.moments.push(moment);
+}).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });`;
+
+/** Takes a dialog through every view, and returns what it showed on the way. */
+async function walk(page: Page, area: string): Promise<string[]> {
+  const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
+  const on = (view: string): Promise<void> => page.locator(`[data-view="${view}"]`).waitFor();
+  const choose = (name: string): Promise<void> =>
+    slot("wallet-option").filter({ hasText: name }).click();
+  // Wallets remember a prompt that nobody answered. Nothing else is left from an earlier walk.
+  await page.reload();
+  await page.locator(area).getByRole("button", { name: "Connect wallet" }).click();
+  await slot("mobile-link").and(page.locator("[data-availability=available]")).waitFor();
+  // The link would open an app, and leave the page if there is none.
+  await slot("mobile-link").evaluate((link) =>
+    link.addEventListener("click", (event) => event.preventDefault()),
+  );
+  await slot("mobile-link").click();
+  await on("fallback");
+  await slot("show-qr").click();
+  await on("expired");
+  await slot("refresh").click();
+  await on("qr");
+  await slot("back").click();
+  await choose("Locked Wallet");
+  await on("pending");
+  await slot("back").click();
+  await choose("Rejecting Wallet");
+  await on("error");
+  await slot("back").click();
+  await choose("Lost Wallet");
+  await slot("connect-modal").waitFor({ state: "detached" });
+  return page.evaluate<string[]>("window.moments");
+}
+
 describe.concurrent("the shadcn registry", () => {
+  test.for(["base-nova", "radix-nova"])(
+    "goes through the same states as the kit in a %s app, down to 320px",
+    async (style, { onTestFinished }) => {
+      // Vite allows one preview of an app at a time, and the other test has it.
+      const url = await serveStatic(join(await appIn(style), "dist"), onTestFinished);
+      const { page } = await visit(browser, url, phone + RECORD_DIALOG, onTestFinished);
+      await page.setViewportSize({ width: 320, height: 640 });
+      page.setDefaultTimeout(12_000);
+      const seen: Record<string, string[]> = {};
+      for (const area of ["header", "main"]) {
+        seen[area] = await walk(page, area).catch(async (error: unknown) => {
+          const moments = await page.evaluate<string[]>("window.moments");
+          throw new Error(`${area} got stuck after\n${moments.join("\n")}`, { cause: error });
+        });
+        const button = page.locator(area).locator('[data-slot="connect-button"]');
+        // An unknown network is a mark alone here, so that the address keeps its place.
+        const badge = button.locator('[data-slot="chain-badge"]');
+        expect((await badge.boundingBox())?.width, area).toBeLessThan(30);
+        expect(await button.getAttribute("data-state"), area).toBe("unsupported-chain");
+        expect(await button.getAttribute("data-network-status"), area).toBe("unsupported");
+        expect(await button.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
+        await button.click();
+        await page.locator('[data-slot="disconnect"]').click();
+        await page.locator('[data-slot="account-popover"]').waitFor({ state: "detached" });
+      }
+      expect(seen["main"]).toEqual(seen["header"]);
+      const views = new Set(seen["main"]?.map((moment) => /\w+/.exec(moment)?.[0]));
+      expect(views).toEqual(
+        new Set("picker handoff fallback qr expired pending error connected".split(" ")),
+      );
+    },
+  );
+
   test.for(["base-nova", "radix-nova"])(
     "installs in a %s app, takes its theme and connects a wallet",
     async (style, { expect: check, onTestFinished }) => {
-      const url = await serve(await build(style), ["vite", "preview"], onTestFinished);
+      const url = await serve(await appIn(style), ["vite", "preview"], onTestFinished);
       const { page, complaints } = await visit(browser, url, extension, onTestFinished);
       const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
 
@@ -75,6 +181,7 @@ describe.concurrent("the shadcn registry", () => {
       await slot("connect-modal").waitFor({ state: "detached" });
       const account = block.getByRole("button", { name: /0xf39F…2266/ });
       await block.getByText("You’re on Ethereum").waitFor();
+      await block.getByText("This page needs Base.").waitFor();
       await block.getByRole("button", { name: "Switch to Base" }).click();
       await block.locator("[data-network-status=supported]").getByText("Base").waitFor();
       await slot("network-switcher").waitFor({ state: "detached" });

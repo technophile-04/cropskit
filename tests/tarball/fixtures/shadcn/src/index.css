@@ -12,6 +12,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
@@ -30,6 +32,8 @@
   --popover-foreground: rgb(28, 25, 23);
   --primary: rgb(154, 52, 18);
   --primary-foreground: rgb(255, 247, 237);
+  --secondary: rgb(245, 240, 232);
+  --secondary-foreground: rgb(28, 25, 23);
   --muted: rgb(245, 240, 232);
   --muted-foreground: rgb(87, 83, 78);
   --destructive: rgb(185, 28, 28);
