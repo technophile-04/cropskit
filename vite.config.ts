@@ -13,6 +13,10 @@ export default defineConfig({
       "GLOSSARY.md",
       "packages/cli/src/recipes.json",
       "benchmarks/results.json",
+      "**/routeTree.gen.ts",
+      "apps/web/docs-urls.json",
+      // It splits inline code inside a component, and MDX then renders the JSX in it.
+      "apps/web/content/**",
     ],
   },
   lint: {
@@ -23,6 +27,7 @@ export default defineConfig({
       "evals/fixtures/**",
       "benchmarks/apps/**",
       "registry/**",
+      "**/routeTree.gen.ts",
     ],
     options: { typeAware: true, typeCheck: true },
     jsPlugins: ["./tooling/oxlint/core-purity.ts"],

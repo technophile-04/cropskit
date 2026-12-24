@@ -37,16 +37,24 @@
     "@cropskit/thirdweb": "workspace:*",
     "@cropskit/ui": "workspace:*",
     "@cropskit/walletconnect": "workspace:*",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.12",
     "@vitest/browser-playwright": "5.1.2",
     "fast-check": "^5.0.1",
     "playwright": "^1.66.1",
     "publint": "^0.3.25",
     "react-doctor": "^0.9.23",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
     "rolldown": "^1.5.1",
     "shadcn": "^4.24.1",
     "typescript": "^7.1.2",
-    "vite-plus": "^1.11.1"
+    "unified": "^11.0.5",
+    "unist-util-visit-parents": "^6.1.0",
+    "vite-plus": "^1.11.1",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=24"

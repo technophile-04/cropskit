@@ -3,6 +3,7 @@
   "include": ["*.ts", "scripts", "tooling", "tests", "packages/*/test", "apps"],
   // For the adapters, see `packages/tsconfig.lib-check.json`.
   "exclude": [
+    "apps/web",
     "tests/tarball/fixtures",
     "tests/integration",
     "packages/privy",

@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"],
+    "jsx": "react-jsx",
+    // Fumadocs and TanStack ship declarations that only pass without the lib check.
+    "skipLibCheck": true,
+    "declaration": false,
+    "isolatedDeclarations": false,
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "*.ts"]
+}

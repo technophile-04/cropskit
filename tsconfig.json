@@ -16,7 +16,9 @@
     "packages/*/test",
     "apps"
   ],
+  // The site has a tsconfig of its own.
   "exclude": [
+    "apps/web",
     "tests/tarball/fixtures",
     "evals/fixtures",
     "benchmarks/apps",
