@@ -39,7 +39,10 @@ export function ConnectButton({ mobileWallets, ...options }: ConnectButtonProps)
             data-state={wallet.status}
             data-network-status={NETWORK_STATUS[wallet.status]}
           >
-            <Label wallet={wallet} identity={identity} />
+            {/* A new element for each state, which then fades in. */}
+            <span key={wallet.status} data-slot="label">
+              <Label wallet={wallet} identity={identity} />
+            </span>
           </button>
         }
       />

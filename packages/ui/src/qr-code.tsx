@@ -1,10 +1,28 @@
 import { encodeQr, renderQrSvg } from "@cropskit/core/pairing";
 import { type ReactNode, useMemo } from "react";
 
+type Props = {
+  slot: string;
+  label: string;
+  text: string;
+  /** Draws dots instead of squares. */
+  isRounded?: boolean;
+  /** A small mark for the middle, which the code leaves room for. */
+  children?: ReactNode;
+};
+
 /** Black on white in dark mode too, because many cameras cannot read an inverted code. */
-export function QrCode(props: { slot: string; label: string; text: string }): ReactNode {
-  const { slot, label, text } = props;
-  const svg = useMemo(() => ({ __html: renderQrSvg(encodeQr(text)) }), [text]);
-  // `renderQrSvg` writes nothing but numbers into its markup, so this cannot inject anything.
-  return <div data-slot={slot} role="img" aria-label={label} dangerouslySetInnerHTML={svg} />;
+export function QrCode({ slot, label, text, isRounded = false, children }: Props): ReactNode {
+  const hasHole = Boolean(children);
+  const svg = useMemo(
+    () => ({ __html: renderQrSvg(encodeQr(text), { isRounded, hasHole }) }),
+    [text, isRounded, hasHole],
+  );
+  return (
+    <div data-slot={slot} role="img" aria-label={label}>
+      {/* `renderQrSvg` writes nothing but numbers into its markup, so this cannot inject anything. */}
+      <div data-slot="qr-modules" dangerouslySetInnerHTML={svg} />
+      {hasHole && <span data-slot="qr-badge">{children}</span>}
+    </div>
+  );
 }

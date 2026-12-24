@@ -1,8 +1,9 @@
 import { wallet } from "@cropskit/core";
+import { pairingConnector } from "@cropskit/core/pairing";
 import { hungAuthorizedWallet, lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
 import { ConnectButton, ConnectModal } from "@cropskit/ui";
 import { buildDeepLinkHref, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
-import { beforeEach, describe, expect, onTestFinished, test } from "vite-plus/test";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import {
   ALICE_SHORT,
@@ -130,12 +131,12 @@ describe("a wallet that is slow or says no", () => {
     expect(slot("connect-modal").dataset).toMatchObject({ view: "pending", state: "pending" });
     await expectAccessible();
     await expect.element(page.getByText(/Still waiting\?/), { timeout: 6_000 }).toBeVisible();
-    await row("Cancel").click();
+    await row("Close").click();
     await expect.element(dialog).not.toBeInTheDocument();
     await expect.element(connectButton).toHaveFocus();
   });
 
-  test("is explained in plain words, with ways out", async () => {
+  test("is explained in plain words, with one thing to do and one way back", async () => {
     render(<ConnectButton />, [rejectingWallet(), mockWallet()]);
     await connectButton.click();
     await row("Rejecting Wallet").click();
@@ -149,7 +150,8 @@ describe("a wallet that is slow or says no", () => {
     await expectAccessible();
     await row("Try again").click();
     await expect.element(dialog).toHaveAccessibleName("Connection declined");
-    await row("Choose another wallet").click();
+    expect(document.querySelectorAll("[data-slot=view] button")).toHaveLength(1);
+    await row("Back").click();
     await expect.element(dialog).toHaveAccessibleName("Connect wallet");
     expect(slot("connect-modal").dataset["errorCode"]).toBeUndefined();
     // Back where the user was.
@@ -162,12 +164,114 @@ describe("a wallet that is slow or says no", () => {
     await connectButton.click();
     await row("Mock Wallet").click();
     await expect.element(dialog).toHaveAccessibleName("Couldn’t connect");
+    // The heading is loud enough.
+    expect(getComputedStyle(slot("status")).fontWeight).toBe("400");
     await expect.element(page.getByRole("alert")).toMatchTextContent(/lost its connection/);
     await expect.element(page.getByRole("alert")).not.toMatchTextContent(/deadbeef/);
   });
 });
 
+/** Where an element is once everything stands still. */
+async function place(name: string) {
+  await settled();
+  const { x, y, width, height } = slot(name).getBoundingClientRect();
+  return { x, y, width, height };
+}
+
+describe("from asking to an answer", () => {
+  test("the ring around the wallet closes when it says yes, and then the dialog leaves", async () => {
+    render(<ConnectButton />, [mockWallet({ connectDelayMs: 300 })]);
+    await connectButton.click();
+    await row("Mock Wallet").click();
+    await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
+    const icon = slot("notice-icon");
+    const ring = slot("progress");
+    const seen: string[] = [];
+    const watch = new MutationObserver(() => {
+      const { outcome } = icon.dataset;
+      if (outcome !== undefined && seen.length === 0)
+        seen.push(
+          outcome,
+          String(icon.contains(ring)),
+          slot("connect-modal").dataset["view"] ?? "",
+        );
+    });
+    watch.observe(icon, { attributes: true });
+    onTestFinished(() => watch.disconnect());
+    await expect.element(dialog).not.toBeInTheDocument();
+    // The very same icon and ring, or neither could move from one state to the next.
+    expect(seen).toEqual(["connected", "true", "connected"]);
+  });
+
+  test("the same ring turns red when it says no", async () => {
+    render(<ConnectButton />, [
+      mockWallet({
+        connectDelayMs: 100,
+        failOnConnect: Object.assign(new Error("No"), { code: 4001 }),
+      }),
+    ]);
+    await connectButton.click();
+    await row("Mock Wallet").click();
+    await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
+    const icon = slot("notice-icon");
+    await expect.element(dialog).toHaveAccessibleName("Connection declined");
+    expect(slot("notice-icon")).toBe(icon);
+    expect(icon.dataset["outcome"]).toBe("failed");
+  });
+
+  test("the title stays where it is when a way back appears", async () => {
+    render(<ConnectButton />, [lockedWallet()]);
+    await connectButton.click();
+    await expect.element(dialog).toBeVisible();
+    const before = await place("title");
+    await row("Locked Wallet").click();
+    await expect.element(row("Back")).toBeVisible();
+    expect(await place("title")).toMatchObject({ x: before.x, width: before.width });
+    const modal = await place("connect-modal");
+    expect(before.x + before.width / 2).toBeCloseTo(modal.x + modal.width / 2, 0);
+  });
+});
+
 describe("a wallet on a phone", () => {
+  test("shows its code in a frame that has its final size from the start", async () => {
+    let answer: ((uri: string) => void) | undefined;
+    render(<ConnectButton />, [
+      pairingConnector({
+        name: "Slow relay",
+        transport: {
+          id: "slow",
+          connect: ({ onUri }) =>
+            new Promise(() => {
+              answer = onUri;
+            }),
+        },
+      }),
+    ]);
+    await connectButton.click();
+    await page.getByRole("button", { name: /Scan QR code/ }).click();
+    await expect.element(page.getByText("Preparing code…")).toBeVisible();
+    await expect.element(row("Copy link")).toBeDisabled();
+    await expect.element(page.getByText("Expires in –:––")).toBeVisible();
+    await expectAccessible();
+    const before = await place("connect-modal");
+    answer?.(`wc:1@2?expiryTimestamp=${Math.floor(Date.now() / 1_000) + 300}&symKey=abc`);
+    await expect.element(row("Copy link")).toBeEnabled();
+    expect(await place("connect-modal")).toEqual(before);
+  });
+
+  test("says so when the browser refuses to copy the link", async () => {
+    const refusal = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    onTestFinished(() => refusal.mockRestore());
+    render(<ConnectButton />, [phone().connector]);
+    await connectButton.click();
+    await page.getByRole("button", { name: /Scan QR code/ }).click();
+    await row("Copy link").click();
+    await expect.element(row("Couldn’t copy")).toBeVisible();
+    await expect.element(row("Copy link"), { timeout: 3_000 }).toBeVisible();
+  });
+
   test("pairs with a code that a camera can read", async () => {
     const mobile = phone();
     const { connectedIds } = render(<ConnectButton />, [mobile.connector]);
@@ -196,7 +300,7 @@ describe("a wallet on a phone", () => {
       await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
       expect(await scan(slot("pairing-qr"))).toBe(mobile.uri());
       expect(mobile.count()).toBe(attempt);
-      await row("Cancel").click();
+      await row("Close").click();
       // Closing plays with the code still there, not with an empty or different view.
       expect(slot("connect-modal").dataset["view"]).toBe("qr");
       await expect.element(dialog).not.toBeInTheDocument();

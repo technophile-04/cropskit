@@ -1,9 +1,9 @@
 import { normalizeError, type WalletState } from "@cropskit/core";
 import { useWallet } from "@cropskit/react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useChains, useSwitchChain } from "wagmi";
 import { ChainLogo } from "./chain-logo.tsx";
-import { Icon } from "./icon.tsx";
+import { Icon, Progress } from "./icon.tsx";
 
 export type NetworkSwitcherProps = {
   /**
@@ -72,32 +72,66 @@ function useNetwork(wallet: ConnectedWallet) {
 }
 type Network = ReturnType<typeof useNetwork>;
 
-function NetworkNotice({
-  wallet,
-  chainId,
-}: {
-  wallet: ConnectedWallet;
-  chainId: number;
-}): ReactNode {
-  const network = useNetwork(wallet);
-  const { current, isWaiting, failure, hasSwitched, attributes } = network;
-  const needed = useChains().find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
+/** As long as the notice takes to fold away in `styles.css`. */
+const FOLD_MS = 200;
 
-  if (current?.id === chainId)
-    return hasSwitched ? (
-      <div {...attributes} data-visually-hidden="">
-        <p role="status">Connected to {needed}</p>
-      </div>
-    ) : null;
+/** Keeps the notice around while it folds away. */
+function useFolding(isMet: boolean): "open" | "folding" | "gone" {
+  const [stage, setStage] = useState<"open" | "folding" | "gone">(isMet ? "gone" : "open");
+  if (!isMet && stage !== "open") setStage("open");
+  if (isMet && stage === "open") setStage("folding");
+  useEffect(() => {
+    if (stage !== "folding") return undefined;
+    const timer = setTimeout(() => setStage("gone"), FOLD_MS);
+    return () => clearTimeout(timer);
+  }, [stage]);
+  return stage;
+}
+
+type NoticeProps = { wallet: ConnectedWallet; chainId: number };
+
+function NetworkNotice({ wallet, chainId }: NoticeProps): ReactNode {
+  const network = useNetwork(wallet);
+  const needed = useChains().find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
+  const isMet = network.current?.id === chainId;
+  const stage = useFolding(isMet);
+  if (stage === "gone" && !network.hasSwitched) return null;
   return (
-    <div {...attributes} data-notice="" role="group" aria-label="Network">
-      <Icon name="alert" />
+    <div
+      {...network.attributes}
+      data-notice={stage}
+      data-visually-hidden={stage === "gone" ? "" : undefined}
+      role="group"
+      aria-label="Network"
+    >
+      <div data-slot="notice-fold">
+        <div data-slot="notice-body">
+          <Icon name={isMet ? "check" : "alert"} />
+          {isMet ? (
+            <p role="status">Connected to {needed}</p>
+          ) : (
+            <Mismatch network={network} chainId={chainId} needed={needed} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type MismatchProps = { network: Network; chainId: number; needed: string };
+
+function Mismatch({ network, chainId, needed }: MismatchProps): ReactNode {
+  const { current, isWaiting, failure } = network;
+  return (
+    <>
       <div data-slot="notice-text">
         {failure ? (
           <Failure network={network} />
         ) : (
           <>
-            <p data-slot="status">You’re on {current?.name ?? "an unsupported network"}</p>
+            <p data-slot="status">
+              {current ? `You’re on ${current.name}` : "Unsupported network"}
+            </p>
             <p role="status">
               {isWaiting ? "Confirm in your wallet…" : `This page needs ${needed}.`}
             </p>
@@ -107,11 +141,16 @@ function NetworkNotice({
       {isWaiting ? (
         <CancelSwitch network={network} />
       ) : (
-        <button type="button" data-slot="switch" onClick={() => network.switchTo({ chainId })}>
+        <button
+          type="button"
+          data-slot="switch"
+          data-primary=""
+          onClick={() => network.switchTo({ chainId })}
+        >
           {failure ? "Try again" : `Switch to ${needed}`}
         </button>
       )}
-    </div>
+    </>
   );
 }
 
@@ -131,15 +170,18 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
             type="button"
             data-slot="switch"
             aria-current={isCurrent ? "true" : undefined}
+            aria-disabled={isWaiting}
+            data-waiting={isWaiting && chain.id === target ? "" : undefined}
             onClick={() => {
-              if (!isCurrent)
+              // A wallet that gets a second request while it shows the first stacks its prompts.
+              if (!isCurrent && !isWaiting)
                 network.switchTo({ chainId: chain.id }, { onSuccess: () => onSwitched?.() });
             }}
           >
             <ChainLogo chain={chain} />
             <span data-slot="chain-name">{chain.name}</span>
             {isCurrent && <Icon name="check" />}
-            {isWaiting && chain.id === target && <span data-slot="progress" />}
+            {isWaiting && chain.id === target && <Progress />}
           </button>
         );
       })}

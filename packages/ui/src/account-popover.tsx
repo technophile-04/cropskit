@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import type { WalletState } from "@cropskit/core";
 import { useDisconnectWallet, useWallet } from "@cropskit/react";
 import {
+  Fragment,
   type ReactElement,
   type ReactNode,
   useEffect,
@@ -171,7 +172,13 @@ function AccountViews(props: ViewsProps): ReactNode {
   if (view === "network")
     return <NetworkList wallet={account.wallet} onSwitched={() => onView("account")} />;
   if (view === "receive")
-    return <Receive address={account.wallet.address} isSelected={isCopyRefused} />;
+    return (
+      <Receive
+        address={account.wallet.address}
+        avatar={account.identity.avatar}
+        isSelected={isCopyRefused}
+      />
+    );
   return <Overview {...props} />;
 }
 
@@ -191,7 +198,7 @@ function Overview({ last, onView, onCopyRefused, account, options }: ViewsProps)
             type="button"
             data-slot="network-button"
             data-return={returnFrom("network")}
-            aria-label={`${chain?.name ?? "Wrong network"}. Switch network`}
+            aria-label={`${chain?.name ?? "Unsupported network"}. Switch network`}
             onClick={() => onView("network")}
           >
             <ChainBadge chain={chain} />
@@ -206,9 +213,14 @@ function Overview({ last, onView, onCopyRefused, account, options }: ViewsProps)
           onRefused={onCopyRefused}
         >
           <span data-visually-hidden="">Copy address </span>
-          <span data-slot="fingerprint">{shorten(address, "····")}</span>
+          <span data-slot="fingerprint">{shorten(address)}</span>
         </CopyButton>
         {options.showBalance && <Balance address={address} chainId={chain?.id} />}
+        {!chain && (
+          <button type="button" data-slot="switch-network" onClick={() => onView("network")}>
+            Unsupported network · <span>Switch</span>
+          </button>
+        )}
       </div>
       <div data-slot="account-actions">
         <button
@@ -260,16 +272,29 @@ function Balance({ address, chainId }: BalanceProps): ReactNode {
   );
 }
 
-function Receive({ address, isSelected }: { address: string; isSelected: boolean }): ReactNode {
+/** Where each group of four digits starts, not counting the `0x` that goes with the first. */
+const GROUP_STARTS = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
+
+type ReceiveProps = { address: string; avatar: string | undefined; isSelected: boolean };
+
+function Receive({ address, avatar, isSelected }: ReceiveProps): ReactNode {
   const textRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (isSelected && textRef.current) getSelection()?.selectAllChildren(textRef.current);
   }, [isSelected]);
   return (
     <div data-slot="notice">
-      <QrCode slot="receive-qr" label="QR code of your address" text={address} />
+      <QrCode slot="receive-qr" label="QR code of your address" text={address}>
+        <Avatar address={address} src={avatar} />
+      </QrCode>
       <p ref={textRef} data-slot="full-address">
-        {address}
+        {/* In groups that eyes can compare. Copying them by hand still gives the bare address. */}
+        {GROUP_STARTS.map((start) => (
+          <Fragment key={start}>
+            <span>{address.slice(start && start + 2, start + 6)}</span>
+            <wbr />
+          </Fragment>
+        ))}
       </p>
       <CopyButton slot="copy-address" text={address} announcement="Address copied">
         {isSelected ? "Copy selected address" : "Copy address"}

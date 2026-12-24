@@ -2,6 +2,7 @@ import {
   hungAuthorizedWallet,
   lockedWallet,
   mockWallet,
+  rejectingWallet,
   wrongChainWallet,
 } from "@cropskit/testing";
 import { ConnectButton } from "@cropskit/ui";
@@ -99,10 +100,10 @@ describe("a theme", () => {
     await connectButton.click();
     await expectAccessible();
     await row("Wrong Chain Wallet").click();
-    await row(`${ALICE_SHORT} Wrong network`).click();
+    await row(`${ALICE_SHORT} Unsupported network`).click();
     await expect.element(dialog).toHaveAccessibleName("Account");
     await expectAccessible();
-    await row("Wrong network. Switch network").click();
+    await row("Unsupported network. Switch network").click();
     await expectAccessible();
     await row("Back").click();
     await row("Receive address").click();
@@ -144,7 +145,7 @@ test("nothing needs an exception from a strict Content Security Policy", async (
   expect(hasSlot("network-switcher")).toBe(true);
 });
 
-test("nothing moves for a user who asked for less motion", async () => {
+test("things fade but nothing moves for a user who asked for less motion", async () => {
   await cdp().send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
@@ -152,22 +153,83 @@ test("nothing moves for a user who asked for less motion", async () => {
     await cdp().send("Emulation.setEmulatedMedia", { features: [] });
   });
   expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(true);
-  const moved: string[] = [];
-  const note = ({ target }: Event): void =>
-    void moved.push(target instanceof Element ? target.outerHTML.slice(0, 80) : "");
+  const ran = new Set<string>();
+  const note = (event: Event): void => {
+    if (event instanceof TransitionEvent) ran.add(event.propertyName);
+    if (event instanceof AnimationEvent) ran.add(event.animationName);
+  };
   for (const type of ["transitionrun", "animationstart"] as const) {
     document.addEventListener(type, note, true);
     onTestFinished(() => document.removeEventListener(type, note, true));
   }
-  render(<ConnectButton />, [hungAuthorizedWallet(), lockedWallet()]);
+  render(<ConnectButton />, [hungAuthorizedWallet(), lockedWallet(), rejectingWallet()]);
   await connectButton.click();
+  await expect.element(dialog).toBeVisible();
+  expect(styleOf("connect-modal").transform).toBe("none");
   await row("Locked Wallet").click();
   await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
   // Static, but still there.
-  expect(slot("progress").getBoundingClientRect().height).toBe(3);
-  await row("Choose another wallet").click();
+  expect(slot("progress").getBoundingClientRect().height).toBe(80);
+  await row("Back").click();
+  await row("Rejecting Wallet").click();
+  await expect.element(dialog).toHaveAccessibleName("Connection declined");
+  await row("Close").click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(ran).toContain("opacity");
+  expect([...ran].filter((name) => !/^(opacity|(background-)?color)$/.test(name))).toEqual([]);
+});
+
+/** What a user would hit at the middle of an element. */
+function onTop(name: string): Element | null {
+  const { left, top, width } = slot(name).getBoundingClientRect();
+  return document.elementFromPoint(left + width / 2, top + 8);
+}
+
+test("covers an app's sticky header, without the app having to know", async () => {
+  await page.viewport(400, 300);
+  appCss(`.bar { position: sticky; top: 0; z-index: 50; height: 200px; background: teal }`);
+  render(
+    <header className="bar">
+      <ConnectButton />
+    </header>,
+    [mockWallet()],
+  );
+  await connectButton.click();
+  await expect.element(dialog).toBeVisible();
   await settled();
-  expect(moved).toEqual([]);
+  expect(slot("connect-modal").contains(onTop("connect-modal"))).toBe(true);
+  expect(document.elementFromPoint(2, 2)).toBe(slot("backdrop"));
+  await row("Mock Wallet").click();
+  await row(`${ALICE_SHORT} Ethereum`).click();
+  await expect.element(dialog).toHaveAccessibleName("Account");
+  await settled();
+  expect(slot("account-popover").contains(onTop("account-popover"))).toBe(true);
+});
+
+test("takes a stacking order from the app", async () => {
+  appCss(`:root { --cropskit-z-index: 7 }`);
+  await openPicker();
+  expect([styleOf("backdrop").zIndex, styleOf("connect-modal").zIndex]).toEqual(["7", "7"]);
+});
+
+test("fades a new screen in once, and the first one only with its dialog", async () => {
+  const fades: string[] = [];
+  const note = ({ target, propertyName }: TransitionEvent): void => {
+    if (propertyName !== "opacity" || !(target instanceof HTMLElement)) return;
+    const { slot: name = "" } = target.dataset;
+    if (["view", "connect-modal"].includes(name)) fades.push(name);
+  };
+  document.addEventListener("transitionrun", note, true);
+  onTestFinished(() => document.removeEventListener("transitionrun", note, true));
+  render(<ConnectButton />, [lockedWallet()]);
+  await connectButton.click();
+  await expect.element(dialog).toBeVisible();
+  await settled();
+  expect(fades).toEqual(["connect-modal"]);
+  await row("Locked Wallet").click();
+  await expect.element(dialog).toHaveAccessibleName("Waiting for approval…");
+  await settled();
+  expect(fades).toEqual(["connect-modal", "view"]);
 });
 
 test("the page keeps its own layout: we add a button and nothing around it", async () => {

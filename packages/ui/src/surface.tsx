@@ -22,14 +22,24 @@ type Props = {
   kit: Pick<typeof Dialog | typeof Popover, "Title" | "Close">;
   title: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
-  /** Changes when the content is a different view, which then fades in and takes the focus. */
+  /** Changes when the content is a different view, which then takes the focus. */
   view: string;
+  /** Changes when a different screen fades in. One screen can go through several views. */
+  screen?: string;
   onBack?: (() => void) | undefined;
   children: ReactNode;
 };
 
 /** What a dialog and a popover have in common: a title, a way back, a way out, and one view. */
-export function Panel({ kit, title, titleRef, view, onBack, children }: Props): ReactNode {
+export function Panel({
+  kit,
+  title,
+  titleRef,
+  view,
+  screen = view,
+  onBack,
+  children,
+}: Props): ReactNode {
   const { Title, Close } = kit;
   const shownView = useRef(view);
   useEffect(() => {
@@ -49,7 +59,7 @@ export function Panel({ kit, title, titleRef, view, onBack, children }: Props): 
           </button>
         )}
         <Title ref={titleRef} data-slot="title" tabIndex={-1}>
-          {title}
+          <span key={title}>{title}</span>
         </Title>
         <Close data-slot="close" aria-label="Close">
           <Icon name="close" />
@@ -57,7 +67,7 @@ export function Panel({ kit, title, titleRef, view, onBack, children }: Props): 
       </div>
       <div data-slot="scroller">
         <div data-slot="frame">
-          <div key={view} ref={followHeight} data-slot="view">
+          <div key={screen} ref={followHeight} data-slot="view">
             {children}
           </div>
         </div>

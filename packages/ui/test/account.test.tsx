@@ -63,7 +63,7 @@ describe("the connected button", () => {
 
   test("warns about an unsupported network with a mark, not a banner", async () => {
     await connected(<ConnectButton />, wrongChainWallet());
-    await expect.element(trigger).toHaveAccessibleName(`${ALICE_SHORT} Wrong network`);
+    await expect.element(trigger).toHaveAccessibleName(`${ALICE_SHORT} Unsupported network`);
     expect(slot("connect-button").textContent).toBe(ALICE_SHORT);
     expect(slot("connect-button").dataset).toMatchObject({
       state: "unsupported-chain",
@@ -84,7 +84,7 @@ describe("who the user is", () => {
     await button("alice.eth Ethereum").click();
     await expect.element(dialog.getByText("alice.eth")).toBeVisible();
     // The name never hides the address.
-    await expect.element(dialog.getByText("0xf39F····2266")).toBeVisible();
+    await expect.element(dialog.getByText("0xf39F…2266")).toBeVisible();
   });
 
   test("is not a name that belongs to someone else", async () => {
@@ -99,11 +99,11 @@ describe("who the user is", () => {
   test("comes from the app if it already knows", async () => {
     await connected(
       <ConnectButton
-        ensName="mira.eth"
+        ensName="atg.eth"
         ensAvatar="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"
       />,
     );
-    await expect.element(button("mira.eth Ethereum")).toBeVisible();
+    await expect.element(button("atg.eth Ethereum")).toBeVisible();
     expect(slot("avatar").querySelector("img")).not.toBeNull();
   });
 
@@ -192,6 +192,17 @@ describe("the account", () => {
       .toBeUndefined();
   });
 
+  test("counts from the last click when the user copies twice", async () => {
+    clipboard();
+    await connected(<ConnectButton />);
+    await trigger.click();
+    await button(/^Copy address/).click();
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await button(/^Copy address/).click();
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    expect(slot("copy-address").dataset["outcome"]).toBe("copied");
+  });
+
   test("selects the address for the user when the browser refuses to copy", async () => {
     clipboard(true);
     await connected(<ConnectButton />);
@@ -199,6 +210,15 @@ describe("the account", () => {
     await button(/^Copy address/).click();
     await expect.element(dialog).toHaveAccessibleName("Receive");
     await expect.poll(() => String(getSelection())).toBe(ALICE);
+  });
+
+  test("leads off an unsupported network in words too", async () => {
+    await connected(<ConnectButton showBalance />, wrongChainWallet());
+    await trigger.click();
+    await expectAccessible();
+    await expectTouchable();
+    await button("Unsupported network · Switch").click();
+    await expect.element(dialog).toHaveAccessibleName("Switch network");
   });
 
   test("shows a code with the address alone, and goes back to where the user was", async () => {

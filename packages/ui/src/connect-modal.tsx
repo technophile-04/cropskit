@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 import { CopyButton } from "./copy-button.tsx";
-import { Icon, WalletIcon } from "./icon.tsx";
+import { Icon, Picture, Progress, WalletIcon } from "./icon.tsx";
 import { QrCode } from "./qr-code.tsx";
 import { Panel, type PortalContainer } from "./surface.tsx";
 
@@ -77,6 +77,7 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
             title={titleOf(view)}
             titleRef={titleRef}
             view={view.name}
+            screen={screenOf(view)}
             onBack={HAS_BACK.has(view.name) ? dialog.back : undefined}
           >
             <Body view={view} dialog={dialog} last={last} onLeave={setLast} />
@@ -87,7 +88,7 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
   );
 }
 
-const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed"> = {
+const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed" | "connected"> = {
   picker: "idle",
   empty: "idle",
   pending: "pending",
@@ -96,10 +97,23 @@ const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed"> = {
   fallback: "pending",
   expired: "failed",
   error: "failed",
+  connected: "connected",
 };
 
-/** The others have "Choose another wallet", which does the same. */
-const HAS_BACK = new Set<ConnectView["name"]>(["qr", "handoff", "fallback", "expired"]);
+const HAS_BACK = new Set<ConnectView["name"]>([
+  "pending",
+  "qr",
+  "handoff",
+  "fallback",
+  "expired",
+  "error",
+]);
+
+/** A wallet's answer changes the screen that asked for it, and does not replace it. */
+function screenOf(view: ConnectView): string {
+  const { name } = view.name === "connected" ? view.from : view;
+  return name === "error" ? "pending" : name;
+}
 
 /** Failures that the user can do something about, in their words. */
 const ADVICE: Partial<
@@ -133,6 +147,8 @@ function titleOf(view: ConnectView): string {
       return "Pairing code expired";
     case "error":
       return ADVICE[view.error.code]?.title ?? "Couldn’t connect";
+    case "connected":
+      return "Connected";
     default:
       return "Connect wallet";
   }
@@ -161,32 +177,8 @@ function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
         </>
       );
     case "pending":
-      return (
-        <Notice icon={<WalletIcon {...view.connector} />} isBusy>
-          <p data-slot="status" role="status">
-            {view.delayed
-              ? "Still waiting? Unlock your wallet and check for a hidden prompt."
-              : `Confirm the connection in ${view.connector.name}.`}
-          </p>
-          <Exits dialog={dialog} />
-        </Notice>
-      );
-    case "error": {
-      const { connector, error } = view;
-      const advice = ADVICE[error.code];
-      return (
-        <Notice icon={<WalletIcon {...connector} />}>
-          <div role="alert">
-            <p data-slot="status">{advice?.status(connector.name) ?? error.message}</p>
-            {!advice && <p data-slot="remediation">{error.remediation}</p>}
-          </div>
-          <button type="button" data-slot="retry" data-primary="" onClick={dialog.retry}>
-            Try again
-          </button>
-          <Exits dialog={dialog} />
-        </Notice>
-      );
-    }
+    case "error":
+      return <Attempt view={view} onRetry={dialog.retry} />;
     case "expired":
       return (
         <Notice icon={<Icon name="qr" />}>
@@ -198,8 +190,15 @@ function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
       );
     case "qr":
       return <Pairing view={view} />;
+    case "connected": {
+      const { from } = view;
+      if (from.name === "pending")
+        return <Attempt view={from} isConnected onRetry={dialog.retry} />;
+      if (from.name === "qr") return <Pairing view={from} isConnected />;
+      return <Handoff view={from} isConnected dialog={dialog} />;
+    }
     default:
-      return <Handoff link={view.link} isStuck={view.name === "fallback"} dialog={dialog} />;
+      return <Handoff view={view} dialog={dialog} />;
   }
 }
 
@@ -276,8 +275,10 @@ function Option({ option, group, isLast, onChoose }: OptionProps): ReactNode {
       onClick={onChoose}
     >
       {pairs ? (
-        <span data-slot="wallet-icon">
-          <Icon name="qr" />
+        <span data-slot="wallet-icon" aria-hidden="true">
+          <Picture src={connector.icon}>
+            <Icon name="qr" />
+          </Picture>
         </span>
       ) : (
         <WalletIcon {...connector} />
@@ -285,7 +286,6 @@ function Option({ option, group, isLast, onChoose }: OptionProps): ReactNode {
       <span data-slot="wallet-name">{pairs ? "Scan QR code" : connector.name}</span>
       {pairs && <span data-slot="wallet-hint">{connector.name}</span>}
       {isRecent && <span data-slot="recent">Recent</span>}
-      <Icon name="next" />
     </button>
   );
 }
@@ -340,35 +340,73 @@ function Onboarding(): ReactNode {
   );
 }
 
+type Outcome = "connected" | "failed";
+
+type NoticeProps = {
+  icon: ReactNode;
+  /** Whether the user waits for this wallet, or what came of that. */
+  progress?: "waiting" | Outcome | undefined;
+  children: ReactNode;
+};
+
 /** A centred message about one wallet. */
-function Notice(props: { icon: ReactNode; isBusy?: boolean; children: ReactNode }): ReactNode {
-  const { icon, isBusy = false, children } = props;
+function Notice({ icon, progress, children }: NoticeProps): ReactNode {
   return (
     <div data-slot="notice">
-      <span data-slot="notice-icon">{icon}</span>
-      {isBusy && <span data-slot="progress" />}
+      <span data-slot="notice-icon" data-outcome={progress === "waiting" ? undefined : progress}>
+        {icon}
+        {progress && <Progress />}
+        {progress === "connected" && <Icon name="check" />}
+      </span>
       {children}
     </div>
   );
 }
 
-function Exits({ dialog }: { dialog: ConnectDialogState }): ReactNode {
+type AttemptProps = {
+  view: ConnectView & { name: "pending" | "error" };
+  isConnected?: boolean;
+  onRetry: () => void;
+};
+
+/** One wallet, from asking it to its answer. It stays on screen, so that the ring can close. */
+function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNode {
+  const { name } = view.connector;
+  const error = view.name === "error" ? view.error : undefined;
+  const advice = error && ADVICE[error.code];
+  const isDelayed = view.name === "pending" && view.delayed;
+  const waiting = isDelayed
+    ? "Still waiting? Unlock your wallet and check for a hidden prompt."
+    : `Confirm the connection in ${name}.`;
   return (
-    <div data-slot="exits">
-      <button type="button" data-slot="choose-wallet" onClick={dialog.back}>
-        Choose another wallet
-      </button>
-      <CancelButton />
-    </div>
+    <Notice
+      icon={<WalletIcon {...view.connector} />}
+      progress={error ? "failed" : isConnected ? "connected" : "waiting"}
+    >
+      {error ? (
+        <div key="failed" role="alert">
+          <p data-slot="status">{advice?.status(name) ?? error.message}</p>
+          {!advice && <p data-slot="remediation">{error.remediation}</p>}
+        </div>
+      ) : (
+        <p key={isConnected ? "connected" : "waiting"} data-slot="status" role="status">
+          {isConnected ? `${name} is connected.` : waiting}
+        </p>
+      )}
+      {error && (
+        <button type="button" data-slot="retry" data-primary="" onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </Notice>
   );
 }
 
-function CancelButton(): ReactNode {
-  return <Dialog.Close data-slot="cancel">Cancel</Dialog.Close>;
-}
+type PairingProps = { view: ConnectView & { name: "qr" }; isConnected?: boolean };
 
-function Pairing({ view }: { view: ConnectView & { name: "qr" } }): ReactNode {
-  const { uri, expiresAt } = view;
+/** Has its final size from the start, so that nothing moves once the code arrives. */
+function Pairing({ view, isConnected = false }: PairingProps): ReactNode {
+  const { connector, uri, expiresAt } = view;
   return (
     <div data-slot="notice">
       {uri === undefined ? (
@@ -376,21 +414,20 @@ function Pairing({ view }: { view: ConnectView & { name: "qr" } }): ReactNode {
           Preparing code…
         </div>
       ) : (
-        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} />
+        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+          {isConnected ? <Icon name="check" /> : connector.icon && <WalletIcon {...connector} />}
+        </QrCode>
       )}
       <p data-slot="status">Scan this code with the wallet on your phone.</p>
-      {expiresAt !== undefined && (
+      {(uri === undefined || expiresAt !== undefined) && (
         <p data-slot="expiry">
-          Expires in <Countdown until={expiresAt} />
+          Expires in {expiresAt === undefined ? "–:––" : <Countdown until={expiresAt} />}
         </p>
       )}
       <div data-slot="exits">
-        {uri !== undefined && (
-          <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">
-            Copy link
-          </CopyButton>
-        )}
-        <CancelButton />
+        <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">
+          Copy link
+        </CopyButton>
       </div>
     </div>
   );
@@ -410,12 +447,20 @@ function Countdown({ until }: { until: number }): ReactNode {
   );
 }
 
-type HandoffProps = { link: MobileLink; isStuck: boolean; dialog: ConnectDialogState };
+type HandoffProps = {
+  view: ConnectView & { name: "handoff" | "fallback" };
+  isConnected?: boolean;
+  dialog: ConnectDialogState;
+};
 
-function Handoff({ link, isStuck, dialog }: HandoffProps): ReactNode {
-  const { wallet, href, installUrl } = link;
+function Handoff({ view, isConnected = false, dialog }: HandoffProps): ReactNode {
+  const { wallet, href, installUrl } = view.link;
+  const isStuck = view.name === "fallback";
   return (
-    <Notice icon={<WalletIcon {...wallet} />} isBusy={!isStuck}>
+    <Notice
+      icon={<WalletIcon {...wallet} />}
+      progress={isConnected ? "connected" : isStuck ? undefined : "waiting"}
+    >
       <p data-slot="status">
         {isStuck
           ? `${wallet.name} may not be installed on this device.`
@@ -430,26 +475,21 @@ function Handoff({ link, isStuck, dialog }: HandoffProps): ReactNode {
       <a
         data-slot="mobile-link"
         data-availability={href === undefined ? "preparing" : "available"}
-        data-plain=""
         href={href}
         onClick={() => dialog.follow(wallet.id)}
       >
         Open {wallet.name} again
       </a>
-      <div data-slot="exits">
-        {isStuck && href !== undefined && (
+      {isStuck && (
+        <div data-slot="exits">
           <CopyButton slot="copy-link" text={href} announcement="Link copied">
             Copy link
           </CopyButton>
-        )}
-        {isStuck ? (
           <button type="button" data-slot="show-qr" onClick={dialog.showCode}>
             Show QR code
           </button>
-        ) : (
-          <CancelButton />
-        )}
-      </div>
+        </div>
+      )}
     </Notice>
   );
 }

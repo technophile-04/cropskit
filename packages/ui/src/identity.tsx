@@ -40,8 +40,7 @@ export function useIdentity(
 }
 
 /** The ends of an address, which people compare. */
-export const shorten = (address: string, gap = "…"): string =>
-  `${address.slice(0, 6)}${gap}${address.slice(-4)}`;
+export const shorten = (address: string): string => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 export function Avatar({ address, src }: { address: string; src: string | undefined }): ReactNode {
   return (

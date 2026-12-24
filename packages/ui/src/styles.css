@@ -116,10 +116,36 @@
     transition:
       background-color 120ms var(--_out),
       border-color 120ms var(--_out),
+      color 120ms var(--_out),
+      opacity 120ms var(--_out),
       transform 120ms var(--_out);
   }
-  :where([data-cropskit] :is(button, a):active, button[data-cropskit]:active) {
+  /* Whatever answers a press gives way to it, and a wide row less than a small button. */
+  :where([data-cropskit] :is(button, a):active, button[data-cropskit]:active):where(
+    :not(:disabled, [aria-current], [aria-disabled="true"], [data-availability="preparing"])
+  ) {
     transform: scale(0.97);
+  }
+  :where(
+    [data-slot="wallet-option"],
+    [data-slot="pairing-option"],
+    [data-slot="switch"],
+    [data-slot="notice"] > *,
+    [data-slot="exits"] > *,
+    [data-slot="account-actions"] > *
+  ):where(
+    [data-cropskit]
+      :active:not(
+        :disabled,
+        [aria-current],
+        [aria-disabled="true"],
+        [data-availability="preparing"]
+      )
+  ) {
+    transform: scale(0.985);
+  }
+  :where([data-cropskit] :is([data-slot="onboarding"] a, [data-slot="switch-network"]):active) {
+    transform: none;
   }
   :where([data-cropskit]:focus-visible, [data-cropskit] :focus-visible) {
     outline: 2px solid var(--_ring);
@@ -144,12 +170,26 @@
       color: var(--_on);
     }
     &:where([data-state="connected"], [data-state="unsupported-chain"]) {
-      padding: 0 10px 0 8px;
+      padding: 0 8px;
     }
     &:where([data-state="loading"]) {
       background: var(--_muted);
       cursor: default;
-      transform: none;
+    }
+    &:where(:not([data-instant])) {
+      transition:
+        background-color 160ms var(--_out),
+        border-color 160ms var(--_out),
+        transform 120ms var(--_out);
+    }
+    :where([data-slot="label"]) {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-inline-size: 0;
+      transition:
+        opacity 160ms var(--_out),
+        filter 160ms var(--_out);
     }
     :where([data-slot="avatar"]) {
       inline-size: 28px;
@@ -159,9 +199,6 @@
       max-inline-size: 18ch;
       text-overflow: ellipsis;
     }
-    :where([data-slot="chain-badge"]) {
-      margin-inline-start: auto;
-    }
   }
 
   :where([data-cropskit]) {
@@ -169,15 +206,20 @@
       inline-size: 88px;
       block-size: 8px;
       border-radius: calc(0.7 * var(--_r));
-      background: var(--_line);
+      background: var(--_dim);
+      animation: cropskit-pulse 700ms ease-in-out infinite alternate;
     }
     :where([data-slot="avatar"]) {
       display: block;
       flex: none;
       overflow: hidden;
       aspect-ratio: 1;
-      border-radius: 50%;
+      border-radius: calc(0.8 * var(--_r));
       background: var(--_muted);
+    }
+    /* A blockie is square, and says less without its corners. Portraits are made for a circle. */
+    :where([data-slot="avatar"]:has(> img)) {
+      border-radius: 50%;
     }
     :where([data-slot="avatar"] img) {
       object-fit: cover;
@@ -197,6 +239,7 @@
     }
     :where([data-slot="chain-badge"]:has(> [data-icon="alert"])) {
       background: color-mix(in srgb, var(--_warn) 14%, var(--_paper));
+      box-shadow: 0 0 0 1.5px var(--_warn);
       color: var(--_warn);
     }
     :where([data-slot="chain-badge"] > [data-icon]) {
@@ -215,17 +258,58 @@
       color: var(--_ink);
       font: 650 0.6875rem / 1 var(--_sans);
     }
+    /* A mark that we know has a shape of its own, which nothing may crop. */
+    :where([data-slot="chain-logo"]:has(> svg)) {
+      border-radius: 0;
+      background: none;
+    }
+    :where([data-testnet]) {
+      filter: grayscale(1) contrast(0.5) brightness(1.3);
+    }
+
+    /* Around the icon of a wallet, or alone in a row. */
+    :where([data-slot="progress"]) {
+      flex: none;
+      overflow: visible;
+      fill: none;
+      stroke-width: 3;
+    }
+    :where([data-slot="progress"] rect) {
+      rx: calc(1.4 * var(--_r) + 6px);
+      stroke: var(--_line);
+    }
+    :where([data-slot="progress"] rect + rect) {
+      stroke: var(--_p);
+      stroke-dasharray: 28 72;
+      stroke-linecap: round;
+      animation: cropskit-trace 1.1s linear infinite;
+      transition:
+        stroke 200ms var(--_out),
+        stroke-dasharray 300ms var(--_out);
+    }
   }
 
   /* Surfaces: a centered dialog, a popover next to its button, or a sheet on small screens. */
+  :where(
+    [data-cropskit]:is(
+      [data-slot="backdrop"],
+      [data-slot="connect-modal"],
+      [data-slot="account-positioner"]
+    )
+  ) {
+    z-index: var(--cropskit-z-index, 2147483000);
+  }
   :where([data-cropskit][data-slot="backdrop"]) {
     position: fixed;
     inset: 0;
     background: var(--_scrim);
-    transition: opacity 160ms var(--_out);
+    transition: opacity 180ms var(--_out);
 
     &:where([data-starting-style], [data-ending-style]) {
       opacity: 0;
+    }
+    &:where([data-ending-style]) {
+      transition-duration: 120ms;
     }
   }
   :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
@@ -270,6 +354,13 @@
       inline-size: 100% !important;
       transform: none !important;
     }
+    :where([data-cropskit][data-slot="backdrop"]) {
+      transition: opacity 280ms var(--_drawer);
+
+      &:where([data-ending-style]) {
+        transition-duration: 200ms;
+      }
+    }
     :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
       inset: auto 0 0;
       inline-size: 100%;
@@ -298,28 +389,34 @@
   }
 
   :where([data-cropskit]) {
+    /* The sides are always taken, so that the title stays put when a way back appears. */
     :where([data-slot="header"]) {
-      display: flex;
+      display: grid;
       flex: none;
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
       align-items: center;
-      padding: 10px 10px 6px 20px;
-    }
-    :where([data-slot="header"]:has([data-slot="back"])) {
-      padding-inline-start: 10px;
+      padding: 10px 10px 6px;
     }
     :where([data-slot="title"]) {
-      flex: 1;
-      min-inline-size: 0;
-      font-size: 1.125rem;
+      grid-column: 2;
+      font-size: 1.0625rem;
       font-weight: 650;
       line-height: 1.5rem;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.015em;
+      text-align: center;
       text-wrap: balance;
     }
+    :where([data-slot="title"] > span) {
+      display: block;
+      transition: opacity 150ms var(--_out);
+    }
     :where([data-slot="back"], [data-slot="close"]) {
-      flex: none;
+      grid-row: 1;
       padding: 0;
       color: var(--_dim);
+    }
+    :where([data-slot="close"]) {
+      grid-column: 3;
     }
     :where([data-slot="scroller"]) {
       overflow: hidden auto;
@@ -328,7 +425,10 @@
     }
     :where([data-slot="frame"]) {
       overflow: clip;
-      transition: height 200ms var(--_in-out);
+      transition: height 240ms var(--_drawer);
+    }
+    :where([data-cropskit][data-slot="account-popover"] [data-slot="frame"]) {
+      transition: height 200ms var(--_out);
     }
     :where([data-slot="view"]) {
       display: flex;
@@ -360,11 +460,7 @@
       inline-size: 100%;
       min-block-size: 56px;
       padding: 0 12px;
-      border-color: var(--_line);
-    }
-    :where([data-slot="wallet-option"], [data-slot="pairing-option"]) :where([data-icon="next"]) {
-      inline-size: 16px;
-      color: var(--_dim);
+      background: var(--_muted);
     }
     :where([data-slot="wallet-icon"]) {
       display: grid;
@@ -374,7 +470,9 @@
       inline-size: 32px;
       block-size: 32px;
       border-radius: calc(0.8 * var(--_r));
-      background: var(--_muted);
+      outline: 1px solid color-mix(in srgb, var(--_ink) 10%, transparent);
+      outline-offset: -1px;
+      background: var(--_paper);
       font-weight: 650;
     }
     :where([data-slot="wallet-name"]) {
@@ -394,10 +492,16 @@
       font-size: 0.8125rem;
       font-weight: 400;
     }
+    /* No room to spell it out, and its mark is right there. */
+    @media (max-width: 479.98px) {
+      :where([data-slot="wallet-hint"]) {
+        display: none;
+      }
+    }
     :where([data-slot="recent"]) {
       padding: 2px 8px;
       border-radius: calc(0.7 * var(--_r));
-      background: var(--_muted);
+      background: var(--_paper);
       color: var(--_dim);
       font-size: 0.75rem;
       line-height: 1rem;
@@ -449,6 +553,9 @@
     :where([data-slot="onboarding"] [data-icon]) {
       inline-size: 14px;
     }
+    :where([data-slot="empty"] > [data-icon]) {
+      margin-block-end: 2px;
+    }
     :where([data-slot="empty"]) {
       display: grid;
       justify-items: center;
@@ -478,41 +585,71 @@
       border-radius: calc(1.4 * var(--_r));
       font-size: 1.5rem;
     }
-    :where([data-slot="notice-icon"]:has(> [data-icon])) {
+    :where([data-slot="notice-icon"]) {
+      position: relative;
+      margin-block: 4px;
+    }
+    :where([data-slot="notice-icon"]:has(> [data-icon="qr"])) {
       background: var(--_muted);
     }
-    :where([data-slot="notice-icon"] > [data-icon]) {
+    :where([data-slot="notice-icon"] > [data-icon="qr"]) {
       inline-size: 28px;
       block-size: 28px;
+    }
+    :where([data-slot="notice-icon"] > [data-slot="progress"]) {
+      position: absolute;
+      inset: -8px;
+      inline-size: 80px;
+      block-size: 80px;
+    }
+    :where([data-outcome] > [data-slot="progress"] rect + rect) {
+      stroke-dasharray: 100 0;
+      animation-play-state: paused;
+    }
+    :where([data-outcome="connected"] > [data-slot="progress"] rect + rect) {
+      stroke: var(--_ok);
+    }
+    :where([data-outcome="failed"] > [data-slot="progress"] rect + rect) {
+      stroke: var(--_error);
+    }
+    :where([data-slot="notice-icon"][data-outcome="failed"]) {
+      animation: cropskit-shake 360ms ease-in-out;
+    }
+    /* It worked. */
+    :where([data-slot="notice-icon"] > [data-icon="check"], [data-slot="qr-badge"] > [data-icon]) {
+      border-radius: 50%;
+      background: var(--_ok);
+      color: var(--_paper);
+      stroke-width: 2.5;
+      transition:
+        opacity 200ms var(--_out),
+        transform 200ms var(--_out);
+    }
+    :where([data-slot="notice-icon"] > [data-icon="check"]) {
+      position: absolute;
+      inset: auto -12px -12px auto;
+      inline-size: 26px;
+      block-size: 26px;
+      padding: 5px;
+      box-shadow: 0 0 0 3px var(--_paper);
     }
     :where([data-slot="status"]) {
       color: var(--_ink);
       font-weight: 550;
       text-wrap: balance;
     }
+    /* The title above it has said the important part. */
+    :where([data-slot="notice"] [data-slot="status"]) {
+      font-weight: 400;
+    }
+    :where([data-slot="notice"] > :is(p, [role="alert"])) {
+      transition: opacity 150ms var(--_out);
+    }
     :where([data-slot="remediation"], [data-slot="expiry"], [data-slot="balance"]) {
       color: var(--_dim);
       font-size: 0.8125rem;
       line-height: 1.1875rem;
       overflow-wrap: anywhere;
-    }
-    :where([data-slot="progress"]) {
-      display: block;
-      flex: none;
-      overflow: hidden;
-      inline-size: 88px;
-      block-size: 3px;
-      border-radius: 3px;
-      background: var(--_line);
-    }
-    :where([data-slot="progress"])::after {
-      display: block;
-      inline-size: 45%;
-      block-size: 100%;
-      border-radius: inherit;
-      background: var(--_p);
-      content: "";
-      animation: cropskit-sweep 1s var(--_in-out) infinite alternate;
     }
     :where([data-slot="exits"]) {
       display: flex;
@@ -526,8 +663,12 @@
       [data-slot="links-failed"] > button
     ) {
       flex: 1 1 auto;
-      border-color: var(--_line);
+      background: var(--_muted);
       text-align: center;
+    }
+    :where([data-slot="exits"] > :disabled) {
+      color: var(--_dim);
+      cursor: default;
     }
     :where([data-slot="notice"] > :is(button, a)) {
       flex: none;
@@ -541,15 +682,21 @@
     :where([data-slot="pairing-qr"], [data-slot="qr-placeholder"], [data-slot="receive-qr"]) {
       display: grid;
       flex: none;
-      overflow: hidden;
       place-items: center;
       inline-size: 264px;
       max-inline-size: 100%;
       aspect-ratio: 1;
-      border: 1px solid var(--_line);
       border-radius: calc(1.4 * var(--_r));
       background: #fff;
       forced-color-adjust: none;
+    }
+    /* The one that expires, set apart from the address by its frame. */
+    :where([data-slot="pairing-qr"], [data-slot="qr-placeholder"]) {
+      margin-block: 4px;
+      max-inline-size: calc(100% - 8px);
+      outline: 1.5px solid var(--_edge);
+      outline-offset: 4px;
+      transition: outline-color 200ms var(--_out);
     }
     :where([data-slot="qr-placeholder"]) {
       background: var(--_muted);
@@ -557,6 +704,41 @@
     }
     :where([data-slot="receive-qr"]) {
       inline-size: 196px;
+      border: 1px solid var(--_line);
+    }
+    :where([data-slot="qr-modules"], [data-slot="qr-badge"]) {
+      grid-area: 1 / 1;
+    }
+    :where([data-slot="qr-modules"]) {
+      overflow: hidden;
+      inline-size: 100%;
+      border-radius: inherit;
+      transition: opacity 200ms var(--_out);
+    }
+    /* Smaller than the hole that the code leaves for it. */
+    :where([data-slot="qr-badge"]) {
+      display: grid;
+      place-items: center;
+      inline-size: 14%;
+      aspect-ratio: 1;
+    }
+    :where([data-slot="qr-badge"] > :is([data-slot="wallet-icon"], [data-slot="avatar"])) {
+      inline-size: 100%;
+      block-size: 100%;
+    }
+    :where([data-slot="receive-qr"] > [data-slot="qr-badge"]) {
+      inline-size: 12%;
+    }
+    :where([data-slot="qr-badge"] > [data-icon]) {
+      inline-size: 56px;
+      block-size: 56px;
+      padding: 12px;
+    }
+    :where([data-slot="pairing-qr"]:has(> [data-slot="qr-badge"] > [data-icon])) {
+      outline-color: var(--_ok);
+    }
+    :where([data-slot="qr-modules"]:has(+ [data-slot="qr-badge"] > [data-icon])) {
+      opacity: 0.12;
     }
 
     /* The account. */
@@ -573,30 +755,58 @@
       margin-block-end: 14px;
     }
     :where([data-slot="portrait"] > [data-slot="avatar"]) {
-      inline-size: 80px;
+      inline-size: 64px;
     }
+    :where([data-slot="portrait"] > [data-slot="avatar"]:not(:has(> img))) {
+      border-radius: calc(1.4 * var(--_r));
+    }
+    /* The mark is smaller than what a finger can hit around it. */
     :where([data-slot="network-button"]) {
       position: absolute;
-      inset: auto -22px -12px auto;
-      gap: 0;
+      inset: auto -18px -18px auto;
+      display: grid;
       padding: 0;
-      border: 0;
-      isolation: isolate;
     }
-    /* The pill is smaller than what a finger can hit around it. */
+    :where([data-slot="network-button"] > *) {
+      grid-area: 1 / 1;
+      transition:
+        opacity 160ms var(--_out),
+        transform 160ms var(--_out);
+    }
     :where([data-slot="network-button"])::before {
-      position: absolute;
-      z-index: -1;
-      inset: 7px 0;
-      border: 1px solid var(--_line);
-      border-radius: 15px;
-      background: var(--_paper);
+      grid-area: 1 / 1;
+      inline-size: 24px;
+      block-size: 24px;
+      border-radius: 50%;
+      background: var(--_muted);
+      box-shadow: 0 0 0 2px var(--_paper);
       content: "";
       transition: background-color 120ms var(--_out);
     }
-    :where([data-slot="network-button"] > [data-icon]) {
+    :where([data-slot="network-button"] [data-slot="chain-badge"]) {
+      inline-size: 24px;
+      block-size: 24px;
+    }
+    :where([data-slot="network-button"] [data-slot="chain-logo"]) {
+      inline-size: 16px;
+      block-size: 16px;
+    }
+    :where([data-slot="network-button"] > [data-icon="down"]) {
       inline-size: 14px;
-      color: var(--_dim);
+      block-size: 14px;
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    :where([data-slot="switch-network"]) {
+      gap: 0.3em;
+      color: var(--_warn);
+      font-size: 0.8125rem;
+      font-weight: 400;
+    }
+    :where([data-slot="switch-network"] > span) {
+      font-weight: 550;
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
     :where([data-slot="identity"] > [data-slot="ens"]) {
       max-inline-size: 100%;
@@ -623,6 +833,7 @@
       block-size: 16px;
       transition:
         opacity 160ms var(--_out),
+        filter 160ms var(--_out),
         transform 160ms var(--_out);
     }
     :where([data-slot="copy-icon"] > [data-icon="check"]) {
@@ -633,13 +844,22 @@
       [data-outcome="copied"] > [data-slot="copy-icon"] > [data-icon="copy"]
     ) {
       opacity: 0;
+      filter: blur(2px);
       transform: scale(0.8);
     }
     :where([data-slot="full-address"]) {
-      max-inline-size: 26ch;
+      max-inline-size: 28ch;
+      color: var(--_dim);
       font-size: 0.8125rem;
-      overflow-wrap: anywhere;
       user-select: all;
+    }
+    :where([data-slot="full-address"] > span) {
+      padding-inline: 0.35ch;
+    }
+    /* The ends, which is what the short form shows. */
+    :where([data-slot="full-address"] > span:is(:first-of-type, :last-of-type)) {
+      color: var(--_ink);
+      font-weight: 650;
     }
     :where([data-slot="account-actions"]) {
       display: flex;
@@ -655,9 +875,6 @@
     }
     :where([data-slot="account-actions"] > * > [data-icon]) {
       color: var(--_dim);
-    }
-    :where([data-slot="disconnect"], [data-slot="disconnect"] > [data-icon]) {
-      color: var(--_error);
     }
   }
 
@@ -683,7 +900,18 @@
       background: var(--_muted);
     }
     :where([data-slot="switch"] > [data-slot="progress"]) {
-      inline-size: 32px;
+      inline-size: 18px;
+      block-size: 18px;
+      stroke-width: 10;
+    }
+    :where([data-slot="switch"] > [data-slot="progress"] rect) {
+      rx: 38px;
+    }
+    :where([aria-disabled="true"]) {
+      cursor: default;
+    }
+    :where([aria-disabled="true"]:not([data-waiting])) {
+      opacity: 0.45;
     }
     :where([data-slot="exits"]) {
       align-items: center;
@@ -698,17 +926,36 @@
     }
   }
   :where([data-cropskit][data-notice]) {
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 10px 12px;
-    border: 1px solid color-mix(in srgb, var(--_warn) 35%, var(--_paper));
-    border-radius: calc(1.4 * var(--_r));
-    background: color-mix(in srgb, var(--_warn) 7%, var(--_paper));
-    color: var(--_ink);
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 200ms var(--_out),
+      opacity 200ms var(--_out);
 
-    :where(& > [data-icon]) {
+    &:where([data-notice="folding"]) {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    :where([data-slot="notice-fold"]) {
+      overflow: hidden;
+      min-block-size: 0;
+    }
+    :where([data-slot="notice-body"]) {
+      display: flex;
+      flex-flow: row wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 12px;
+      border: 1px solid color-mix(in srgb, var(--_warn) 35%, var(--_paper));
+      border-radius: calc(1.4 * var(--_r));
+      background: color-mix(in srgb, var(--_warn) 7%, var(--_paper));
+      color: var(--_ink);
+    }
+    :where([data-icon="alert"]) {
       color: var(--_warn);
+    }
+    :where([data-icon="check"]) {
+      color: var(--_ok);
     }
     :where([data-slot="notice-text"]) {
       flex: 999 1 160px;
@@ -717,10 +964,12 @@
       padding: 0;
     }
     /* Fills the row once it no longer fits next to the text. */
-    :where(& > button) {
+    :where([data-slot="notice-body"] > button) {
       flex: 1 0 auto;
       justify-content: center;
       padding: 0 14px;
+    }
+    :where([data-slot="cancel-switch"]) {
       border-color: var(--_control);
       background: var(--_paper);
     }
@@ -736,14 +985,32 @@
     :where([data-cropskit] [data-slot="network-button"]:hover)::before {
       background: var(--_tint);
     }
-    :where([data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]):hover) {
-      border-color: var(--_edge);
+    :where([data-cropskit] [data-slot="network-button"]:hover > [data-slot="chain-badge"]) {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    :where([data-cropskit] [data-slot="network-button"]:hover > [data-icon="down"]) {
+      opacity: 1;
+      transform: none;
+    }
+    :where([data-cropskit] :is([data-slot="onboarding"] a, [data-slot="switch-network"]):hover) {
+      background: none;
+    }
+    :where([data-cropskit] [data-slot="exits"] > :disabled:hover) {
+      background: var(--_muted);
+    }
+    :where([data-cropskit] [aria-disabled="true"]:hover) {
+      background: none;
+    }
+    :where([data-cropskit] [aria-current]:hover) {
+      background: var(--_muted);
     }
     :where([data-cropskit] [data-slot="disconnect"]:hover) {
       background: color-mix(in srgb, var(--_error) 8%, var(--_paper));
+      color: var(--_error);
     }
-    :where([data-cropskit] [data-slot="onboarding"] a:hover) {
-      background: none;
+    :where([data-cropskit] [data-slot="disconnect"]:hover > [data-icon]) {
+      color: inherit;
     }
     :where(
       [data-cropskit] [data-primary]:hover,
@@ -753,18 +1020,62 @@
     }
   }
 
+  /* Red is for the moment someone means it. */
+  :where([data-cropskit] [data-slot="disconnect"]:focus-visible),
+  :where([data-cropskit] [data-slot="disconnect"]:focus-visible > [data-icon]) {
+    color: var(--_error);
+  }
+
   @starting-style {
-    /* A view fades in when it replaces another one. The first one moves with its surface. */
-    :where([data-cropskit]:not([data-starting-style]) [data-slot="view"]) {
+    /*
+     * A screen or a title fades in when it replaces another one. The first ones move with their
+     * surface, and nothing fades for someone who works by keyboard.
+     */
+    :where(
+        [data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"]):not(
+            [data-starting-style],
+            [data-instant]
+          )
+      )
+      :where(
+        [data-slot="view"],
+        [data-slot="title"] > span,
+        [data-outcome] ~ :is(p, [role="alert"])
+      ) {
+      opacity: 0;
+    }
+    :where([data-cropskit][data-slot="connect-button"] > [data-slot="label"]) {
+      opacity: 0;
+      filter: blur(2px);
+    }
+    :where(
+      [data-cropskit] :is([data-slot="notice-icon"], [data-slot="qr-badge"]) > [data-icon="check"]
+    ) {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    :where([data-cropskit][data-notice]) {
+      grid-template-rows: 0fr;
       opacity: 0;
     }
   }
-  @keyframes cropskit-sweep {
+  @keyframes cropskit-pulse {
     from {
-      transform: translateX(-20%);
+      opacity: 0.5;
     }
-    to {
-      transform: translateX(142%);
+  }
+  @keyframes cropskit-trace {
+    from {
+      stroke-dashoffset: 100;
+    }
+  }
+  @keyframes cropskit-shake {
+    25%,
+    75% {
+      transform: translateX(-4px);
+    }
+    50% {
+      transform: translateX(4px);
     }
   }
 
@@ -780,22 +1091,46 @@
   }
 
   @media (forced-colors: active) {
-    :where([data-cropskit] [data-slot="progress"])::after {
-      background: Highlight;
+    :where([data-cropskit] [data-slot="progress"] rect + rect) {
+      stroke: Highlight;
     }
     :where([data-cropskit] [aria-current]) {
       border-color: Highlight;
     }
   }
+  /* Things still fade and change color. Nothing moves, grows, spins or blurs. */
   @media (prefers-reduced-motion: reduce) {
     :where([data-cropskit], [data-cropskit] *),
-    :where([data-cropskit] *)::after,
     :where([data-cropskit] *)::before {
-      animation: none !important;
-      transition: none !important;
+      animation: none;
+      transition:
+        opacity 150ms linear,
+        background-color 150ms linear,
+        color 150ms linear;
     }
-    :where([data-cropskit] :is(button, a):active, button[data-cropskit]:active) {
+    :where([data-cropskit] :is(button, a), button[data-cropskit]):where(:active),
+    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])):where(
+      [data-starting-style],
+      [data-ending-style]
+    ),
+    :where([data-cropskit] [data-slot="copy-icon"] > [data-icon]) {
+      filter: none;
       transform: none;
+    }
+    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])):where(
+      [data-starting-style],
+      [data-ending-style]
+    ) {
+      opacity: 0;
+    }
+    :where([data-cropskit][data-instant]) {
+      transition: none;
+    }
+    @starting-style {
+      :where([data-cropskit] [data-slot="label"], [data-cropskit] [data-icon="check"]) {
+        filter: none;
+        transform: none;
+      }
     }
   }
 }

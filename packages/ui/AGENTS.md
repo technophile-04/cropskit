@@ -37,7 +37,7 @@ Props, all optional:
 - `accountActions`: your own buttons and links in the account.
 - `portalContainer`: where to mount the dialog or popover, `<body>` by default.
 
-`resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo.
+`resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo. The networks most apps start with have their official one built in, gray for a testnet, and any other shows its initial.
 
 ## Theme
 
@@ -46,6 +46,7 @@ These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, 
 - Unset ones fall back to shadcn's (`--primary`, `--radius`, …), then to our defaults. Values are whole CSS colors.
 - To theme one part of a page, set them on an ancestor and pass an element inside it as `portalContainer`.
 - Colors follow the system. `dark` or `light` as a class or `data-theme` on an ancestor decides instead, so an app with only a light theme needs `<html class="light">`.
+- Dialogs, popovers and backdrops share `--cropskit-z-index`, 2147483000 by default, so that they cover sticky headers. Lower it on `:root` if something of yours has to stay on top.
 - All rules are in `@layer cropskit` with zero specificity, so any unlayered rule wins. With Tailwind v4, declare the order first, or its reset wins: `@layer theme, base, cropskit, components, utilities;`
 
 ## DOM contract
@@ -53,8 +54,8 @@ These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, 
 Select these in tests and CSS. Anything else may change.
 
 - `data-cropskit`: on the root of each component and surface.
-- `data-slot`: the part, such as `connect-button`, `connect-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `retry`, `cancel`, `disconnect`.
-- `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialog and switcher.
+- `data-slot`: the part, such as `connect-button`, `connect-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `back`, `close`, `disconnect`.
+- `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialog and switcher. The dialog is also `connected` for a moment, before it closes by itself.
 - `data-view`: what a dialog or popover shows. `data-error-code`: why it failed, an `E_*` code.
 - `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.
 - `data-group` on groups of wallets, and `data-availability` on wallets.

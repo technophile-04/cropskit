@@ -1,6 +1,6 @@
 import { mockWallet, wrongChainWallet } from "@cropskit/testing";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
-import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeEach, describe, expect, onTestFinished, test } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { connect } from "wagmi/actions";
 import { base, mainnet } from "wagmi/chains";
@@ -72,6 +72,10 @@ async function sendForm(connector: ReturnType<typeof mockWallet>) {
   };
 }
 
+/** How strongly a row of the network list shows. */
+const opacityOf = (name: string): string =>
+  getComputedStyle(dialog.getByRole("button", { name }).element()).opacity;
+
 describe("a form on another network than the wallet", () => {
   test("keeps the user's draft while they decline, retry and switch", async () => {
     const wallet = walletOnBase();
@@ -116,6 +120,23 @@ describe("a form on another network than the wallet", () => {
     expectUntouched();
   });
 
+  test("folds away once the wallet has moved, instead of vanishing", async () => {
+    const wallet = walletOnBase();
+    await sendForm(wallet.connector);
+    await settled();
+    const notice = slot("network-switcher");
+    const heights: number[] = [];
+    const watch = new ResizeObserver(() => heights.push(notice.offsetHeight));
+    watch.observe(notice);
+    onTestFinished(() => watch.disconnect());
+    await button("Switch to Ethereum").click();
+    await expect.poll(wallet.asked).toBe(1);
+    wallet.approve();
+    await expect.poll(() => notice.dataset["notice"]).toBe("gone");
+    const full = heights[0] ?? 0;
+    expect(heights.some((height) => height > 2 && height < full - 2)).toBe(true);
+  });
+
   test("stops waiting when the user cancels, and still follows the wallet", async () => {
     const wallet = walletOnBase();
     await sendForm(wallet.connector);
@@ -128,7 +149,7 @@ describe("a form on another network than the wallet", () => {
 
   test("names no network that the app does not know", async () => {
     await sendForm(wrongChainWallet());
-    await expect.element(page.getByText("You’re on an unsupported network")).toBeVisible();
+    await expect.element(page.getByText("Unsupported network", { exact: true })).toBeVisible();
     expect(slot("network-switcher").dataset["networkStatus"]).toBe("unsupported");
     await expectAccessible();
   });
@@ -162,13 +183,44 @@ describe("the network list in the account", () => {
     expectUntouched();
   });
 
+  test("shows a network's own mark whole, square ones included", async () => {
+    await sendForm(walletOnBase().connector);
+    await button(`${ALICE_SHORT} Base`).click();
+    const mark = slot("chain-logo");
+    expect(mark.querySelector("svg")).not.toBeNull();
+    expect(getComputedStyle(mark).borderRadius).toBe("0px");
+  });
+
+  test("sends the wallet one request at a time, however often the user clicks", async () => {
+    const wallet = walletOnBase();
+    await sendForm(wallet.connector);
+    await button(`${ALICE_SHORT} Base`).click();
+    await button("Base. Switch network").click();
+    const row = dialog.getByRole("button", { name: "Ethereum" });
+    await row.click();
+    await expect.element(row).toHaveAttribute("aria-disabled", "true");
+    // As a user would: the row is in reach, and says that it does nothing now.
+    for (const name of ["Ethereum", "Base"])
+      dialog
+        .getByRole("button", { name })
+        .element()
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(wallet.asked()).toBe(1);
+    await settled();
+    expect([opacityOf("Ethereum"), opacityOf("Base")]).toEqual(["1", "0.45"]);
+    await expectAccessible();
+    wallet.decline();
+    await row.click();
+    await expect.poll(wallet.asked).toBe(2);
+  });
+
   test("gets a user off an unsupported network", async () => {
     render(<ConnectButton />, [wrongChainWallet()]);
     await page.getByRole("button", { name: "Connect wallet" }).click();
     await button("Wrong Chain Wallet").click();
-    await button(`${ALICE_SHORT} Wrong network`).click();
+    await button(`${ALICE_SHORT} Unsupported network`).click();
     await expectAccessible();
-    await button("Wrong network. Switch network").click();
+    await button("Unsupported network. Switch network").click();
     await dialog.getByRole("button", { name: "Base" }).click();
     await expect.element(button("Base. Switch network")).toBeVisible();
   });
