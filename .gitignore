@@ -8,3 +8,5 @@ dist/
 .artifacts/
 .tanstack/
 .docs-check/
+.vercel/
+.output/
