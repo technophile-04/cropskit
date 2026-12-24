@@ -1,7 +1,6 @@
 {
   "name": "@cropskit/testing",
   "version": "0.0.0",
-  "private": true,
   "description": "Hostile Wallet and Conformance Suite for testing wallet connections.",
   "license": "MIT",
   "files": [
@@ -25,5 +24,9 @@
   },
   "dependencies": {
     "@cropskit/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@wagmi/core": ">=3",
+    "viem": ">=2"
   }
 }
