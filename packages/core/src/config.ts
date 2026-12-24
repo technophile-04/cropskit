@@ -1,4 +1,5 @@
 /** Node-safe entry: import this from server code and `wagmi` config files. */
+export { orderWallets } from "./discovery.ts";
 export {
   CropsKitError,
   type CropsKitErrorCode,
