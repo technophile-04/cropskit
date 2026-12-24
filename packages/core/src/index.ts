@@ -1,1 +1,1 @@
-export { VERSION } from "./version.ts";
+export * from "./config.ts";
