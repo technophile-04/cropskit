@@ -35,8 +35,8 @@
     "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "@wagmi/core": ">=3",
-    "viem": ">=2",
+    "@wagmi/core": "^3",
+    "viem": "^2",
     "vitest": ">=4"
   },
   "peerDependenciesMeta": {

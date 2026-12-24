@@ -56,7 +56,7 @@
     "@cropskit/core": "workspace:^",
     "@tanstack/react-query": ">=5",
     "react": ">=19",
-    "viem": ">=2",
-    "wagmi": ">=3"
+    "viem": "^2",
+    "wagmi": "^3"
   }
 }

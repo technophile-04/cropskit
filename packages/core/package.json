@@ -75,7 +75,7 @@
     "jsqr": "^1.4.0"
   },
   "peerDependencies": {
-    "@wagmi/core": ">=3",
-    "viem": ">=2"
+    "@wagmi/core": "^3",
+    "viem": "^2"
   }
 }
