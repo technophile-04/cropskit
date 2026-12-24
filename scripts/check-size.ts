@@ -1,5 +1,6 @@
 /**
- * Fails when a package's published JavaScript outgrows its gzip budget.
+ * Fails when an entry point of a package outgrows its gzip budget. Each one is measured by itself,
+ * with everything it pulls in, because that is what an app importing it pays.
  * Usage: node scripts/check-size.ts [repo root]   (needs a fresh build)
  */
 import { readFileSync } from "node:fs";
@@ -7,18 +8,24 @@ import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { rolldown } from "rolldown";
 
+/** What each package's main entry may weigh. */
 const BUDGETS_KB = { core: 5, react: 4, ui: 10 };
+/** What any other entry of those packages may weigh, such as `/config`. */
+const SUBPATH_BUDGET_KB = 3;
 
 type Manifest = { publishConfig: { exports: Record<string, string | { default: string }> } };
 
-/** Minified, tree-shaken gzip size of every JS entry point, with all bare imports left external. */
-async function gzipKb(packageDir: string): Promise<number> {
+/** The package's JavaScript entry points, as pairs of export key and built file. */
+function entriesOf(packageDir: string): (readonly [key: string, file: string])[] {
   const manifest: Manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-  const input = Object.values(manifest.publishConfig.exports)
-    .map((target) => (typeof target === "string" ? target : target.default))
-    .filter((file) => file.endsWith(".js"))
-    .map((file) => join(packageDir, file));
+  return Object.entries(manifest.publishConfig.exports)
+    .map(([key, target]) => [key, typeof target === "string" ? target : target.default] as const)
+    .filter(([, file]) => file.endsWith(".js"))
+    .map(([key, file]) => [key, join(packageDir, file)] as const);
+}
 
+/** Minified, tree-shaken gzip size of one entry point, with all bare imports left external. */
+async function gzipKb(input: string): Promise<number> {
   const bundle = await rolldown({ input, external: /^[^./]/, logLevel: "silent" });
   const { output } = await bundle.generate({ format: "esm", minify: true });
   await bundle.close();
@@ -29,11 +36,19 @@ async function gzipKb(packageDir: string): Promise<number> {
 }
 
 const root = resolve(process.argv[2] ?? ".");
-for (const [name, budget] of Object.entries(BUDGETS_KB)) {
-  const size = await gzipKb(join(root, "packages", name));
+const entries = Object.entries(BUDGETS_KB).flatMap(([name, mainBudget]) =>
+  entriesOf(join(root, "packages", name)).map(([key, file]) => ({
+    specifier: `@cropskit/${name}${key.slice(1)}`,
+    budget: key === "." ? mainBudget : SUBPATH_BUDGET_KB,
+    file,
+  })),
+);
+const sizes = await Promise.all(entries.map(({ file }) => gzipKb(file)));
+for (const [index, { specifier, budget }] of entries.entries()) {
+  const size = sizes[index] ?? Infinity;
   const withinBudget = size < budget;
   console.log(
-    `${withinBudget ? "✓" : "✗"} @cropskit/${name} ${size.toFixed(2)} kB gzip (budget ${budget} kB)`,
+    `${withinBudget ? "✓" : "✗"} ${specifier} ${size.toFixed(2)} kB gzip (budget ${budget} kB)`,
   );
   if (!withinBudget) process.exitCode = 1;
 }

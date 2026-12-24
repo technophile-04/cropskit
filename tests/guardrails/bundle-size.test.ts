@@ -18,7 +18,8 @@ function checkSize(dist: Record<string, Record<string, string>>): { ok: boolean;
     const exports: Record<string, { default: string }> = {};
     for (const [file, source] of Object.entries(sources)) {
       files[`packages/${name}/dist/${file}`] = source;
-      exports[`./${file}`] = { default: `./dist/${file}` };
+      const subpath = file === "index.js" ? "." : `./${file.replace(".js", "")}`;
+      exports[subpath] = { default: `./dist/${file}` };
     }
     files[`packages/${name}/package.json`] = JSON.stringify({ publishConfig: { exports } });
   }
@@ -42,12 +43,31 @@ test.each([
   expect(ok).toBe(false);
 });
 
-test("counts every entry point towards the budget", () => {
+test("gives each entry point a budget of its own", () => {
   const { ok, output } = checkSize({
-    core: { "index.js": moduleOf(3_000), "config.js": moduleOf(3_000) },
+    core: { "index.js": moduleOf(4_000), "config.js": moduleOf(2_000) },
   });
-  expect(output).toMatch(/✗ @cropskit\/core 6\.\d+ kB/);
+  expect(output).toMatch(/✓ @cropskit\/core 4\.\d+ kB gzip \(budget 5 kB\)/);
+  expect(output).toMatch(/✓ @cropskit\/core\/config 2\.\d+ kB gzip \(budget 3 kB\)/);
+  expect(ok).toBe(true);
+});
+
+test("fails when a subpath goes over its budget, whatever the main entry weighs", () => {
+  const { ok, output } = checkSize({ react: { "config.js": moduleOf(3_500) } });
+  expect(output).toContain("✓ @cropskit/react 0.");
+  expect(output).toContain("✗ @cropskit/react/config 3.");
   expect(ok).toBe(false);
+});
+
+test("counts code that entry points share towards each of them", () => {
+  const { output } = checkSize({
+    core: {
+      "index.js": 'export * from "./config.js";',
+      "config.js": moduleOf(2_000),
+    },
+  });
+  expect(output).toMatch(/@cropskit\/core 2\.\d+ kB/);
+  expect(output).toMatch(/@cropskit\/core\/config 2\.\d+ kB/);
 });
 
 test("leaves peers and sibling packages out of the count", () => {
