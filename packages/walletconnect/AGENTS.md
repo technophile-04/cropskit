@@ -87,4 +87,7 @@ Pass errors to `normalizeError` from `@cropskit/core` and show `message` and `re
 
 ## License
 
-This package is MIT. `@walletconnect/universal-provider` is not open source: it is under the WalletConnect Community License, which requires Reown's network and has usage limits. Read its `LICENSE.md` before you ship.
+This package is MIT. `@walletconnect/universal-provider` `^2.21.8` is supported:
+
+- Releases `2.21.9+` use the WalletConnect Community License, which requires Reown's network and carries usage limits; review its `LICENSE.md` before shipping.
+- Teams wanting a pure Apache-2.0 dependency tree can pin the last Apache-2.0 release: `npm install --save-exact @walletconnect/universal-provider@2.21.8` (or `pnpm add --save-exact @walletconnect/universal-provider@2.21.8`).
