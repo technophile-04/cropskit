@@ -1,0 +1,788 @@
+/*
+ * Everything is in one layer and has no specificity, so any rule of your app wins.
+ * Theme it through `--cropskit-*` properties, or let it pick up the ones that shadcn defines.
+ */
+@layer cropskit {
+  :where([data-cropskit]) {
+    color-scheme: light dark;
+    --_bg: var(--cropskit-background, var(--background, light-dark(#f8f9fc, #11131a)));
+    --_fg: var(--cropskit-foreground, var(--foreground, light-dark(#191d2b, #f4f5fb)));
+    --_paper: var(--cropskit-popover, var(--popover, light-dark(#ffffff, #191d27)));
+    --_ink: var(--cropskit-popover-foreground, var(--popover-foreground, var(--_fg)));
+    --_muted: var(--cropskit-muted, var(--muted, light-dark(#f0f2f8, #252a38)));
+    --_dim: var(--cropskit-muted-foreground, var(--muted-foreground, light-dark(#565e73, #b1b9cd)));
+    --_p: var(--cropskit-primary, var(--primary, light-dark(#5044c8, #b5aeff)));
+    --_on: var(--cropskit-primary-foreground, var(--primary-foreground, light-dark(#fff, #171331)));
+    --_line: var(--cropskit-border, var(--border, light-dark(#dce0ea, #343a4c)));
+    --_error: var(--cropskit-destructive, var(--destructive, light-dark(#b4233e, #ff96a7)));
+    --_warn: var(--cropskit-warning, light-dark(#855000, #ffce83));
+    --_ok: var(--cropskit-success, light-dark(#126749, #73ddb4));
+    --_ring: var(--cropskit-ring, var(--ring, var(--_p)));
+    --_r: var(--cropskit-radius, var(--radius, 10px));
+    --_sans: var(
+      --cropskit-font-sans,
+      var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif)
+    );
+    --_mono: var(
+      --cropskit-font-mono,
+      var(--font-mono, ui-monospace, "SFMono-Regular", Consolas, monospace)
+    );
+    --_shadow: var(
+      --cropskit-shadow,
+      0 18px 44px -14px light-dark(#19204630, #0009),
+      0 3px 8px light-dark(#16193109, #0003)
+    );
+    --_scrim: var(--cropskit-backdrop, light-dark(#10152852, #03050a99));
+    --_tint: color-mix(in srgb, var(--_p) 9%, var(--_paper));
+    --_edge: color-mix(in srgb, var(--_p) 30%, var(--_paper));
+    --_control: color-mix(in srgb, var(--_dim) 74%, var(--_paper));
+    --_outer: min(24px, calc(2 * var(--_r)));
+    --_out: var(--cropskit-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    --_in-out: var(--cropskit-ease-in-out, cubic-bezier(0.77, 0, 0.175, 1));
+    --_drawer: var(--cropskit-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
+    box-sizing: border-box;
+    color: var(--_fg);
+    font: 400 0.875rem / 1.25rem var(--_sans);
+    text-align: start;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(
+    .dark [data-cropskit],
+    [data-theme="dark"] [data-cropskit],
+    [data-cropskit][data-theme="dark"]
+  ) {
+    color-scheme: dark;
+  }
+  :where(
+    .light [data-cropskit],
+    [data-theme="light"] [data-cropskit],
+    [data-cropskit][data-theme="light"]
+  ) {
+    color-scheme: light;
+  }
+  :where(.light .dark [data-cropskit], [data-theme="light"] [data-theme="dark"] [data-cropskit]) {
+    color-scheme: dark;
+  }
+  :where([data-cropskit] [data-cropskit]) {
+    color: inherit;
+  }
+
+  /* Elements, before anything knows its slot. */
+  :where([data-cropskit]) {
+    :where(*),
+    :where(*)::before,
+    :where(*)::after {
+      box-sizing: border-box;
+    }
+    :where(p, h2) {
+      margin: 0;
+      font: inherit;
+    }
+    :where(img, svg) {
+      display: block;
+      inline-size: 100%;
+      block-size: 100%;
+    }
+    :where(svg[data-icon]) {
+      flex: none;
+      inline-size: 18px;
+      block-size: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+  :where([data-cropskit] :is(button, a), button[data-cropskit]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin: 0;
+    padding: 0 14px;
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: var(--_r);
+    background: none;
+    color: inherit;
+    font: 550 0.875rem / 1.25rem var(--_sans);
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      background-color 120ms var(--_out),
+      border-color 120ms var(--_out),
+      transform 120ms var(--_out);
+  }
+  :where([data-cropskit] :is(button, a):active, button[data-cropskit]:active) {
+    transform: scale(0.97);
+  }
+  :where([data-cropskit]:focus-visible, [data-cropskit] :focus-visible) {
+    outline: 2px solid var(--_ring);
+    outline-offset: 2px;
+  }
+  /* A title only takes the focus so that screen readers start there. */
+  :where([data-cropskit][tabindex="-1"], [data-cropskit] [tabindex="-1"]):where(:focus) {
+    outline: none;
+  }
+
+  /* The button in the page. */
+  :where([data-cropskit][data-slot="connect-button"]) {
+    min-inline-size: 160px;
+    border-color: var(--_line);
+    background: var(--_paper);
+    color: var(--_ink);
+    white-space: nowrap;
+
+    &:where([data-state="disconnected"]) {
+      border-color: transparent;
+      background: var(--_p);
+      color: var(--_on);
+    }
+    &:where([data-state="connected"], [data-state="unsupported-chain"]) {
+      padding: 0 10px 0 8px;
+    }
+    &:where([data-state="loading"]) {
+      background: var(--_muted);
+      cursor: default;
+      transform: none;
+    }
+    :where([data-slot="avatar"]) {
+      inline-size: 28px;
+    }
+    :where([data-slot="ens"]) {
+      overflow: hidden;
+      max-inline-size: 18ch;
+      text-overflow: ellipsis;
+    }
+    :where([data-slot="chain-badge"]) {
+      margin-inline-start: auto;
+    }
+  }
+
+  :where([data-cropskit]) {
+    :where([data-slot="skeleton"]) {
+      inline-size: 88px;
+      block-size: 8px;
+      border-radius: calc(0.7 * var(--_r));
+      background: var(--_line);
+    }
+    :where([data-slot="avatar"]) {
+      display: block;
+      flex: none;
+      overflow: hidden;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--_muted);
+    }
+    :where([data-slot="avatar"] img) {
+      object-fit: cover;
+    }
+    :where([data-slot="fingerprint"], [data-slot="full-address"], [role="timer"]) {
+      font-family: var(--_mono);
+      font-variant-numeric: tabular-nums slashed-zero;
+      unicode-bidi: isolate;
+    }
+    :where([data-slot="chain-badge"]) {
+      display: grid;
+      flex: none;
+      place-items: center;
+      inline-size: 22px;
+      block-size: 22px;
+      border-radius: 50%;
+    }
+    :where([data-slot="chain-badge"]:has(> [data-icon="alert"])) {
+      background: color-mix(in srgb, var(--_warn) 14%, var(--_paper));
+      color: var(--_warn);
+    }
+    :where([data-slot="chain-badge"] > [data-icon]) {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+    :where([data-slot="chain-logo"]) {
+      display: grid;
+      flex: none;
+      overflow: hidden;
+      place-items: center;
+      inline-size: 20px;
+      block-size: 20px;
+      border-radius: 50%;
+      background: var(--_muted);
+      color: var(--_ink);
+      font: 650 0.6875rem / 1 var(--_sans);
+    }
+  }
+
+  /* Surfaces: a centered dialog, a popover next to its button, or a sheet on small screens. */
+  :where([data-cropskit][data-slot="backdrop"]) {
+    position: fixed;
+    inset: 0;
+    background: var(--_scrim);
+    transition: opacity 160ms var(--_out);
+
+    &:where([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+    }
+  }
+  :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--_line);
+    border-radius: var(--_outer);
+    background: var(--_paper);
+    box-shadow: var(--_shadow);
+    color: var(--_ink);
+    transition:
+      opacity 180ms var(--_out),
+      transform 180ms var(--_out);
+
+    &:where([data-starting-style], [data-ending-style]) {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    &:where([data-ending-style]) {
+      transition-duration: 120ms;
+    }
+  }
+  :where([data-cropskit][data-slot="connect-modal"]) {
+    position: fixed;
+    inset: 0;
+    inline-size: min(408px, calc(100% - 32px));
+    block-size: fit-content;
+    max-block-size: calc(100dvh - 32px);
+    margin: auto;
+  }
+  :where([data-cropskit][data-slot="account-popover"]) {
+    inline-size: min(344px, var(--available-width, 100vw));
+    max-block-size: var(--available-height, 100dvh);
+    transform-origin: var(--transform-origin);
+  }
+  @media (max-width: 479.98px) {
+    :where([data-cropskit][data-slot="account-positioner"]) {
+      /* Base UI places it next to the button through the element's own style. */
+      position: fixed !important;
+      inset: auto 0 0 !important;
+      inline-size: 100% !important;
+      transform: none !important;
+    }
+    :where([data-cropskit]:is([data-slot="connect-modal"], [data-slot="account-popover"])) {
+      inset: auto 0 0;
+      inline-size: 100%;
+      max-block-size: calc(100dvh - 24px);
+      margin: 0;
+      padding-block-end: env(safe-area-inset-bottom);
+      border-width: 1px 0 0;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+      transition:
+        opacity 280ms var(--_drawer),
+        transform 280ms var(--_drawer);
+
+      &:where([data-starting-style], [data-ending-style]) {
+        opacity: 1;
+        transform: translateY(100%);
+      }
+      &:where([data-ending-style]) {
+        transition-duration: 200ms;
+      }
+    }
+  }
+  /* Opened by keyboard, which people do often and fast. */
+  :where([data-cropskit][data-instant]) {
+    transition: none;
+  }
+
+  :where([data-cropskit]) {
+    :where([data-slot="header"]) {
+      display: flex;
+      flex: none;
+      align-items: center;
+      padding: 10px 10px 6px 20px;
+    }
+    :where([data-slot="header"]:has([data-slot="back"])) {
+      padding-inline-start: 10px;
+    }
+    :where([data-slot="title"]) {
+      flex: 1;
+      min-inline-size: 0;
+      font-size: 1.125rem;
+      font-weight: 650;
+      line-height: 1.5rem;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+    :where([data-slot="back"], [data-slot="close"]) {
+      flex: none;
+      padding: 0;
+      color: var(--_dim);
+    }
+    :where([data-slot="scroller"]) {
+      overflow: hidden auto;
+      min-block-size: 0;
+      overscroll-behavior: contain;
+    }
+    :where([data-slot="frame"]) {
+      overflow: clip;
+      transition: height 200ms var(--_in-out);
+    }
+    :where([data-slot="view"]) {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 6px 20px 20px;
+      transition: opacity 180ms var(--_out);
+    }
+    :where([data-cropskit][data-slot="account-popover"] [data-slot="view"]) {
+      gap: 12px;
+      padding: 4px 12px 12px;
+    }
+
+    /* The picker. */
+    :where([data-slot="wallet-group"], [data-slot="group-options"]) {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    :where([data-slot="group-heading"]) {
+      color: var(--_dim);
+      font-size: 0.8125rem;
+      font-weight: 550;
+      line-height: 1.125rem;
+    }
+    :where([data-slot="wallet-option"], [data-slot="pairing-option"]) {
+      justify-content: flex-start;
+      gap: 12px;
+      inline-size: 100%;
+      min-block-size: 56px;
+      padding: 0 12px;
+      border-color: var(--_line);
+    }
+    :where([data-slot="wallet-option"], [data-slot="pairing-option"]) :where([data-icon="next"]) {
+      inline-size: 16px;
+      color: var(--_dim);
+    }
+    :where([data-slot="wallet-icon"]) {
+      display: grid;
+      flex: none;
+      overflow: hidden;
+      place-items: center;
+      inline-size: 32px;
+      block-size: 32px;
+      border-radius: calc(0.8 * var(--_r));
+      background: var(--_muted);
+      font-weight: 650;
+    }
+    :where([data-slot="wallet-name"]) {
+      flex: 1;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    :where([data-slot="wallet-hint"]) {
+      color: var(--_dim);
+      font-size: 0.8125rem;
+      font-weight: 400;
+    }
+    :where([data-slot="recent"]) {
+      padding: 2px 8px;
+      border-radius: calc(0.7 * var(--_r));
+      background: var(--_muted);
+      color: var(--_dim);
+      font-size: 0.75rem;
+      line-height: 1rem;
+    }
+    :where([data-slot="mobile-links"]) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 4px;
+    }
+    :where([data-slot="mobile-links"] [data-slot="mobile-link"]) {
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 2px;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      text-align: center;
+    }
+    :where([data-slot="mobile-links"] [data-slot="wallet-icon"]) {
+      inline-size: 44px;
+      block-size: 44px;
+    }
+    :where([data-slot="mobile-links"] [data-slot="wallet-name"]) {
+      flex: none;
+      max-inline-size: 100%;
+    }
+    :where([data-availability="preparing"]) {
+      color: var(--_dim);
+      cursor: progress;
+    }
+    :where([data-availability="preparing"] [data-slot="wallet-icon"]) {
+      opacity: 0.5;
+    }
+    :where([data-slot="onboarding"], [data-slot="links-failed"]) {
+      color: var(--_dim);
+      font-size: 0.8125rem;
+    }
+    :where([data-slot="onboarding"] a) {
+      gap: 4px;
+      padding: 0 2px;
+      color: var(--_ink);
+      font-size: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    :where([data-slot="onboarding"] [data-icon]) {
+      inline-size: 14px;
+    }
+    :where([data-slot="empty"]) {
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+      padding: 20px 12px;
+      border-radius: calc(1.4 * var(--_r));
+      background: var(--_muted);
+      color: var(--_dim);
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    /* A message about one wallet, a code, or an address. */
+    :where([data-slot="notice"]) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding-block-start: 8px;
+      text-align: center;
+    }
+    :where([data-slot="notice-icon"], [data-slot="notice-icon"] > [data-slot="wallet-icon"]) {
+      display: grid;
+      place-items: center;
+      inline-size: 64px;
+      block-size: 64px;
+      border-radius: calc(1.4 * var(--_r));
+      font-size: 1.5rem;
+    }
+    :where([data-slot="notice-icon"]:has(> [data-icon])) {
+      background: var(--_muted);
+    }
+    :where([data-slot="notice-icon"] > [data-icon]) {
+      inline-size: 28px;
+      block-size: 28px;
+    }
+    :where([data-slot="status"]) {
+      color: var(--_ink);
+      font-weight: 550;
+      text-wrap: balance;
+    }
+    :where([data-slot="remediation"], [data-slot="expiry"], [data-slot="balance"]) {
+      color: var(--_dim);
+      font-size: 0.8125rem;
+      line-height: 1.1875rem;
+      overflow-wrap: anywhere;
+    }
+    :where([data-slot="progress"]) {
+      display: block;
+      flex: none;
+      overflow: hidden;
+      inline-size: 88px;
+      block-size: 3px;
+      border-radius: 3px;
+      background: var(--_line);
+    }
+    :where([data-slot="progress"])::after {
+      display: block;
+      inline-size: 45%;
+      block-size: 100%;
+      border-radius: inherit;
+      background: var(--_p);
+      content: "";
+      animation: cropskit-sweep 1s var(--_in-out) infinite alternate;
+    }
+    :where([data-slot="exits"]) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      inline-size: 100%;
+    }
+    :where(
+      [data-slot="notice"] > :is(button, a),
+      [data-slot="exits"] > button,
+      [data-slot="links-failed"] > button
+    ) {
+      flex: 1 1 auto;
+      border-color: var(--_line);
+      text-align: center;
+    }
+    :where([data-slot="notice"] > :is(button, a)) {
+      flex: none;
+      inline-size: 100%;
+    }
+    :where([data-primary]) {
+      border-color: transparent;
+      background: var(--_p);
+      color: var(--_on);
+    }
+    :where([data-slot="pairing-qr"], [data-slot="qr-placeholder"], [data-slot="receive-qr"]) {
+      display: grid;
+      flex: none;
+      overflow: hidden;
+      place-items: center;
+      inline-size: 264px;
+      max-inline-size: 100%;
+      aspect-ratio: 1;
+      border: 1px solid var(--_line);
+      border-radius: calc(1.4 * var(--_r));
+      background: #fff;
+      forced-color-adjust: none;
+    }
+    :where([data-slot="qr-placeholder"]) {
+      background: var(--_muted);
+      color: var(--_dim);
+    }
+    :where([data-slot="receive-qr"]) {
+      inline-size: 196px;
+    }
+
+    /* The account. */
+    :where([data-slot="identity"]) {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding-block-end: 4px;
+      text-align: center;
+    }
+    :where([data-slot="portrait"]) {
+      position: relative;
+      margin-block-end: 14px;
+    }
+    :where([data-slot="portrait"] > [data-slot="avatar"]) {
+      inline-size: 80px;
+    }
+    :where([data-slot="network-button"]) {
+      position: absolute;
+      inset: auto -22px -12px auto;
+      gap: 0;
+      padding: 0;
+      border: 0;
+      isolation: isolate;
+    }
+    /* The pill is smaller than what a finger can hit around it. */
+    :where([data-slot="network-button"])::before {
+      position: absolute;
+      z-index: -1;
+      inset: 7px 0;
+      border: 1px solid var(--_line);
+      border-radius: 15px;
+      background: var(--_paper);
+      content: "";
+      transition: background-color 120ms var(--_out);
+    }
+    :where([data-slot="network-button"] > [data-icon]) {
+      inline-size: 14px;
+      color: var(--_dim);
+    }
+    :where([data-slot="identity"] > [data-slot="ens"]) {
+      max-inline-size: 100%;
+      padding-inline: 8px;
+      font-size: 1.25rem;
+      font-weight: 650;
+      line-height: 1.625rem;
+      letter-spacing: -0.02em;
+      overflow-wrap: anywhere;
+    }
+    :where([data-slot="copy-address"]) {
+      font-weight: 500;
+    }
+    :where([data-slot="identity"] > [data-slot="copy-address"]) {
+      color: var(--_dim);
+    }
+    :where([data-slot="copy-icon"]) {
+      display: grid;
+      flex: none;
+    }
+    :where([data-slot="copy-icon"] > [data-icon]) {
+      grid-area: 1 / 1;
+      inline-size: 16px;
+      block-size: 16px;
+      transition:
+        opacity 160ms var(--_out),
+        transform 160ms var(--_out);
+    }
+    :where([data-slot="copy-icon"] > [data-icon="check"]) {
+      color: var(--_ok);
+    }
+    :where(
+      :not([data-outcome="copied"]) > [data-slot="copy-icon"] > [data-icon="check"],
+      [data-outcome="copied"] > [data-slot="copy-icon"] > [data-icon="copy"]
+    ) {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    :where([data-slot="full-address"]) {
+      max-inline-size: 26ch;
+      font-size: 0.8125rem;
+      overflow-wrap: anywhere;
+      user-select: all;
+    }
+    :where([data-slot="account-actions"]) {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-block-start: 8px;
+      border-block-start: 1px solid var(--_line);
+    }
+    :where([data-slot="account-actions"] > :is(button, a)) {
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 0 10px;
+    }
+    :where([data-slot="account-actions"] > * > [data-icon]) {
+      color: var(--_dim);
+    }
+    :where([data-slot="disconnect"], [data-slot="disconnect"] > [data-icon]) {
+      color: var(--_error);
+    }
+  }
+
+  /* Networks: a list, or a notice next to a form. */
+  :where([data-cropskit][data-slot="network-switcher"]) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    :where([data-slot="switch"]) {
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 0 10px;
+    }
+    :where([data-slot="switch"] > [data-slot="chain-logo"]) {
+      inline-size: 24px;
+      block-size: 24px;
+    }
+    :where([data-slot="chain-name"]) {
+      flex: 1;
+    }
+    :where([aria-current]) {
+      background: var(--_muted);
+    }
+    :where([data-slot="switch"] > [data-slot="progress"]) {
+      inline-size: 32px;
+    }
+    :where([data-slot="exits"]) {
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0 0 10px;
+    }
+    :where([data-slot="exits"] > button) {
+      flex: none;
+    }
+    :where([role="alert"]) {
+      padding: 8px 10px 0;
+    }
+  }
+  :where([data-cropskit][data-notice]) {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--_warn) 35%, var(--_paper));
+    border-radius: calc(1.4 * var(--_r));
+    background: color-mix(in srgb, var(--_warn) 7%, var(--_paper));
+    color: var(--_ink);
+
+    :where(& > [data-icon]) {
+      color: var(--_warn);
+    }
+    :where([data-slot="notice-text"]) {
+      flex: 1 1 160px;
+    }
+    :where([role="alert"]) {
+      padding: 0;
+    }
+    :where(& > button) {
+      justify-content: center;
+      padding: 0 14px;
+      border-color: var(--_control);
+      background: var(--_paper);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      [data-cropskit] :is(button, a):not([data-slot="network-button"]):hover,
+      [data-cropskit][data-slot="connect-button"]:enabled:hover
+    ) {
+      background: var(--_tint);
+    }
+    :where([data-cropskit] [data-slot="network-button"]:hover)::before {
+      background: var(--_tint);
+    }
+    :where([data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]):hover) {
+      border-color: var(--_edge);
+    }
+    :where([data-cropskit] [data-slot="disconnect"]:hover) {
+      background: color-mix(in srgb, var(--_error) 8%, var(--_paper));
+    }
+    :where([data-cropskit] [data-slot="onboarding"] a:hover) {
+      background: none;
+    }
+    :where(
+      [data-cropskit] [data-primary]:hover,
+      [data-cropskit][data-slot="connect-button"][data-state="disconnected"]:hover
+    ) {
+      background: color-mix(in srgb, var(--_on) 7%, var(--_p));
+    }
+  }
+
+  @starting-style {
+    /* A view fades in when it replaces another one. The first one moves with its surface. */
+    :where([data-cropskit]:not([data-starting-style]) [data-slot="view"]) {
+      opacity: 0;
+    }
+  }
+  @keyframes cropskit-sweep {
+    from {
+      transform: translateX(-20%);
+    }
+    to {
+      transform: translateX(142%);
+    }
+  }
+
+  :where([data-cropskit] [data-visually-hidden], [data-cropskit][data-visually-hidden]) {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (forced-colors: active) {
+    :where([data-cropskit] [data-slot="progress"])::after {
+      background: Highlight;
+    }
+    :where([data-cropskit] [aria-current]) {
+      border-color: Highlight;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-cropskit], [data-cropskit] *),
+    :where([data-cropskit] *)::after,
+    :where([data-cropskit] *)::before {
+      animation: none !important;
+      transition: none !important;
+    }
+    :where([data-cropskit] :is(button, a):active, button[data-cropskit]:active) {
+      transform: none;
+    }
+  }
+}

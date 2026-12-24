@@ -1,0 +1,279 @@
+import { Popover } from "@base-ui/react/popover";
+import type { WalletState } from "@cropskit/core";
+import { useDisconnectWallet, useWallet } from "@cropskit/react";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { formatUnits } from "viem";
+import { useBalance } from "wagmi";
+import { ChainBadge } from "./chain-logo.tsx";
+import { CopyButton } from "./copy-button.tsx";
+import { Icon } from "./icon.tsx";
+import { Avatar, type Identity, type IdentityOptions, shorten, useIdentity } from "./identity.tsx";
+import { NetworkList } from "./network-switcher.tsx";
+import { QrCode } from "./qr-code.tsx";
+import { Panel, type PortalContainer } from "./surface.tsx";
+
+export type AccountOptions = IdentityOptions & {
+  /** Reads the balance through your `wagmi` transport while the account is open. Off by default. */
+  showBalance?: boolean | undefined;
+  /** Buttons and links of your own, below ours. */
+  accountActions?: ReactNode;
+  /** Where to mount the popover. Defaults to `<body>`. */
+  portalContainer?: PortalContainer | undefined;
+};
+
+export type AccountPopoverProps = AccountOptions & {
+  /** The button that opens it. */
+  children: ReactElement;
+};
+
+/** The connected account, opened by a button of your own. Renders nothing while disconnected. */
+export function AccountPopover({ children, ...options }: AccountPopoverProps): ReactNode {
+  const wallet = useWallet();
+  const identity = useIdentity("address" in wallet ? wallet.address : undefined, options);
+  if (!("address" in wallet)) return null;
+  return (
+    <AccountSurface trigger={children} wallet={wallet} identity={identity} options={options} />
+  );
+}
+
+type ConnectedWallet = Extract<WalletState, { address: unknown }>;
+type View = "account" | "receive" | "network";
+type Account = { wallet: ConnectedWallet; identity: Identity };
+
+type AccountSurfaceProps = {
+  trigger: ReactElement;
+  wallet: WalletState;
+  identity: Identity;
+  options: AccountOptions;
+  /** The user pressed the trigger without having an account to show. */
+  onConnect?: (() => void) | undefined;
+};
+
+/** Keeps its trigger in place, whatever the wallet does, so that the focus has somewhere to return. */
+export function AccountSurface(props: AccountSurfaceProps): ReactNode {
+  const { trigger, wallet, identity, options, onConnect } = props;
+  const [wantsOpen, setWantsOpen] = useState(false);
+  const [{ view, last }, setPlace] = useState<{ view: View; last?: View }>({ view: "account" });
+  const [isCopyRefused, setIsCopyRefused] = useState(false);
+  const goTo = (next: View): void => {
+    setIsCopyRefused(false);
+    setPlace({ view: next, last: view });
+  };
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const isSheet = useIsNarrow();
+
+  const isConnected = "address" in wallet;
+  if (wantsOpen && !isConnected) setWantsOpen(false);
+  const isOpen = wantsOpen && isConnected;
+
+  /** Kept while the popover closes after a disconnect, when there is no account anymore. */
+  const [shown, setShown] = useState<Account>();
+  if (isOpen && (shown?.wallet !== wallet || shown.identity !== identity))
+    setShown({ wallet, identity });
+  const account = isOpen ? { wallet, identity } : shown;
+
+  const onOpenChange = (next: boolean): void => {
+    if (next && !isConnected) onConnect?.();
+    else {
+      setWantsOpen(next);
+      if (next) setPlace({ view: "account" });
+    }
+  };
+  return (
+    <Popover.Root open={isOpen} onOpenChange={onOpenChange} modal={isSheet}>
+      <Popover.Trigger render={trigger} />
+      <Popover.Portal container={options.portalContainer}>
+        {isSheet && <Popover.Backdrop data-cropskit="" data-slot="backdrop" />}
+        <Popover.Positioner
+          data-cropskit=""
+          data-slot="account-positioner"
+          align="end"
+          sideOffset={8}
+          collisionPadding={12}
+        >
+          <Popover.Popup
+            data-cropskit=""
+            data-slot="account-popover"
+            data-state={isOpen ? "open" : "closed"}
+            data-view={view}
+            initialFocus={titleRef}
+          >
+            <Panel
+              kit={Popover}
+              title={TITLES[view]}
+              titleRef={titleRef}
+              view={view}
+              onBack={view === "account" ? undefined : () => goTo("account")}
+            >
+              {account && (
+                <AccountViews
+                  view={view}
+                  last={last}
+                  onView={goTo}
+                  isCopyRefused={isCopyRefused}
+                  onCopyRefused={() => {
+                    goTo("receive");
+                    setIsCopyRefused(true);
+                  }}
+                  account={account}
+                  options={options}
+                />
+              )}
+            </Panel>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+const TITLES: Record<View, string> = {
+  account: "Account",
+  receive: "Receive",
+  network: "Switch network",
+};
+
+/** Matches the media query that turns surfaces into sheets in `styles.css`. */
+const NARROW = "(max-width: 479.98px)";
+const watchWidth = (onChange: () => void): (() => void) => {
+  const query = matchMedia(NARROW);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const useIsNarrow = (): boolean =>
+  useSyncExternalStore(
+    watchWidth,
+    () => matchMedia(NARROW).matches,
+    () => false,
+  );
+
+type ViewsProps = {
+  view: View;
+  /** The view that the user came back from. Its button takes the focus. */
+  last: View | undefined;
+  onView: (view: View) => void;
+  /** The browser refused to copy the address. */
+  isCopyRefused: boolean;
+  onCopyRefused: () => void;
+  account: Account;
+  options: AccountOptions;
+};
+
+function AccountViews(props: ViewsProps): ReactNode {
+  const { view, onView, account, isCopyRefused } = props;
+  if (view === "network")
+    return <NetworkList wallet={account.wallet} onSwitched={() => onView("account")} />;
+  if (view === "receive")
+    return <Receive address={account.wallet.address} isSelected={isCopyRefused} />;
+  return <Overview {...props} />;
+}
+
+function Overview({ last, onView, onCopyRefused, account, options }: ViewsProps): ReactNode {
+  const { wallet, identity } = account;
+  const { address } = wallet;
+  const chain = wallet.status === "connected" ? wallet.chain : undefined;
+  const disconnect = useDisconnectWallet();
+  const explorer = chain?.blockExplorers?.default.url;
+  const returnFrom = (view: View) => (last === view ? "" : undefined);
+  return (
+    <>
+      <div data-slot="identity">
+        <div data-slot="portrait">
+          <Avatar address={address} src={identity.avatar} />
+          <button
+            type="button"
+            data-slot="network-button"
+            data-return={returnFrom("network")}
+            aria-label={`${chain?.name ?? "Wrong network"}. Switch network`}
+            onClick={() => onView("network")}
+          >
+            <ChainBadge chain={chain} />
+            <Icon name="down" />
+          </button>
+        </div>
+        {identity.name !== undefined && <p data-slot="ens">{identity.name}</p>}
+        <CopyButton
+          slot="copy-address"
+          text={address}
+          announcement="Address copied"
+          onRefused={onCopyRefused}
+        >
+          <span data-visually-hidden="">Copy address </span>
+          <span data-slot="fingerprint">{shorten(address, "····")}</span>
+        </CopyButton>
+        {options.showBalance && <Balance address={address} chainId={chain?.id} />}
+      </div>
+      <div data-slot="account-actions">
+        <button
+          type="button"
+          data-slot="receive"
+          data-return={returnFrom("receive")}
+          onClick={() => onView("receive")}
+        >
+          <Icon name="qr" />
+          Receive address
+        </button>
+        {explorer !== undefined && (
+          <a
+            data-slot="explorer"
+            href={`${explorer.replace(/\/$/, "")}/address/${address}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Icon name="external" />
+            View on explorer
+          </a>
+        )}
+        {options.accountActions}
+        <button type="button" data-slot="disconnect" onClick={() => void disconnect()}>
+          <Icon name="leave" />
+          Disconnect
+        </button>
+      </div>
+    </>
+  );
+}
+
+type BalanceProps = { address: `0x${string}`; chainId: number | undefined };
+
+function Balance({ address, chainId }: BalanceProps): ReactNode {
+  const { data, isError } = useBalance({
+    address,
+    chainId,
+    query: { enabled: chainId !== undefined },
+  });
+  if (chainId === undefined) return null;
+  const amount = data && Number(formatUnits(data.value, data.decimals));
+  return (
+    <p data-slot="balance">
+      {amount !== undefined &&
+        `${amount.toLocaleString(undefined, { maximumSignificantDigits: 5 })} ${data?.symbol}`}
+      {amount === undefined && (isError ? "Balance unavailable" : "Loading balance…")}
+    </p>
+  );
+}
+
+function Receive({ address, isSelected }: { address: string; isSelected: boolean }): ReactNode {
+  const textRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (isSelected && textRef.current) getSelection()?.selectAllChildren(textRef.current);
+  }, [isSelected]);
+  return (
+    <div data-slot="notice">
+      <QrCode slot="receive-qr" label="QR code of your address" text={address} />
+      <p ref={textRef} data-slot="full-address">
+        {address}
+      </p>
+      <CopyButton slot="copy-address" text={address} announcement="Address copied">
+        {isSelected ? "Copy selected address" : "Copy address"}
+      </CopyButton>
+    </div>
+  );
+}

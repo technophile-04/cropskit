@@ -30,6 +30,7 @@ test.each(["check:pack", "check:size", "test:tarball", "verify"])(
 
 test("verify runs every check the standalone scripts run", () => {
   const verified = commandsOf("verify");
-  for (const name of ["check", "check:react", "test", "check:pack", "check:size", "test:tarball"])
+  const standalone = "check check:react test test:ui check:pack check:size test:tarball".split(" ");
+  for (const name of standalone)
     expect(verified, name).toEqual(expect.arrayContaining(commandsOf(name)));
 });

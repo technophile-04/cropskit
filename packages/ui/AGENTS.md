@@ -1,0 +1,62 @@
+# @cropskit/ui
+
+Wallet UI for React 19, `wagmi` v3 and Base UI. Set up the `wagmi` config and providers as `@cropskit/react` describes.
+
+```tsx
+import "@cropskit/ui/styles.css";
+import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { rainbow } from "@cropskit/walletconnect/catalog";
+import { mainnet } from "wagmi/chains";
+
+export function Header() {
+  return <ConnectButton mobileWallets={[rainbow]} resolveEns showBalance />;
+}
+
+export function SendForm() {
+  return (
+    <form>
+      <NetworkSwitcher chainId={mainnet.id} />
+      <input name="amount" />
+    </form>
+  );
+}
+```
+
+## Components
+
+- `<ConnectButton />`: connects, then shows the account.
+- `<ConnectModal>` and `<AccountPopover>`: the same surfaces, opened by the button you pass as `children`. The popover renders nothing while disconnected.
+- `<NetworkSwitcher chainId />`: a notice while the wallet is on another network than `chainId`. Without `chainId`, a list of the config's networks. Put it next to a form, never in its place.
+- `<Blockie address />`: the usual picture of an address. Size it from outside.
+
+Props, all optional:
+
+- `mobileWallets`: apps to open from a phone. Needs a connector that pairs, such as `walletConnectWallet`.
+- `ensName`, `ensAvatar`: identity you already verified. `resolveEns` looks it up through the config's Ethereum transport, and shows a name only if it points back at the address.
+- `showBalance`: reads the balance while the account is open.
+- `accountActions`: your own buttons and links in the account.
+- `portalContainer`: where to mount the dialog or popover, `<body>` by default.
+
+`resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo.
+
+## Theme
+
+These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, `--cropskit-radius`. The others are `--cropskit-` plus `background`, `foreground`, `popover`, `popover-foreground`, `muted`, `muted-foreground`, `border`, `ring`, `destructive`, `warning`, `success`, `backdrop`, `shadow`, `font-sans`, `font-mono`, `ease-out`, `ease-in-out`, `ease-drawer`.
+
+- Unset ones fall back to shadcn's (`--primary`, `--radius`, …), then to our defaults. Values are whole CSS colors.
+- To theme one part of a page, set them on an ancestor and pass an element inside it as `portalContainer`.
+- Colors follow the system. `dark` or `light` as a class or `data-theme` on an ancestor decides instead, so an app with only a light theme needs `<html class="light">`.
+- All rules are in `@layer cropskit` with zero specificity, so any unlayered rule wins. With Tailwind v4, declare the order first, or its reset wins: `@layer theme, base, cropskit, components, utilities;`
+
+## DOM contract
+
+Select these in tests and CSS. Anything else may change.
+
+- `data-cropskit`: on the root of each component and surface.
+- `data-slot`: the part, such as `connect-button`, `connect-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `retry`, `cancel`, `disconnect`.
+- `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialog and switcher.
+- `data-view`: what a dialog or popover shows. `data-error-code`: why it failed, an `E_*` code.
+- `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.
+- `data-group` on groups of wallets, and `data-availability` on wallets.
+
+It works under `style-src 'self'`. Blocks to copy and edit instead are in the project's shadcn registry; they use the same hooks and slots.

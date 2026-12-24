@@ -1,4 +1,6 @@
+import { globSync } from "node:fs";
 import { defineConfig } from "vite-plus";
+import { playwright } from "vite-plus/test/browser-playwright";
 
 export default defineConfig({
   fmt: {
@@ -14,6 +16,7 @@ export default defineConfig({
       // Its autofix empties `export {}` package shells, which then fail `no-empty-file`.
       "unicorn/require-module-specifiers": "off",
       "import/no-cycle": "error",
+      "import/no-unassigned-import": ["error", { allow: ["**/*.css"] }],
     },
     overrides: [
       {
@@ -33,7 +36,28 @@ export default defineConfig({
   },
   test: {
     projects: [
-      { test: { name: "unit", include: ["packages/*/test/**/*.test.{ts,tsx}"] } },
+      {
+        test: {
+          name: "unit",
+          include: ["packages/*/test/**/*.test.{ts,tsx}"],
+          exclude: ["packages/ui/**"],
+        },
+      },
+      {
+        test: {
+          name: "browser",
+          include: ["packages/ui/test/**/*.test.tsx"],
+          testTimeout: 15_000,
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium", viewport: { width: 1024, height: 768 } }],
+            traceView: "failure-only",
+            screenshotFailures: false,
+          },
+        },
+      },
       {
         test: {
           name: "guardrails",
@@ -51,5 +75,7 @@ export default defineConfig({
     platform: "neutral",
     target: "es2023",
     dts: true,
+    // Only `@cropskit/ui` has these. It is plain CSS, so there is nothing to build.
+    copy: ({ cwd }) => globSync("src/styles.{css,d.ts}", { cwd }),
   },
 });

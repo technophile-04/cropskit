@@ -1,11 +1,11 @@
 {
   "name": "@cropskit/ui",
   "version": "0.0.0",
-  "private": true,
-  "description": "Drop-in wallet UI built on the public cropskit hooks.",
+  "description": "Accessible, themeable wallet UI for wagmi apps, built on the public cropskit hooks.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "AGENTS.md"
   ],
   "type": "module",
   "sideEffects": [
@@ -13,6 +13,10 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./styles.css": {
+      "types": "./src/styles.d.ts",
+      "default": "./src/styles.css"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -21,15 +25,35 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
+      "./styles.css": {
+        "types": "./dist/styles.d.ts",
+        "default": "./dist/styles.css"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
   },
   "dependencies": {
-    "@cropskit/core": "workspace:^",
-    "@cropskit/react": "workspace:^"
+    "@base-ui/react": "^1.10.0"
+  },
+  "devDependencies": {
+    "@cropskit/core": "workspace:*",
+    "@cropskit/react": "workspace:*",
+    "@cropskit/testing": "workspace:*",
+    "@cropskit/walletconnect": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "jsqr": "^1.4.0",
+    "react-dom": "^19.3.1"
   },
   "peerDependencies": {
-    "react": ">=19"
+    "@cropskit/core": "workspace:^",
+    "@cropskit/react": "workspace:^",
+    "react": ">=19",
+    "react-dom": ">=19",
+    "viem": ">=2",
+    "wagmi": ">=3"
   }
 }
