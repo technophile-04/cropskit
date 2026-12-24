@@ -1,19 +1,8 @@
-import {
-  ConnectorUnavailableReconnectingError,
-  type CreateConnectorFn,
-  ProviderNotFoundError,
-} from "@wagmi/core";
-import { type Address, type EIP1193Provider, getAddress, UserRejectedRequestError } from "viem";
+import { ConnectorUnavailableReconnectingError, type CreateConnectorFn } from "@wagmi/core";
+import { type Address, type EIP1193Provider, UserRejectedRequestError } from "viem";
 import { EXPIRED, withDeadline } from "./deadline.ts";
-import {
-  accountsOf,
-  chainIdOf,
-  codeOf,
-  connected,
-  listen,
-  switchChain,
-  toError,
-} from "./eip1193.ts";
+import { accountsOf, chainIdOf, codeOf, connected, toError } from "./eip1193.ts";
+import { ProviderHolder } from "./provider-holder.ts";
 import { wallet, type WalletMeta } from "./wallet-meta.ts";
 
 /**
@@ -28,7 +17,10 @@ export type WalletSession = {
    * an `AbortError` or an error with code 4001.
    */
   login(): Promise<EIP1193Provider>;
-  /** Logs the user out of the vendor. Also called when nobody is logged in, or during a login. */
+  /**
+   * Logs the user out of the vendor, within 15 seconds. Also called when nobody is logged in, or
+   * during a login.
+   */
   logout(): Promise<void>;
   /**
    * Reports logins and logouts that did not come from this connector, with `null` for a logout.
@@ -73,6 +65,11 @@ async function logIn(session: WalletSession): Promise<Signer> {
 const calledOff = (): UserRejectedRequestError =>
   new UserRejectedRequestError(new Error("Disconnected before the login finished."));
 
+/** Longer than `createHookSession` waits, because its error says more. */
+const LOGOUT_MS = 15_000;
+/** How far apart a vendor may report a login and answer the call that started it. */
+const ECHO_MS = 1_000;
+
 /**
  * Session Connector: turns any Wallet Session into a `wagmi` connector. Connecting reuses the
  * session if there is one and logs in if not, and disconnecting also logs out of the vendor.
@@ -86,46 +83,31 @@ export function sessionConnector({
   meta,
 }: SessionConnectorOptions): CreateConnectorFn<EIP1193Provider | undefined> {
   const connectorFn: SessionConnectorFn = ({ chains, emitter, storage }) => {
-    let provider: EIP1193Provider | undefined;
-    /** Set for as long as `wagmi` has a connection to `provider`. */
-    let stopListening: (() => void) | undefined;
-    let lookup: Promise<Signer | undefined> | undefined;
-    /** How many of our own logins and logouts are under way. Their echoes are not news. */
-    let busy = 0;
-    /** Changes whenever a session starts or ends, which makes answers under way outdated. */
-    let turn = 0;
     /** A login in the vendor's own UI that is still being looked into. */
     let reported: EIP1193Provider | undefined;
-    /** Counts calls to `disconnect`, which call off a login under way. */
-    let logouts = 0;
+    let lookup: Promise<Signer | undefined> | undefined;
+    /** Our last login, until we are done with its answer. It can outlast its attempt. */
+    let loggingIn: Promise<unknown> | undefined;
+    /** Our latest attempt, while it is under way. An older one that hangs does not count. */
+    let attempting: Promise<unknown> | undefined;
+    /** Our latest logout, for as long as we wait for it. */
+    let loggingOut: Promise<unknown> | undefined;
+    const held = new ProviderHolder({
+      chains,
+      emitter,
+      calledOff,
+      onLost: () => (reported = undefined),
+    });
 
-    function release(): void {
-      turn += 1;
-      provider = undefined;
-      reported = undefined;
-      stopListening?.();
-      stopListening = undefined;
-    }
-
-    async function whileBusy<T>(work: () => Promise<T>): Promise<T> {
-      busy += 1;
+    async function look(): Promise<(Signer & { chosen: number }) | undefined> {
+      const asked = held.generation;
       try {
-        return await work();
-      } finally {
-        busy -= 1;
-      }
-    }
-
-    async function look(): Promise<Signer | undefined> {
-      const asked = turn;
-      try {
-        const answer = provider ?? (await session.restore());
+        const answer = held.provider ?? (await session.restore());
         // What the vendor reported in the meantime is more recent than its answer.
-        const found = asked === turn ? answer : (provider ?? reported);
-        const chosen = turn;
-        const accounts = found ? await accountsOf(found) : [];
-        if (!found || accounts.length === 0) return undefined;
-        return chosen === turn || found === provider ? { provider: found, accounts } : undefined;
+        const provider = asked === held.generation ? answer : (held.provider ?? reported);
+        const chosen = held.generation;
+        const accounts = provider ? await accountsOf(provider) : [];
+        return provider && accounts.length > 0 ? { provider, accounts, chosen } : undefined;
       } catch {
         return undefined;
       }
@@ -135,8 +117,10 @@ export function sessionConnector({
     function find(): Promise<Signer | undefined> {
       lookup ??= withDeadline(look(), { deadlineMs: restoreTimeoutMs })
         .then((found) => {
-          if (found === EXPIRED) return undefined;
-          provider ??= found?.provider;
+          if (found === EXPIRED || !found) return undefined;
+          if (found.chosen !== held.generation && found.provider !== held.provider)
+            return undefined;
+          held.provider = found.provider;
           return found;
         })
         .finally(() => {
@@ -145,24 +129,50 @@ export function sessionConnector({
       return lookup;
     }
 
+    async function logInUnless(signal: AbortSignal): Promise<Signer> {
+      const signer = await logIn(session);
+      if (!signal.aborted) return signer;
+      // The user logged in after all, and nobody is waiting for it any more.
+      if (!held.provider && !attempting) await disconnect();
+      throw signal.reason;
+    }
+
+    async function disconnect(): Promise<void> {
+      reported = undefined;
+      attempting = undefined;
+      held.end();
+      const work = withDeadline(session.logout(), { deadlineMs: LOGOUT_MS });
+      loggingOut = work;
+      try {
+        if ((await work) === EXPIRED)
+          throw new DOMException(`${name} did not log the user out in time.`, "TimeoutError");
+      } finally {
+        if (loggingOut === work) loggingOut = undefined;
+      }
+    }
+
     /** Follows a login, account switch or logout that happened in the vendor's own UI. */
     async function onSessionChange(next: EIP1193Provider | null): Promise<void> {
-      if (busy > 0 || next === provider) return;
-      // Also outdates a login that is still being looked into below.
-      turn += 1;
-      reported = next ?? undefined;
+      if (next === held.provider) return;
       if (!next) {
-        if (provider) connector.onDisconnect();
+        // Always news: our own logout lets go of the provider before the vendor hears of it.
+        reported = undefined;
+        held.generation += 1;
+        if (held.provider) held.methods.onDisconnect();
         return;
       }
-      const asked = turn;
+      // What we do ourselves is not news.
+      if (attempting || loggingOut) return;
+      // Also outdates a login that is still being looked into below.
+      const asked = (held.generation += 1);
+      reported = next;
       try {
+        // It can be a login of ours that was called off. Then `logInUnless` ends it.
+        if (loggingIn) await withDeadline(loggingIn, { deadlineMs: ECHO_MS });
         const [accounts, chainId] = await Promise.all([accountsOf(next), chainIdOf(next)]);
-        if (asked !== turn || busy > 0 || accounts.length === 0) return;
-        const event = stopListening ? "change" : "connect";
-        release();
-        provider = next;
-        stopListening = listen(next, connector);
+        if (asked !== held.generation || attempting || accounts.length === 0) return;
+        const event = held.stopListening ? "change" : "connect";
+        held.take(next);
         emitter.emit(event, { accounts, chainId });
         // `wagmi` notes this only for its own `connect`, and without it a reload would forget.
         await storage?.setItem("recentConnectorId", id);
@@ -171,12 +181,8 @@ export function sessionConnector({
       }
     }
 
-    function ask(): EIP1193Provider {
-      if (!provider) throw new ProviderNotFoundError();
-      return provider;
-    }
-
-    const connector: ReturnType<SessionConnectorFn> = {
+    return {
+      ...held.methods,
       id,
       name,
       icon,
@@ -184,47 +190,33 @@ export function sessionConnector({
       async setup() {
         session.subscribe((next) => void onSessionChange(next));
       },
-      connect: (options = {}) =>
-        whileBusy(async () => {
-          const asked = logouts;
-          const found = await find();
-          if (asked !== logouts) throw calledOff();
-          if (!found && options.isReconnecting)
-            throw new ConnectorUnavailableReconnectingError({ connector: { name } });
-          const { provider: next, accounts } = found ?? (await logIn(session));
-          if (asked !== logouts) {
-            // The user logged in after all, and nobody is waiting for it any more.
-            await session.logout();
-            throw calledOff();
+      async connect(options = {}) {
+        const attempt = held.attempt(async (signal) => {
+          let signer = await find();
+          signal.throwIfAborted();
+          if (!signer) {
+            if (options.isReconnecting)
+              throw new ConnectorUnavailableReconnectingError({ connector: { name } });
+            // It has no accounts any more, so that it ends is no reason to call off the login.
+            held.release();
+            const login = logInUnless(signal);
+            loggingIn = login.catch(() => undefined);
+            signer = await login;
           }
-          release();
-          provider = next;
-          stopListening = listen(next, connector);
-          return connected(next, accounts, chains, options);
-        }),
-      async disconnect() {
-        logouts += 1;
-        release();
-        await whileBusy(() => session.logout());
+          const { provider, accounts } = signer;
+          held.take(provider);
+          return connected(provider, accounts, chains, options);
+        });
+        attempting = attempt;
+        try {
+          return await attempt;
+        } finally {
+          if (attempting === attempt) attempting = undefined;
+        }
       },
-      getAccounts: async () => accountsOf(ask()),
-      getChainId: async () => chainIdOf(ask()),
-      getProvider: async () => provider,
+      disconnect,
       isAuthorized: async () => (await find()) !== undefined,
-      switchChain: async (options) => switchChain(ask(), chains, options),
-      onAccountsChanged(accounts) {
-        if (accounts.length === 0) connector.onDisconnect();
-        else emitter.emit("change", { accounts: accounts.map((a) => getAddress(a)) });
-      },
-      onChainChanged(chainId) {
-        emitter.emit("change", { chainId: Number(chainId) });
-      },
-      onDisconnect() {
-        release();
-        emitter.emit("disconnect");
-      },
     };
-    return connector;
   };
   return wallet(connectorFn, { presents: "external", ...meta });
 }

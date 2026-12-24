@@ -2,10 +2,10 @@ import {
   ConnectorUnavailableReconnectingError,
   createConnector,
   type CreateConnectorFn,
-  ProviderNotFoundError,
 } from "@wagmi/core";
-import { type EIP1193Provider, getAddress } from "viem";
-import { accountsOf, chainIdOf, connected, listen, switchChain } from "./eip1193.ts";
+import type { EIP1193Provider } from "viem";
+import { accountsOf, connected } from "./eip1193.ts";
+import { ProviderHolder } from "./provider-holder.ts";
 
 /**
  * Pairing Transport: a way to reach a wallet on another device. `pairingConnector` decides when each
@@ -42,11 +42,10 @@ export type PairingConnectorOptions = {
  * What `normalizeError` knows as `E_PAIRING_CANCELLED` and `E_PAIRING_EXPIRED`. Not a `CropsKitError`,
  * because that would bring the text of every error into an entry point that needs two.
  */
-function pairingError(outcome: "Cancelled" | "Expired"): Error {
-  const error = new Error(`Pairing ${outcome.toLowerCase()}. Connect again for a new code.`);
-  error.name = `Pairing${outcome}Error`;
-  return error;
-}
+const pairingError = (outcome: "Cancelled" | "Expired", options?: ErrorOptions): Error =>
+  Object.assign(new Error("Connect again for a new pairing code.", options), {
+    name: `Pairing${outcome}Error`,
+  });
 
 /**
  * Turns any Pairing Transport into a `wagmi` connector. It sends each pairing URI as a `display_uri`
@@ -64,11 +63,12 @@ export function pairingConnector({
   return createConnector<EIP1193Provider | undefined, Record<string, unknown>, StorageItem>(
     ({ chains, emitter, storage }) => {
       const pairedKey = `${transport.id}.paired` as const;
-      let provider: EIP1193Provider | undefined;
-      let stopListening: (() => void) | undefined;
-      let pairing: AbortController | undefined;
-      /** Changes whenever a session starts or ends, which makes a restore under way outdated. */
-      let session = 0;
+      const held = new ProviderHolder({
+        chains,
+        emitter,
+        calledOff: () => pairingError("Cancelled"),
+        onLost: () => void remember(false),
+      });
 
       /** Notes whether there is a session to restore, so that asking does not wake the transport. */
       async function remember(paired: boolean): Promise<void> {
@@ -80,102 +80,65 @@ export function pairingConnector({
         }
       }
 
-      function endSession(): void {
-        session += 1;
-        provider = undefined;
-        stopListening?.();
-        stopListening = undefined;
-      }
-
-      async function pair(): Promise<EIP1193Provider> {
-        pairing?.abort();
-        const attempt = new AbortController();
-        pairing = attempt;
-        const { signal } = attempt;
+      async function pair(signal: AbortSignal): Promise<EIP1193Provider> {
         const onUri = (uri: string): void => {
           if (!signal.aborted) emitter.emit("message", { type: "display_uri", data: uri });
         };
         try {
-          return await new Promise((resolve, reject) => {
-            // Settles even if the transport ignores the signal.
-            signal.addEventListener("abort", () => reject(signal.reason));
-            transport.connect({ onUri, signal }).then(resolve, reject);
-          });
-        } catch (error) {
-          if (signal.aborted) throw pairingError("Cancelled");
-          if (error instanceof Error && error.name === "TimeoutError")
-            throw pairingError("Expired");
-          throw error;
-        } finally {
-          if (pairing === attempt) pairing = undefined;
+          return await transport.connect({ onUri, signal });
+        } catch (cause) {
+          if (cause instanceof Error && cause.name === "TimeoutError")
+            throw pairingError("Expired", { cause });
+          throw cause;
         }
       }
 
       async function restore(): Promise<EIP1193Provider | undefined> {
-        if (provider) return provider;
-        const asked = session;
+        if (held.provider) return held.provider;
+        const asked = held.generation;
         if (!(await storage?.getItem(pairedKey))) return undefined;
         const restored = await transport.restore?.();
-        if (asked !== session) return provider;
-        provider = restored ?? undefined;
-        if (!provider) await remember(false);
-        return provider;
-      }
-
-      function ask(): EIP1193Provider {
-        if (!provider) throw new ProviderNotFoundError();
-        return provider;
+        if (asked !== held.generation) return held.provider;
+        if (restored) held.provider = restored;
+        else await remember(false);
+        return held.provider;
       }
 
       return {
+        ...held.methods,
         id: transport.id,
         name,
         icon,
         type: "pairing",
         async connect(options = {}) {
-          const next = options.isReconnecting ? await restore() : await pair();
-          if (!next) throw new ConnectorUnavailableReconnectingError({ connector: { name } });
-          endSession();
-          provider = next;
-          stopListening = listen(next, this);
-
-          const accounts = await accountsOf(next);
-          await remember(true);
-          return connected(next, accounts, chains, options);
+          const { isReconnecting } = options;
+          if (!isReconnecting) held.callOff();
+          return held.attempt(async (signal) => {
+            const next = isReconnecting ? await restore() : await pair(signal);
+            if (!next) throw new ConnectorUnavailableReconnectingError({ connector: { name } });
+            // Approved all the same, after `disconnect` found no session to end.
+            if (signal.aborted && !held.provider && !isReconnecting) await transport.disconnect?.();
+            signal.throwIfAborted();
+            held.take(next);
+            const accounts = await accountsOf(next);
+            signal.throwIfAborted();
+            await remember(true);
+            // `disconnect` may have cleared the note while this was still being written.
+            if (signal.aborted && !held.provider) await remember(false);
+            signal.throwIfAborted();
+            return connected(next, accounts, chains, options);
+          });
         },
         async disconnect() {
-          pairing?.abort();
-          const hadSession = provider !== undefined || (await storage?.getItem(pairedKey)) === true;
-          endSession();
+          const session = held.provider ?? storage?.getItem(pairedKey);
+          held.end();
+          const hadSession = await session;
           await remember(false);
           if (hadSession) await transport.disconnect?.();
         },
-        async getAccounts() {
-          return accountsOf(ask());
-        },
-        async getChainId() {
-          return chainIdOf(ask());
-        },
-        async getProvider() {
-          return provider;
-        },
         async isAuthorized() {
-          return (await restore()) !== undefined && (await this.getAccounts()).length > 0;
-        },
-        async switchChain(options) {
-          return switchChain(ask(), chains, options);
-        },
-        onAccountsChanged(accounts) {
-          if (accounts.length === 0) this.onDisconnect();
-          else emitter.emit("change", { accounts: accounts.map((a) => getAddress(a)) });
-        },
-        onChainChanged(chainId) {
-          emitter.emit("change", { chainId: Number(chainId) });
-        },
-        onDisconnect() {
-          endSession();
-          void remember(false);
-          emitter.emit("disconnect");
+          const restored = await restore();
+          return restored !== undefined && (await accountsOf(restored)).length > 0;
         },
       };
     },

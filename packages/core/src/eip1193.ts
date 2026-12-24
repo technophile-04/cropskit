@@ -27,24 +27,6 @@ export async function chainIdOf(provider: EIP1193Provider): Promise<number> {
   return Number(await provider.request({ method: "eth_chainId" }));
 }
 
-/** Passes the provider's events to the connector. Returns a function that stops it. */
-export function listen(
-  provider: EIP1193Provider,
-  connector: Pick<Connector, "onAccountsChanged" | "onChainChanged" | "onDisconnect">,
-): () => void {
-  const onAccountsChanged = connector.onAccountsChanged.bind(connector);
-  const onChainChanged = connector.onChainChanged.bind(connector);
-  const onDisconnect = connector.onDisconnect.bind(connector);
-  provider.on("accountsChanged", onAccountsChanged);
-  provider.on("chainChanged", onChainChanged);
-  provider.on("disconnect", onDisconnect);
-  return () => {
-    provider.removeListener("accountsChanged", onAccountsChanged);
-    provider.removeListener("chainChanged", onChainChanged);
-    provider.removeListener("disconnect", onDisconnect);
-  };
-}
-
 /** Finishes a connector's `connect`: moves the wallet to the wanted chain, then reports its state. */
 export async function connected(
   provider: EIP1193Provider,
@@ -68,7 +50,7 @@ export async function connected(
 export async function switchChain(
   provider: EIP1193Provider,
   chains: readonly Chain[],
-  { chainId, addEthereumChainParameter: custom }: SwitchChainOptions,
+  { chainId, addEthereumChainParameter: custom = {} }: SwitchChainOptions,
 ): Promise<Chain> {
   const chain = chains.find(({ id }) => id === chainId);
   if (!chain) throw new SwitchChainError(new ChainNotConfiguredError());
@@ -77,14 +59,14 @@ export async function switchChain(
     provider.request({ method: "wallet_switchEthereumChain", params: [target] });
   const addAndSwitch = async (): Promise<void> => {
     const explorer = chain.blockExplorers?.default.url;
-    const added = {
-      ...target,
-      chainName: custom?.chainName ?? chain.name,
-      nativeCurrency: custom?.nativeCurrency ?? chain.nativeCurrency,
-      rpcUrls: custom?.rpcUrls ?? chain.rpcUrls.default.http,
-      blockExplorerUrls: custom?.blockExplorerUrls ?? (explorer ? [explorer] : undefined),
-      iconUrls: custom?.iconUrls,
-    };
+    const {
+      chainName = chain.name,
+      nativeCurrency = chain.nativeCurrency,
+      rpcUrls = chain.rpcUrls.default.http,
+      blockExplorerUrls = explorer ? [explorer] : undefined,
+      iconUrls,
+    } = custom;
+    const added = { ...target, chainName, nativeCurrency, rpcUrls, blockExplorerUrls, iconUrls };
     await provider.request({ method: "wallet_addEthereumChain", params: [added] });
     // EIP-3085 leaves it to the wallet whether adding a chain also switches to it.
     if ((await chainIdOf(provider)) !== chainId) await switchTo();
@@ -96,9 +78,8 @@ export async function switchChain(
       return addAndSwitch();
     });
   } catch (error) {
-    throw codeOf(error) === UserRejectedRequestError.code
-      ? new UserRejectedRequestError(toError(error))
-      : new SwitchChainError(toError(error));
+    const isDeclined = codeOf(error) === UserRejectedRequestError.code;
+    throw new (isDeclined ? UserRejectedRequestError : SwitchChainError)(toError(error));
   }
   return chain;
 }

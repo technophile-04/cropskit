@@ -224,6 +224,8 @@ export function normalizeError(error: unknown): CropsKitError {
       BY_RPC_CODE[String(property(link, "code"))] ?? BY_NAME[String(property(link, "name"))];
     // That a method is missing says less than what the library around it was trying to do.
     if (found && (found !== "E_METHOD_UNSUPPORTED" || code === "E_INTERNAL")) code = found;
+    // `pairingConnector` has looked at the cause already, and says more than it.
+    if (code.startsWith("E_PAIRING")) break;
     // MetaMask Mobile puts the wallet's error in `data.originalError` instead of `cause`.
     link = property(link, "cause") ?? property(property(link, "data"), "originalError");
   }

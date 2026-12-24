@@ -13,6 +13,7 @@ import { runAdapterConformanceSuite } from "@cropskit/testing/conformance";
 import { http } from "viem";
 import { base, mainnet } from "viem/chains";
 import { describe, expect, test } from "vite-plus/test";
+import { deferred, hold } from "./hold.ts";
 import { PAIRING_URI, phone } from "./pairing-transport.ts";
 
 runAdapterConformanceSuite("pairingConnector", (scenario) => {
@@ -35,6 +36,8 @@ runAdapterConformanceSuite("pairingConnector", (scenario) => {
 function setup(mode: "auto" | "manual" = "auto", options: MockWalletOptions = {}) {
   const device = phone(mode, options);
   const items = new Map<string, string>();
+  /** Runs before the browser writes anything, and can keep it waiting. */
+  const disk = { beforeWrite: async (_key: string): Promise<void> => {} };
   const load = () => {
     const config = createConfig({
       chains: [mainnet, base],
@@ -43,7 +46,10 @@ function setup(mode: "auto" | "manual" = "auto", options: MockWalletOptions = {}
       storage: createStorage({
         storage: {
           getItem: (key) => items.get(key),
-          setItem: (key, value) => void items.set(key, value),
+          setItem: async (key, value) => {
+            await disk.beforeWrite(key);
+            items.set(key, value);
+          },
           removeItem: (key) => void items.delete(key),
         },
       }),
@@ -58,7 +64,7 @@ function setup(mode: "auto" | "manual" = "auto", options: MockWalletOptions = {}
       connect(config, chainId === undefined ? { connector } : { connector, chainId });
     return { config, connector, uris, login };
   };
-  return { ...device, load, page: load() };
+  return { ...device, items, disk, load, page: load() };
 }
 const codeOf = (attempt: Promise<unknown>) =>
   attempt.then(
@@ -97,6 +103,16 @@ describe("pairing", () => {
     await expect(outcome).resolves.toBe("E_PAIRING_EXPIRED");
   });
 
+  test("keeps what the transport said about an expired code as the cause", async () => {
+    const { page, latest } = setup("manual");
+    const outcome = page.connector.connect().catch((error: unknown) => error);
+    const reason = new DOMException("The relay closed the topic.", "TimeoutError");
+    latest().fail(reason);
+    const error = await outcome;
+    expect(error).toMatchObject({ name: "PairingExpiredError", cause: reason });
+    expect(normalizeError(error)).toMatchObject({ code: "E_PAIRING_EXPIRED", cause: error });
+  });
+
   test("disconnecting calls off a pairing that nobody answered, and leaves no session", async () => {
     const { page, latest, calls } = setup("manual");
     const outcome = codeOf(page.login());
@@ -110,7 +126,77 @@ describe("pairing", () => {
     latest().approve();
     expect(page.uris).toHaveLength(1);
     await expect(page.connector.isAuthorized()).resolves.toBe(false);
-    expect(calls).toEqual(["connect"]);
+    // This transport hands over the wallet all the same, so the phone has to hear that it is over.
+    await expect.poll(() => calls).toEqual(["connect", "disconnect"]);
+  });
+
+  test("disconnecting right after the approval still ends it, on the phone too", async () => {
+    const { page, transport, wallet, calls, items } = setup();
+    const pair = transport.connect.bind(transport);
+    let disconnected: Promise<void> | undefined;
+    transport.connect = async (options) => {
+      const provider = await pair(options);
+      // Right behind the answer, before anything can be done with it.
+      queueMicrotask(() => (disconnected = page.connector.disconnect()));
+      return provider;
+    };
+    await expect(codeOf(page.connector.connect())).resolves.toBe("E_PAIRING_CANCELLED");
+    await disconnected;
+    await expect.poll(() => calls).toEqual(["connect", "disconnect"]);
+    await expect(wallet.provider.request({ method: "eth_accounts" })).resolves.toEqual([]);
+    await expect(page.connector.getProvider()).resolves.toBeUndefined();
+    expect([...items.keys()].filter((key) => key.includes("paired"))).toEqual([]);
+  });
+
+  test.each(["eth_accounts", "eth_chainId", "the browser's storage"])(
+    "disconnecting while it waits for %s after the approval leaves no session",
+    async (step) => {
+      const { page, wallet, items, disk } = setup();
+      const [asked, released] = [deferred(), deferred()];
+      disk.beforeWrite = (key) => {
+        if (!step.includes("storage") || !key.includes("paired")) return Promise.resolve();
+        asked.resolve();
+        return released.promise;
+      };
+      const wait = step.includes("storage")
+        ? { asked: asked.promise, release: () => released.resolve() }
+        : hold(wallet.provider, step);
+
+      const outcome = codeOf(page.connector.connect());
+      await wait.asked;
+      await page.connector.disconnect();
+      wait.release();
+
+      await expect(outcome).resolves.toBe("E_PAIRING_CANCELLED");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await expect(page.connector.getProvider()).resolves.toBeUndefined();
+      expect([...items.keys()].filter((key) => key.includes("paired"))).toEqual([]);
+    },
+  );
+
+  test("a wallet that leaves while it is being connected is not connected", async () => {
+    const { page, wallet, items } = setup();
+    const wait = hold(wallet.provider, "eth_chainId");
+    const outcome = codeOf(page.login());
+    await wait.asked;
+    wallet.emitAccountsChanged([]);
+    wait.release();
+    await expect(outcome).resolves.toBe("E_PAIRING_CANCELLED");
+    expect(getConnection(page.config).status).toBe("disconnected");
+    await expect.poll(() => [...items.keys()].filter((key) => key.includes("paired"))).toEqual([]);
+  });
+
+  test("a second attempt takes over from a first one that was all but connected", async () => {
+    const { page, wallet, calls } = setup();
+    const wait = hold(wallet.provider, "eth_chainId");
+    const first = codeOf(page.connector.connect());
+    await wait.asked;
+    const second = page.connector.connect();
+    wait.release();
+    await expect(first).resolves.toBe("E_PAIRING_CANCELLED");
+    await expect(second).resolves.toMatchObject({ chainId: 1 });
+    await expect(page.connector.getProvider()).resolves.toBeDefined();
+    expect(calls.filter((call) => call === "connect")).toHaveLength(2);
   });
 
   test("a second attempt replaces the first", async () => {

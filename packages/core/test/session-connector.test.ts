@@ -21,7 +21,8 @@ import { runAdapterConformanceSuite } from "@cropskit/testing/conformance";
 import type { EIP1193Provider } from "viem";
 import { http } from "viem";
 import { base, mainnet } from "viem/chains";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
+import { deferred, hold } from "./hold.ts";
 
 const ALICE = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const BOB = "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC";
@@ -109,14 +110,6 @@ const codeOf = (attempt: Promise<unknown>) =>
   );
 
 const never = () => new Promise<never>(() => {});
-
-function deferred<T>() {
-  let resolve: (value: T) => void = never;
-  const promise = new Promise<T>((settle) => {
-    resolve = settle;
-  });
-  return { promise, resolve };
-}
 
 describe("connecting", () => {
   test("reuses a session the vendor still has instead of logging in again", async () => {
@@ -219,11 +212,45 @@ describe("disconnecting", () => {
     await expect.poll(() => session.login.mock.calls.length).toBe(1);
 
     await page.connector.disconnect();
+    expect(await login).toBe("E_USER_REJECTED");
     answer.resolve(wallet.provider);
 
-    expect(await login).toBe("E_USER_REJECTED");
-    expect(session.logout).toHaveBeenCalledTimes(2);
+    await expect.poll(() => session.logout.mock.calls.length).toBe(2);
     expect(await page.connector.getProvider()).toBeUndefined();
+  });
+
+  test("does not take a login that it called off for one in the vendor's own UI", async () => {
+    const { page, session, wallet, become } = setup();
+    const answer = deferred<EIP1193Provider>();
+    session.login.mockReturnValue(answer.promise);
+    const login = codeOf(page.login());
+    await expect.poll(() => session.login.mock.calls.length).toBe(1);
+    await page.connector.disconnect();
+    expect(await login).toBe("E_USER_REJECTED");
+
+    // The user finishes in the vendor's window, which tells everyone before it answers us.
+    become(wallet.provider);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer.resolve(wallet.provider);
+    await expect.poll(() => session.logout.mock.calls.length).toBe(2);
+    expect(page.events).toEqual([]);
+    expect(await page.connector.getProvider()).toBeUndefined();
+  });
+
+  test.each([
+    ["accounts", "eth_accounts"],
+    ["chain", "eth_chainId"],
+  ])("wins from a login that is only waiting for the wallet's %s", async (_, method) => {
+    const { page, session, wallet } = setup();
+    const wait = hold(wallet.provider, method);
+    const login = codeOf(page.login());
+    await wait.asked;
+    await page.connector.disconnect();
+    wait.release();
+    expect(await login).toBe("E_USER_REJECTED");
+    expect(await page.connector.getProvider()).toBeUndefined();
+    expect(await session.restore()).toBeNull();
+    expect(getConnection(page.config).status).toBe("disconnected");
   });
 
   test("does not open the login when disconnected during the check for a session", async () => {
@@ -239,7 +266,79 @@ describe("disconnecting", () => {
   });
 });
 
+/** Logs in, and checks that a logout on the vendor's side still reaches the app. */
+async function followsTheVendor({ page, become }: ReturnType<typeof setup>): Promise<void> {
+  await page.login();
+  expect(getConnection(page.config).status).toBe("connected");
+  become(null);
+  expect(getConnection(page.config).status).toBe("disconnected");
+}
+
+/** Vendors do hang. Whatever they still owe us, the user can go on, and we keep hearing from them. */
+describe("a vendor that never answers", () => {
+  test("a hung login ends when the user disconnects, and is forgotten", async () => {
+    const app = setup();
+    app.session.login.mockImplementationOnce(never);
+    const login = codeOf(app.page.login());
+    await expect.poll(() => app.session.login.mock.calls.length).toBe(1);
+    await app.page.connector.disconnect();
+    expect(await login).toBe("E_USER_REJECTED");
+    await followsTheVendor(app);
+  });
+
+  test("a hung login does not hold up the next one", async () => {
+    const app = setup();
+    app.session.login.mockImplementationOnce(never);
+    void app.page.login();
+    await expect.poll(() => app.session.login.mock.calls.length).toBe(1);
+    await followsTheVendor(app);
+  });
+
+  test("a login in its own UI is followed after one of ours hung and was called off", async () => {
+    const { page, session, wallet, become } = setup();
+    session.login.mockImplementationOnce(never);
+    const login = codeOf(page.login());
+    await expect.poll(() => session.login.mock.calls.length).toBe(1);
+    await page.connector.disconnect();
+    await login;
+    become(wallet.provider);
+    await expect
+      .poll(() => getConnection(page.config).status, { timeout: 3_000 })
+      .toBe("connected");
+  });
+
+  test("a hung logout does not hold up the next login", async () => {
+    const app = setup();
+    await app.page.login();
+    app.session.logout.mockImplementationOnce(never);
+    await disconnectWallet(app.page.config, { deadlineMs: 20 });
+    await followsTheVendor(app);
+  });
+
+  test("a hung logout is given up on, and reported", async () => {
+    const { page, session } = setup();
+    await page.login();
+    session.logout.mockImplementationOnce(never);
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const logout = codeOf(page.connector.disconnect());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await logout).toBe("E_CONNECT_TIMEOUT");
+  });
+});
+
 describe("changes in the vendor's own UI", () => {
+  test("a logout there wins from a login that is only waiting for the wallet's chain", async () => {
+    const { page, wallet, become } = setup();
+    const wait = hold(wallet.provider, "eth_chainId");
+    const login = codeOf(page.login());
+    await wait.asked;
+    become(null);
+    wait.release();
+    expect(await login).toBe("E_USER_REJECTED");
+    expect(getConnection(page.config).status).toBe("disconnected");
+  });
+
   test("a login there connects the app, and a reload brings it back", async () => {
     const { page, load, wallet, become, session } = setup();
     become(wallet.provider);

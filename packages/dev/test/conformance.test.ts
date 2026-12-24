@@ -36,8 +36,8 @@ runAdapterConformanceSuite("devWallet", (scenario) => {
           // There is no prompt to close. What a user can do is to press the app's own Cancel, which
           // disconnects while the wallet is still connecting.
           setItem(key, value) {
-            if (scenario === "cancels") void connector.disconnect();
             items.set(key, value);
+            if (scenario === "cancels") void connector.disconnect();
           },
           removeItem: (key) => void items.delete(key),
         },
