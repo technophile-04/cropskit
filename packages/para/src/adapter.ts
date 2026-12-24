@@ -70,6 +70,12 @@ export function paraAdapter({ name = "Para", icon = ICON }: ParaAdapterOptions =
       }),
   });
 
+  /** Whatever an earlier login still waits for no longer counts. */
+  function startLogin(): void {
+    latest += 1;
+    clearTimeout(closing);
+  }
+
   /** Para closes its window the same way for a user who is done and one who gave up. */
   async function onClosed(para: Para): Promise<void> {
     const login = latest;
@@ -102,8 +108,7 @@ export function paraAdapter({ name = "Para", icon = ICON }: ParaAdapterOptions =
         wallet: isSettled ? (address ? { para, address } : null) : undefined,
         logout: () => logoutAsync(),
         login() {
-          latest += 1;
-          clearTimeout(closing);
+          startLogin();
           if (isConnected) throw new Error(NO_WALLET);
           openModal();
         },

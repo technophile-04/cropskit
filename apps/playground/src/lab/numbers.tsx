@@ -46,7 +46,7 @@ export function Numbers(): ReactNode {
       <h2 id="numbers">The numbers, including the ones we lose.</h2>
       {/* Scrolls on a phone, so it has to be in reach of the keyboard. */}
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="table" role="region" aria-labelledby="numbers" tabIndex={0}>
+      <div className="table" role="region" aria-label="Kits side by side" tabIndex={0}>
         <table>
           <thead>
             <tr>

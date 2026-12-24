@@ -98,7 +98,15 @@ export default defineConfig({
       {
         test: { name: "playground", include: ["tests/playground/*.test.ts"], testTimeout: 40_000 },
       },
-      { test: { name: "tarball", include: ["tests/tarball/*.test.ts"], testTimeout: 300_000 } },
+      {
+        test: {
+          name: "tarball",
+          include: ["tests/tarball/*.test.ts"],
+          testTimeout: 300_000,
+          // Deleting whole apps takes a while when everything else runs too.
+          hookTimeout: 60_000,
+        },
+      },
       {
         test: {
           name: "evals",
