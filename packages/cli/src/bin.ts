@@ -4,7 +4,7 @@ import manifest from "../package.json" with { type: "json" };
 import { add } from "./add.ts";
 import { dev } from "./dev.ts";
 import { doctor } from "./doctor.ts";
-import { Failure, usage } from "./failure.ts";
+import { Failure, rootCauseOf, usage } from "./failure.ts";
 import type { Outcome } from "./outcome.ts";
 
 /** Goes up when a field of the JSON output changes its meaning or goes away. */
@@ -54,8 +54,9 @@ function parse(argv: string[]) {
 
 async function run(argv: string[]): Promise<Outcome> {
   const { values, positionals } = parse(argv);
-  if (values.version) return { ok: true, data: {}, text: [manifest.version] };
-  if (values.help) return { ok: true, data: {}, text: [HELP] };
+  const { version } = manifest;
+  if (values.version) return { ok: true, data: { version }, text: [version] };
+  if (values.help) return { ok: true, data: { help: HELP }, text: [HELP] };
   const [command, name, ...rest] = positionals;
   if (rest.length > 0) throw usage(`"${rest.join(" ")}" is more than \`${command}\` takes.`);
   switch (command) {
@@ -71,6 +72,14 @@ async function run(argv: string[]): Promise<Outcome> {
   }
 }
 
+const unexpected = (cause: unknown): Failure =>
+  new Failure(
+    "E_UNEXPECTED",
+    cause instanceof Error ? cause.message : String(cause),
+    "Run it without --json for the stack trace. If the message does not say what to fix, report it.",
+    { cause },
+  );
+
 const argv = process.argv.slice(2);
 const isJson = argv.includes("--json");
 const print = (value: object): void =>
@@ -81,9 +90,15 @@ try {
   else console.log(text.join("\n"));
   if (!ok) process.exitCode = 1;
 } catch (error) {
-  if (!(error instanceof Failure)) throw error;
-  const { code, message, remediation } = error;
-  if (isJson) print({ ok: false, error: { code, message, remediation } });
-  else console.error(`${code}: ${message}\n${remediation}`);
+  // For people, a bug of ours is best shown with its stack trace.
+  if (!(error instanceof Failure || isJson)) throw error;
+  const failure = error instanceof Failure ? error : unexpected(error);
+  const { code, message, remediation } = failure;
+  const cause = rootCauseOf(failure);
+  if (isJson) print({ ok: false, error: { code, message, remediation, cause } });
+  else
+    console.error(
+      [`${code}: ${message}`, remediation, ...(cause ? [`Caused by: ${cause}`] : [])].join("\n"),
+    );
   process.exitCode = code === "E_USAGE" ? 2 : 1;
 }

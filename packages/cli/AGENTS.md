@@ -19,12 +19,15 @@ With `--json`, stdout is one JSON value, whatever happens. It has `schemaVersion
   "error": {
     "code": "E_NODE_UNREACHABLE",
     "message": "Nothing answers at http://127.0.0.1:8545.",
-    "remediation": "Start `anvil` or `npx hardhat node`, or pass the URL of a running one with --rpc."
+    "remediation": "Start `anvil` or `npx hardhat node`, or pass the URL of a running one with --rpc.",
+    "cause": "connect ECONNREFUSED 127.0.0.1:8545"
   }
 }
 ```
 
-The codes are `E_USAGE`, `E_NODE_UNREACHABLE`, `E_NOT_LOCAL_NODE`, `E_RESET_UNSUPPORTED`, `E_RPC_FAILED`, `E_NOT_A_PROJECT` and `E_INSTALL_FAILED`.
+`cause` is there only if something else failed first. The codes are `E_USAGE`, `E_NODE_UNREACHABLE`, `E_NODE_TIMEOUT` (it runs, but does not answer in time), `E_NOT_LOCAL_NODE`, `E_RESET_UNSUPPORTED`, `E_RPC_FAILED`, `E_NOT_A_PROJECT`, `E_MANIFEST_INVALID` (a broken `package.json`), `E_INSTALL_FAILED` and `E_UNEXPECTED`.
+
+`--version --json` answers with `version`, and `--help --json` with `help`.
 
 ## Doctor
 
@@ -38,6 +41,9 @@ The codes are `E_USAGE`, `E_NODE_UNREACHABLE`, `E_NOT_LOCAL_NODE`, `E_RESET_UNSU
 - `D_SERVER_IMPORT`: a file that the server runs imports `@cropskit/core` instead of `@cropskit/core/config`.
 - `D_DUPLICATE_INJECTED`: two connectors for the same browser extension.
 - `D_STYLES_MISSING`: `@cropskit/ui` without its stylesheet.
+- `D_STYLES_OVERRIDDEN`: a `*` rule outside every `@layer`, which wins over the styles of `@cropskit/ui`.
+- `D_LAYER_ORDER`: Tailwind without a place for the layer of `@cropskit/ui`, so its reset can win.
+- `D_CSP_UNSAFE_INLINE`: a Content Security Policy whose `script-src` runs every inline script.
 - `D_UNREADABLE`: a file with a syntax error, which it could not check.
 
 It judges only what is plain to see. A config whose options come from another file, or from a spread, passes.

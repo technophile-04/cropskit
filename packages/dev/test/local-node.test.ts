@@ -122,6 +122,11 @@ describe("a local node", () => {
     }
     expect(forked.calls.map(({ method }) => method)).not.toContain("hardhat_reset");
   });
+
+  test("passes on what the node said when it would not reset", async () => {
+    const node = await connectLocalNode((await standIn("hardhat3")).request);
+    expect(await failureOf(node.reset())).toMatchObject({ cause: { code: -32_004 } });
+  });
 });
 
 describe.runIf(hasAnvil)("a real Anvil", () => {

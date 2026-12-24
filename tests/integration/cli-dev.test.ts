@@ -95,19 +95,35 @@ describe("cropskit dev", () => {
           code: "E_NODE_UNREACHABLE",
           message: "Nothing answers at http://127.0.0.1:1.",
           remediation: expect.stringContaining("anvil"),
+          // `fetch` never opens port 1. A made-up reason would send people after a node that runs.
+          cause: "bad port",
         },
       },
     });
     const { exitCode, stdout, stderr } = await run(args);
     expect({ exitCode, stdout }).toEqual({ exitCode: 1, stdout: "" });
-    expect(stderr).toMatch(/^E_NODE_UNREACHABLE: Nothing answers.*\nStart /);
+    expect(stderr).toMatch(
+      /^E_NODE_UNREACHABLE: Nothing answers.*\nStart .*\nCaused by: bad port\n$/,
+    );
   });
 
   test("gives up on a node that accepts the connection and says nothing", async () => {
     const node = await standIn("anvil");
     node.answers["web3_clientVersion"] = () => new Promise(() => {});
     const { json } = await runJson(["dev", "status", "--rpc", node.url]);
-    expect(json.error.code).toBe("E_NODE_UNREACHABLE");
+    expect(json.error).toMatchObject({
+      code: "E_NODE_TIMEOUT",
+      message: expect.stringContaining("web3_clientVersion"),
+    });
+  });
+
+  test("gives a reset the time that a fork needs", { timeout: 15_000 }, async () => {
+    const node = await standIn("anvil");
+    node.answers["anvil_reset"] = () => new Promise((done) => setTimeout(done, 3_200, null));
+    await expect(runJson(["dev", "reset", "--rpc", node.url])).resolves.toMatchObject({
+      exitCode: 0,
+      json: { ok: true },
+    });
   });
 
   test.each([
@@ -162,6 +178,14 @@ test("--help and --version answer and succeed", async () => {
   const help = await run(["--help"]);
   expect(help).toMatchObject({ exitCode: 0, stdout: expect.stringContaining("cropskit dev") });
   await expect(run(["--version"])).resolves.toMatchObject({ exitCode: 0, stdout: "0.0.0\n" });
+  await expect(runJson(["--help"])).resolves.toEqual({
+    exitCode: 0,
+    json: { schemaVersion: 1, ok: true, help: help.stdout.trimEnd() },
+  });
+  await expect(runJson(["--version"])).resolves.toEqual({
+    exitCode: 0,
+    json: { schemaVersion: 1, ok: true, version: "0.0.0" },
+  });
 });
 
 test.runIf(hasAnvil)("drives a real Anvil from the shell", async () => {

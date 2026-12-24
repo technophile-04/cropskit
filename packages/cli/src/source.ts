@@ -26,7 +26,17 @@ export type Source = {
   configs: readonly { hasSsr: boolean; extensionConnectors: number }[];
   /** Each `<WagmiProvider>` of `wagmi`: whether it reconnects wallets by itself. */
   providers: readonly { reconnects: boolean }[];
+  /** A Content Security Policy in it lets every inline script run. */
+  allowsInlineScripts: boolean;
+  /** The stylesheets that it imports into a layer. */
+  layered: readonly string[];
+  /** A `*` rule outside every layer sets something that components set too. */
+  hasOpenReset: boolean;
+  /** It puts the layer of cropskit after `base`, the reset of Tailwind. */
+  ordersLayers: boolean;
 };
+
+const NO_STYLES = { layered: [], hasOpenReset: false, ordersLayers: false };
 
 const SKIPPED = new Set("node_modules dist build out coverage public".split(" "));
 /** A syntax error in a file that says none of these words is no news to someone who runs doctor. */
@@ -109,6 +119,14 @@ function providerOf({ attributes }: JSXOpeningElement): Source["providers"][numb
   return { reconnects: true };
 }
 
+/** A nonce, a hash or `strict-dynamic` makes browsers ignore `'unsafe-inline'`. */
+function allowsInlineScripts(policy: string): boolean {
+  const [, sources = ""] = /\bscript-src(?:-elem)?\s([^;]*)/.exec(policy) ?? [];
+  return (
+    sources.includes("'unsafe-inline'") && !/'(?:nonce-|sha\d+-|strict-dynamic')/.test(sources)
+  );
+}
+
 type Code = Omit<Source, "isLazy"> & {
   /** What it loads with `import()`. */
   lazy: string[];
@@ -175,22 +193,61 @@ function readCode(file: string, text: string): Code {
         ? [providerOf(node)]
         : [],
     ),
+    allowsInlineScripts: nodes.some(
+      (node) =>
+        (node.type === "Literal" &&
+          typeof node.value === "string" &&
+          allowsInlineScripts(node.value)) ||
+        (node.type === "TemplateElement" && allowsInlineScripts(node.value.raw)),
+    ),
+    ...NO_STYLES,
   };
 }
 
-const readStyles = (file: string, text: string): Code => ({
-  file,
-  isUnreadable: false,
-  isClient: false,
-  imports: [...text.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)/g)].map(([, from = ""]) => from),
-  lazy: [],
-  configs: [],
-  providers: [],
-});
+/** What a rule for the kit's own elements sets as well. `box-sizing` and the like do no harm. */
+const SET_BY_COMPONENTS =
+  /^(?:all|background|border|color|display|font|line-height|margin|padding)\b/;
+
+function hasOpenReset(css: string): boolean {
+  /** What the braces around the current place belong to: selectors and at-rules. */
+  const around: string[] = [];
+  for (const [, text = "", mark] of css.matchAll(/([^{};]*)([{};])/g)) {
+    const part = text.trim();
+    const selectors = around.at(-1)?.split(",") ?? [];
+    if (
+      mark !== "{" &&
+      selectors.some((selector) => selector.trim() === "*") &&
+      SET_BY_COMPONENTS.test(part) &&
+      !around.some((outer) => outer.startsWith("@layer"))
+    )
+      return true;
+    if (mark === "{") around.push(part);
+    if (mark === "}") around.pop();
+  }
+  return false;
+}
+
+function readStyles(file: string, text: string): Code {
+  const css = text.replaceAll(/\/\*[\s\S]*?\*\//g, "");
+  const imports = [...css.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']\s*\)?(\s*layer\b)?/g)];
+  return {
+    file,
+    isUnreadable: false,
+    isClient: false,
+    imports: imports.map(([, from = ""]) => from),
+    lazy: [],
+    configs: [],
+    providers: [],
+    allowsInlineScripts: false,
+    layered: imports.flatMap(([, from = "", layer]) => (layer ? [from] : [])),
+    hasOpenReset: hasOpenReset(css.replaceAll(/"[^"\n]*"|'[^'\n]*'/g, '""')),
+    ordersLayers: /@layer[^;{}]*\bbase\b[^;{}]*\bcropskit\b[^;{}]*;/.test(css),
+  };
+}
 
 const isLocal = (from: string): boolean => /^(?:\.|[@~#]\/)/.test(from);
 /** `./wallets/index.ts` and `@/wallets` are likely to be the same module. */
-const moduleName = (path: string): string =>
+export const moduleName = (path: string): string =>
   basename(path.replace(/\.[cm]?[jt]sx?$/, "").replace(/\/index$/, ""));
 
 /** Reads every source file below a directory that has to do with wallets. */

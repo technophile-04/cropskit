@@ -23,8 +23,21 @@ export type Project = {
   removeCommand(name: string): string[];
 };
 
-const readJson = (path: string): Manifest | undefined =>
-  existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+function readManifest(path: string): Manifest | undefined {
+  if (!existsSync(path)) return undefined;
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (typeof manifest === "object" && manifest !== null) return manifest;
+    throw new Error(`It holds ${String(manifest)} instead of an object.`);
+  } catch (cause) {
+    throw new Failure(
+      "E_MANIFEST_INVALID",
+      `${path} is not a valid manifest.`,
+      "Fix the JSON in it. If a package manager wrote it, install the packages again.",
+      { cause },
+    );
+  }
+}
 
 /** The directory and those above it, because workspaces keep things at their root. */
 function upwards(from: string): string[] {
@@ -44,7 +57,7 @@ const LOCKFILES = {
 
 function packageManagerOf(dirs: readonly string[]): string {
   for (const dir of dirs) {
-    const pinned = readJson(join(dir, "package.json"))?.packageManager?.split("@")[0];
+    const pinned = readManifest(join(dir, "package.json"))?.packageManager?.split("@")[0];
     if (pinned) return pinned;
     for (const [file, name] of Object.entries(LOCKFILES))
       if (existsSync(join(dir, file))) return name;
@@ -55,7 +68,7 @@ function packageManagerOf(dirs: readonly string[]): string {
 /** Reads the project in a directory. Fails with `E_NOT_A_PROJECT` if there is none. */
 export function openProject(cwd: string): Project {
   const dir = resolve(cwd);
-  const manifest = readJson(join(dir, "package.json"));
+  const manifest = readManifest(join(dir, "package.json"));
   if (!manifest)
     throw new Failure(
       "E_NOT_A_PROJECT",
@@ -73,7 +86,7 @@ export function openProject(cwd: string): Project {
     },
     installed(name) {
       for (const parent of dirs) {
-        const found = readJson(join(parent, "node_modules", name, "package.json"));
+        const found = readManifest(join(parent, "node_modules", name, "package.json"));
         if (found) return found.version;
       }
       return undefined;

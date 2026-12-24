@@ -1,6 +1,6 @@
 import type { Outcome } from "./outcome.ts";
 import { openProject, type Project } from "./project.ts";
-import { readSources, type Source } from "./source.ts";
+import { moduleName, readSources, type Source } from "./source.ts";
 
 export type Finding = {
   code: `D_${string}`;
@@ -107,6 +107,11 @@ function checkSource(source: Source, hasServer: boolean): Finding[] {
       "This loads the WalletConnect SDK for every visitor, and it uses `indexedDB`, which a server does not have.",
       "Use `walletConnectWallet` from @cropskit/walletconnect, which loads it when a user asks for it.",
     );
+  if (source.allowsInlineScripts)
+    report("D_CSP_UNSAFE_INLINE", "warning")(
+      "This Content Security Policy runs every inline script, so injected code could ask the wallets of your users to sign.",
+      "Take 'unsafe-inline' out of `script-src` and use a nonce or hashes. cropskit needs no exception.",
+    );
   const runsOnServer = hasServer && !source.isClient;
   if (runsOnServer && (configs.length > 0 || NEXT_ENTRY.test(file)))
     if (imports.includes("@cropskit/core"))
@@ -117,8 +122,45 @@ function checkSource(source: Source, hasServer: boolean): Finding[] {
   return findings;
 }
 
+/** All rules of `@cropskit/ui` are in one layer, so any rule outside a layer wins over them. */
+function checkLayers(sources: readonly Source[]): Finding[] {
+  const layered = new Set(sources.flatMap((source) => source.layered.map(moduleName)));
+  const resets = sources.filter(
+    ({ file, hasOpenReset }) => hasOpenReset && !layered.has(moduleName(file)),
+  );
+  const tailwind = sources.find(({ imports }) => imports.includes("tailwindcss"));
+  // A stylesheet that imports the kit itself, after Tailwind, has them in the right order.
+  const isOrdered = sources.some(
+    ({ imports, ordersLayers }) =>
+      ordersLayers ||
+      (imports.includes("tailwindcss") &&
+        imports.indexOf("@cropskit/ui/styles.css") > imports.indexOf("tailwindcss")),
+  );
+  return [
+    ...resets.map(({ file }) => ({
+      code: "D_STYLES_OVERRIDDEN" as const,
+      severity: "warning" as const,
+      file,
+      message: "This `*` rule is in no layer, so it also wins over the styles of @cropskit/ui.",
+      fix: "Put it in a layer that comes first: `@layer reset, cropskit;` and `@layer reset { * { … } }`.",
+    })),
+    ...(tailwind && !isOrdered
+      ? [
+          {
+            code: "D_LAYER_ORDER" as const,
+            severity: "warning" as const,
+            file: tailwind.file,
+            message: "The reset of Tailwind can win over the styles of @cropskit/ui.",
+            fix: "Put `@layer theme, base, cropskit, components, utilities;` above the import of Tailwind.",
+          },
+        ]
+      : []),
+  ];
+}
+
 function checkStyles(sources: readonly Source[]): Finding[] {
-  if (sources.some(({ imports }) => imports.includes("@cropskit/ui/styles.css"))) return [];
+  if (sources.some(({ imports }) => imports.includes("@cropskit/ui/styles.css")))
+    return checkLayers(sources);
   const user = sources.find(({ imports }) => imports.some((from) => /^@cropskit\/ui\b/.test(from)));
   if (!user) return [];
   return [

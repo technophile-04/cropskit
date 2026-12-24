@@ -73,9 +73,13 @@ export class Batches {
       batch.hashes.push(hash);
       return hash;
     };
-    // A batch that cannot even start is refused, and its id stays free.
-    const first = await sendNext();
+    // Before anything is sent, so that no second batch with this id gets through meanwhile.
     this.#batches.set(id, batch);
+    const first = await sendNext().catch((error: unknown) => {
+      // A batch that cannot even start is refused, and its id is free again.
+      this.#batches.delete(id);
+      throw error;
+    });
     void (async () => {
       let hash = first;
       while (hash) {

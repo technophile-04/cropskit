@@ -27,8 +27,8 @@ export class LocalNodeError extends Error {
   readonly code: keyof typeof REMEDIATION;
   readonly remediation: string;
 
-  constructor(code: keyof typeof REMEDIATION, message: string) {
-    super(message);
+  constructor(code: keyof typeof REMEDIATION, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.code = code;
     this.remediation = REMEDIATION[code];
   }
@@ -81,7 +81,8 @@ export async function connectLocalNode(request: JsonRpcRequest): Promise<LocalNo
       return control("reset").catch((error: unknown) => {
         // Since version 3.
         if (fieldOf(error, "code") !== -32_004) throw error;
-        throw new LocalNodeError("E_RESET_UNSUPPORTED", "This version of Hardhat cannot reset.");
+        const message = "This version of Hardhat cannot reset.";
+        throw new LocalNodeError("E_RESET_UNSUPPORTED", message, { cause: error });
       });
     },
   };

@@ -58,10 +58,11 @@ export async function dev(command: string | undefined, options: DevOptions): Pro
     return await run(known, { rpc, address, amount });
   } catch (error) {
     if (error instanceof LocalNodeError)
-      throw new Failure(error.code, error.message, error.remediation);
+      throw new Failure(error.code, error.message, error.remediation, { cause: error });
     if (error instanceof Failure) throw error;
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Failure("E_RPC_FAILED", reason, "Look at the output of the node for the reason.");
+    const remediation = "Look at the output of the node for the reason.";
+    throw new Failure("E_RPC_FAILED", reason, remediation, { cause: error });
   }
 }
 

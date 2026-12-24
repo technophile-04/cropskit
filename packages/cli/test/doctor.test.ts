@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
@@ -137,6 +145,26 @@ describe("cropskit doctor", () => {
       app.edit(`${source}/wallet.tsx`, 'import "@cropskit/ui/styles.css";\n', "");
       return [`D_STYLES_MISSING ${source}/wallet.tsx`];
     },
+    "a reset outside every layer": (app, { source }) => {
+      app.write(`${source}/app.css`, "@media all { a, * { margin: 0; padding: 0 } }");
+      return [`D_STYLES_OVERRIDDEN ${source}/app.css`];
+    },
+    "Tailwind without a place for the kit's layer": (app, { source }) => {
+      app.write(`${source}/app.css`, '@import "tailwindcss";');
+      return [`D_LAYER_ORDER ${source}/app.css`];
+    },
+    "the kit's layer before the reset of Tailwind": (app, { source }) => {
+      app.write(`${source}/app.css`, '@layer cropskit, theme, base;\n@import "tailwindcss";');
+      return [`D_LAYER_ORDER ${source}/app.css`];
+    },
+    "a policy that lets every inline script run": (app) => {
+      app.write(
+        "next.config.ts",
+        `const dev = false;
+export const csp = \`default-src 'self'; script-src 'self' 'unsafe-inline'\${dev ? " 'unsafe-eval'" : ""};\`;`,
+      );
+      return ["D_CSP_UNSAFE_INLINE next.config.ts"];
+    },
     "a file that does not parse": (app, { source }) => {
       app.write(`${source}/broken.ts`, 'import { createConfig } from "wagmi";\nconst = ;');
       return [`D_UNREADABLE ${source}/broken.ts`];
@@ -222,6 +250,40 @@ export const Ours = (props) => <Provider config={config} {...props} />;`,
     await expect(app.findings()).resolves.toEqual(["D_DUPLICATE_INJECTED src/main.tsx"]);
   });
 
+  test("leaves styles and policies alone that do the kit no harm", async () => {
+    const app = project("next");
+    app.write(
+      "app/app.css",
+      `/* * { margin: 0 } */
+@layer theme, base, cropskit, components, utilities;
+@import "tailwindcss";
+@import "./reset.css" layer(base);
+* { box-sizing: border-box; }
+@layer base { *, ::before { margin: 0; } }
+.card > * { margin: 0; }
+.quote::before { content: "* { margin: 0 }"; }
+@media (prefers-reduced-motion) { * { animation: none; } }`,
+    );
+    app.write("app/reset.css", "* { margin: 0; }");
+    app.write(
+      "proxy.ts",
+      `export const csp = (nonce) => [
+  \`script-src 'self' 'nonce-\${nonce}' 'unsafe-inline'\`,
+  "script-src 'strict-dynamic' 'nonce-abc' 'unsafe-inline'",
+  "script-src 'self'; style-src 'self' 'unsafe-inline'",
+];
+// script-src 'unsafe-inline'`,
+    );
+    await expect(app.findings()).resolves.toEqual([]);
+  });
+
+  test("does not judge the styles of an app that does not use the kit", async () => {
+    const app = project("vite");
+    app.write("src/wallet.tsx", "export const Wallet = () => null;");
+    app.write("src/app.css", '@import "tailwindcss";\n* { margin: 0 }');
+    await expect(app.findings()).resolves.toEqual([]);
+  });
+
   test("warnings alone do not fail", async () => {
     const app = project("vite");
     app.edit("src/main.tsx", "[injected()]", "[injected(), injected()]");
@@ -257,5 +319,32 @@ export const Ours = (props) => <Provider config={config} {...props} />;`,
     const { exitCode, json } = await runJson(["doctor", "--cwd", tmpdir()]);
     expect(exitCode).toBe(1);
     expect(json.error).toMatchObject({ code: "E_NOT_A_PROJECT" });
+  });
+
+  test.each([
+    ["package.json", "{ oops"],
+    ["package.json", "null"],
+    ["node_modules/wagmi/package.json", ""],
+  ])("names a %s that says %j, which is no manifest", async (file, content) => {
+    const app = project("vite");
+    app.write(file, content);
+    const { exitCode, json } = await runJson(["doctor", "--cwd", app.dir]);
+    expect(exitCode).toBe(1);
+    expect(json).toMatchObject({
+      ok: false,
+      error: { code: "E_MANIFEST_INVALID", message: expect.stringContaining(join(app.dir, file)) },
+    });
+  });
+
+  test("stays JSON when something fails that nobody thought of", async () => {
+    const app = project("vite");
+    chmodSync(join(app.dir, "src"), 0);
+    onTestFinished(() => chmodSync(join(app.dir, "src"), 0o755));
+    const { exitCode, json } = await runJson(["doctor", "--cwd", app.dir]);
+    expect(exitCode).toBe(1);
+    expect(json).toMatchObject({
+      ok: false,
+      error: { code: "E_UNEXPECTED", message: expect.stringContaining("EACCES") },
+    });
   });
 });
