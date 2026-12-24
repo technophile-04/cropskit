@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/react/siwe"
-description: Sign the connected user in to your server.
+description: React hook for ERC-4361 Sign-In with Ethereum session state and lifecycle.
 package: "@cropskit/react/siwe"
 ---
 
@@ -10,13 +10,13 @@ package: "@cropskit/react/siwe"
 function useSiwe(adapter: SiweAdapter): Siwe;
 ```
 
-Signs the user in, and tells whether they are signed in.
+Coordinates ERC-4361 signing, server verification, and authenticated session state.
 
-- `adapter`: how to reach your server. Components that pass the same one share a session, so create it once, outside of them.
+- `adapter`: Server communication adapter. Instantiate once at module scope so all components passing the same `adapter` share a single session state.
 
-An attempt ends when the user changes account or chain, or disconnects. The session ends when they change account or disconnect, on the server too.
+Pending sign-in attempts cancel automatically on disconnect, account change, or chain switch. Existing server sessions sign out automatically when the user disconnects or switches accounts.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `Siwe` [#Siwe]
 
@@ -29,14 +29,14 @@ type Siwe = {
 };
 ```
 
-What `useSiwe` returns.
+Controller object returned by `useSiwe`.
 
-- `session`: whether the user is signed in.
-- `signIn`: does nothing while the user is signing in, or is signed in already.
-- `cancel`: stops waiting, or dismisses a failure.
-- `signOut`: ends the session.
+- `session`: Current `SiweState`.
+- `signIn`: Starts sign-in (no-op while already `signing` or `signed-in`).
+- `cancel`: Cancels an in-flight sign-in or dismisses a `failed` state.
+- `signOut`: Terminates the authenticated session on client and server.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `SiweState` [#SiweState]
 
@@ -64,9 +64,9 @@ type SiweState =
     };
 ```
 
-Whether the connected account is signed in. It is `loading` until the server has said whose session it has.
+Authenticated session state for the connected account. Remains `loading` until `adapter.getSession()` resolves.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `SignInOptions` [#SignInOptions]
 
@@ -77,9 +77,9 @@ type SignInOptions = {
 };
 ```
 
-Options of `signIn`.
+Options for `signIn`.
 
-- `connector`: a Wallet to connect first. One that knows ERC-7846 connects and signs in with one prompt. Any other asks twice. A Wallet that shows a code has to be connected before.
-- `statement`: a line for the user to read in the Wallet.
+- `connector`: Optional Wallet to connect prior to signing. ERC-7846 wallets combine connection and SIWE into a single prompt; other wallets prompt twice. Pairing/QR connectors must be connected before calling `signIn`.
+- `statement`: Optional human-readable statement displayed inside the ERC-4361 message.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).

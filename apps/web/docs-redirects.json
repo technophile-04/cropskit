@@ -1,1 +1,8 @@
-{}
+{
+  "/docs/learn/why-cropskit": "/docs/learn/architecture",
+  "/docs/learn/architecture#one-store": "/docs/learn/architecture#single-store",
+  "/docs/learn/architecture#quiet": "/docs/learn/architecture#zero-pre-intent-egress",
+  "/docs/learn/architecture#hard-cases": "/docs/learn/architecture#failure-modes",
+  "/docs/learn/architecture#pick-what-you-use": "/docs/learn/architecture#layers",
+  "/docs/learn/architecture#scope": "/docs/learn/architecture#non-goals"
+}

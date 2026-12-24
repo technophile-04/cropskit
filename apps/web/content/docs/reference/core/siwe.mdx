@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/siwe"
-description: Sign-In with Ethereum, for the browser and the server.
+description: Server-side ERC-4361 verification and browser SIWE adapters.
 package: "@cropskit/core/siwe"
 ---
 
-`verifySiwePayload` runs on the server. The adapter is for the browser, where `useSiwe` takes it.
+Server verification runs via `verifySiwePayload`; browser authentication flows wire a `SiweAdapter` into `useSiwe`.
 
 ## On the server [#server]
 
@@ -17,13 +17,13 @@ function verifySiwePayload(
 ): Promise<SiweVerification>;
 ```
 
-Checks a sign-in: its domain, its nonce, its time, its chain and its signature. It resolves with `valid: false` and a `reason` when any of them is wrong.
+Verifies an ERC-4361 payload—checking message format, domain, nonce, time window, chain ID, and cryptographic signature—returning `{ valid: false, reason }` on any mismatch.
 
-- `clients`: one viem client for each chain of the app. A smart account is checked on the chain that the message names.
+- `clients`: One viem public client per supported chain so smart-account signatures verify against the chain declared in the message.
 
-Accounts with a key need no request. Smart accounts need one, deployed (ERC-1271) or not yet (ERC-6492).
+EOA signatures verify locally without RPC calls; deployed (ERC-1271) and counterfactual (ERC-6492) smart accounts verify via the matching chain client.
 
-Concept: [Checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server).
+Concept: [Server-side SIWE verification](/docs/learn/capabilities-and-siwe#siwe-server).
 
 ### `VerifySiweParameters` [#VerifySiweParameters]
 
@@ -37,14 +37,14 @@ type VerifySiweParameters = {
 };
 ```
 
-What `verifySiwePayload` checks, and what it checks against.
+Verification inputs and expected constraints for `verifySiwePayload`.
 
-- `message`, `signature`: what the browser sent.
-- `domain`: the host that this server answers to, such as `app.example`. Take it from your settings, not from the request.
-- `nonce`: the one that the server kept for this browser. Delete it before the call.
-- `time`: defaults to now.
+- `message`, `signature`: Payload submitted by the client.
+- `domain`: Expected server hostname (for example, `app.example`) loaded from trusted server configuration, never from request headers.
+- `nonce`: Single-use nonce previously issued to this browser session; consume/delete it before verification.
+- `time`: Reference verification timestamp (defaults to `new Date()`).
 
-Concept: [Checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server).
+Concept: [Server-side SIWE verification](/docs/learn/capabilities-and-siwe#siwe-server).
 
 ### `SiweVerification` [#SiweVerification]
 
@@ -61,9 +61,9 @@ type SiweVerification =
     };
 ```
 
-What `verifySiwePayload` resolves with. Use this `address`, never one from the browser.
+Result returned by `verifySiwePayload`. Always establish server sessions using this verified `address`, never an unverified address sent by the client.
 
-Concept: [Checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server).
+Concept: [Server-side SIWE verification](/docs/learn/capabilities-and-siwe#siwe-server).
 
 ### `SiweRefusal` [#SiweRefusal]
 
@@ -77,9 +77,9 @@ type SiweRefusal =
   | "bad-signature";
 ```
 
-Why a sign-in was refused. It is for the server's logs. The browser needs to know only that it was.
+Structured refusal code for server-side logging and diagnostics. Return only a generic failure response to the browser.
 
-Concept: [Checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server).
+Concept: [Server-side SIWE verification](/docs/learn/capabilities-and-siwe#siwe-server).
 
 ## In the browser [#browser]
 
@@ -100,14 +100,14 @@ type SiweAdapter = {
 };
 ```
 
-How the browser reaches your server. When a method rejects, the reason becomes the `cause` of an `E_SIGN_IN_FAILED`.
+Client transport contract connecting `useSiwe` to your auth backend. Rejections from any method normalize to `E_SIGN_IN_FAILED` with the thrown error attached as `cause`.
 
-- `getNonce`: a new nonce of at least 8 letters and digits. `address` is missing when the user connects and signs in at once.
-- `verify`: whether the server accepted the signature and started a session.
-- `signOut`: ends the session. It is also called when the user disconnects or changes account.
-- `getSession`: whose session the server has, or `null`. Without it, a reload signs the user out.
+- `getNonce`: Fetches a fresh alphanumeric nonce of at least 8 characters. `address` is omitted during combined ERC-7846 connect-and-sign-in flows.
+- `verify`: Submits the signed payload and resolves `true` when the server starts a session.
+- `signOut`: Terminates the server session; invoked automatically on disconnect or account change.
+- `getSession`: Checks active server session ownership on mount, returning `{ address }` or `null`. Without it, sessions clear on page reload.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `SiweRequest` [#SiweRequest]
 
@@ -119,9 +119,9 @@ type SiweRequest = {
 };
 ```
 
-Who is signing in. `signal` aborts when the user cancels, or changes account or chain.
+Active account context passed to `SiweAdapter` calls. `signal` aborts if the user cancels or switches accounts or chains mid-request.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `SiwePayload` [#SiwePayload]
 
@@ -132,9 +132,9 @@ type SiwePayload = {
 };
 ```
 
-An ERC-4361 message and its signature.
+Signed ERC-4361 message text and hex signature.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `betterAuthSiweAdapter` [#betterAuthSiweAdapter]
 
@@ -142,9 +142,9 @@ Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
 function betterAuthSiweAdapter(authClient: BetterAuthSiweClient): SiweAdapter;
 ```
 
-Makes a `SiweAdapter` out of a Better Auth client. It needs Better Auth 1.7 or later, and the `siweClient` plugin.
+Creates a `SiweAdapter` backed by a Better Auth client (`>= 1.7` with the `siweClient` plugin).
 
-[The guide](/docs/guides/sign-in-with-ethereum) has both ends. Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+See the [Sign-In with Ethereum guide](/docs/guides/sign-in-with-ethereum) for end-to-end client and server wiring. Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `BetterAuthSiweClient` [#BetterAuthSiweClient]
 
@@ -171,6 +171,6 @@ type Answer<Data> = Promise<{
 type Options = { signal: AbortSignal };
 ```
 
-The parts of a Better Auth client that `betterAuthSiweAdapter` uses. `createAuthClient` returns one.
+Minimal structural interface satisfied by Better Auth's `createAuthClient` when configured with `siweClient()`.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).

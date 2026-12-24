@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/testing/conformance"
-description: The tests that every Wallet has to pass.
+description: Vitest conformance suite verifying connector and session adapter lifecycle invariants.
 package: "@cropskit/testing/conformance"
 ---
 
-This entry point needs Vitest. The scripted Wallets do not.
+Requires Vitest (`@cropskit/testing`'s mock and hostile wallets do not).
 
 ### `runAdapterConformanceSuite` [#runAdapterConformanceSuite]
 
@@ -15,12 +15,12 @@ function runAdapterConformanceSuite(
 ): void;
 ```
 
-Registers the tests of the Conformance Suite. Call it at the top level of a test file.
+Registers the Adapter Conformance Suite against a custom connector or session adapter. Invoke at the top level of a Vitest spec file.
 
-- `name`: the title of the tests.
-- `createAdapter`: runs once for each test. It returns a Wallet without a session.
+- `name`: Suite label passed to Vitest `describe`.
+- `createAdapter`: Factory invoked per test case; must return a fresh adapter instance with no active session.
 
-Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
+Concept: [Adapter Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
 
 ### `ConformanceAdapter` [#ConformanceAdapter]
 
@@ -32,13 +32,13 @@ type ConformanceAdapter = {
 };
 ```
 
-What `createAdapter` returns.
+Test harness returned by `createAdapter`.
 
-- `connector`: your Wallet, as an app would put it in `connectors`.
-- `promptCount`: how many times the vendor has opened UI.
-- `endSession`: logs the user out on the vendor's side.
+- `connector`: Connector factory under test, matching how applications register it in `connectors`.
+- `promptCount`: Count of interactive vendor prompts opened during the test.
+- `endSession`: Terminates the session directly on the vendor side to test external logout handling.
 
-Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
+Concept: [Adapter Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
 
 ### `ConformanceScenario` [#ConformanceScenario]
 
@@ -46,10 +46,10 @@ Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suit
 type ConformanceScenario = "approves" | "cancels" | "never-restores";
 ```
 
-What the vendor behind your Wallet does in a test.
+Vendor behavior stub requested for each conformance test case:
 
-- `"approves"`: the user completes every login.
-- `"cancels"`: the user closes or declines every login.
-- `"never-restores"`: login works, and the check for an existing session never answers.
+- `"approves"`: User completes every login flow.
+- `"cancels"`: User dismisses or declines every login flow.
+- `"never-restores"`: Interactive login succeeds, while passive session restoration hangs indefinitely.
 
-Concept: [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).
+Concept: [Adapter Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite).

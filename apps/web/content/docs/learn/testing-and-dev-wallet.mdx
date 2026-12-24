@@ -1,13 +1,11 @@
 ---
 title: Testing & Dev Wallet
-description: Test every failure without an extension, and click through a local app without a prompt.
+description: Simulate hostile wallet failures deterministically, verify adapters against the Conformance Suite, and drive local chains without extensions.
 ---
 
-## Scripted Wallets [#scripted-wallets]
+## Deterministic mock Wallets [#scripted-wallets]
 
-Your wallet flow works on your machine, with your extension, unlocked. A test runner has no extension. Installing one in a browser takes a profile, a seed phrase and a prompt that nobody clicks.
-
-[`mockWallet`](/docs/reference/testing#mockWallet) is a [Wallet](/docs/learn/wallets-and-discovery#wallet) that a test controls. It answers its prompts by itself, and you act as the user from the wallet's side:
+Wallet flows rarely get tested thoroughly in CI because browser extensions require profiles, seed phrases, and manual approval clicks. [`mockWallet`](/docs/reference/testing#mockWallet) gives tests a deterministic [Wallet](/docs/learn/wallets-and-discovery#wallet) whose prompts resolve programmatically and whose events you drive directly:
 
 ```ts
 import { mockWallet } from "@cropskit/testing";
@@ -22,28 +20,28 @@ export async function revokeAccess(): Promise<string> {
     transports: { [mainnet.id]: http() },
   });
   await connect(config, { connector: wallet });
-  wallet.emitAccountsChanged([]); // The user removes the site in their wallet.
+  wallet.emitAccountsChanged([]); // Simulate revoking site access inside the wallet.
   return config.state.status; // "disconnected"
 }
 ```
 
-[`mockWallet`](/docs/reference/testing#mockWallet) keeps its state between configs. Pass the same instance to a second `createConfig` to simulate a page reload.
+Because [`mockWallet`](/docs/reference/testing#mockWallet) persists its internal state across configs, passing the same instance into a fresh `createConfig` simulates a full page reload.
 
-## Hostile Wallet [#hostile-wallet]
+## Hostile Wallets [#hostile-wallet]
 
-The happy path is the easy test. The bugs are in the wallets that hang, lock and decline, and those are hard to get on demand.
+Happy-path tests miss the bugs that break real apps: extensions that hang during authorization, stay locked behind password screens, reject every call, connect on an unsupported chain, or announce themselves late.
 
-A **Hostile Wallet** misbehaves in one exact way, every time:
+A **Hostile Wallet** reproduces one exact failure mode every time it runs:
 
-| Wallet                                                                     | What it does                                   |
-| -------------------------------------------------------------------------- | ---------------------------------------------- |
-| [`hungAuthorizedWallet`](/docs/reference/testing#hungAuthorizedWallet)     | never says whether the site is authorized      |
-| [`lockedWallet`](/docs/reference/testing#lockedWallet)                     | opens an unlock prompt that nobody answers     |
-| [`rejectingWallet`](/docs/reference/testing#rejectingWallet)               | declines every request                         |
-| [`wrongChainWallet`](/docs/reference/testing#wrongChainWallet)             | connects on a chain that the app does not have |
-| [`delayedDiscoveryWallet`](/docs/reference/testing#delayedDiscoveryWallet) | announces itself late                          |
+| Wallet                                                                     | Simulated failure mode                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------ |
+| [`hungAuthorizedWallet`](/docs/reference/testing#hungAuthorizedWallet)     | never resolves authorization status              |
+| [`lockedWallet`](/docs/reference/testing#lockedWallet)                     | opens an unlock prompt that never resolves       |
+| [`rejectingWallet`](/docs/reference/testing#rejectingWallet)               | rejects every request                            |
+| [`wrongChainWallet`](/docs/reference/testing#wrongChainWallet)             | connects on a chain missing from the config      |
+| [`delayedDiscoveryWallet`](/docs/reference/testing#delayedDiscoveryWallet) | announces via EIP-6963 after a delay             |
 
-Each takes the options of [`mockWallet`](/docs/reference/testing#mockWallet). This test proves that a hung extension does not freeze a reload:
+Each helper accepts standard [`mockWallet`](/docs/reference/testing#mockWallet) options. The following Vitest test proves that a hung extension cannot stall passive session restore:
 
 ```ts
 // [!fold]
@@ -68,18 +66,18 @@ test("a hung wallet does not hold up the page", async () => {
     storage: createStorage({ storage: memory }),
     transports: { [mainnet.id]: http() },
   });
-  await config.storage?.setItem("recentConnectorId", "hung"); // The wallet of the last visit.
+  await config.storage?.setItem("recentConnectorId", "hung"); // Last-used Wallet from the previous visit.
 
   const { failures } = await restoreSession(config, { deadlineMs: 50 });
   expect(failures[0]?.error.code).toBe("E_RECONNECT_TIMEOUT");
 });
 ```
 
-## Conformance Suite [#conformance-suite]
+## Adapter Conformance Suite [#conformance-suite]
 
-You write a Wallet for another vendor. It connects. Does it log out of the vendor? Does a reload stay quiet? Can the user cancel and try again?
+Connecting once does not prove a custom adapter behaves safely: it must also log out cleanly, restore passively without popups, recover from cancellation, and avoid pre-intent network egress.
 
-The **Conformance Suite** asks all of that. Every Wallet of cropskit passes it, and yours can too. [`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) registers its tests in Vitest:
+The **Conformance Suite** encodes those invariants as reusable Vitest checks that every cropskit Wallet passes—and custom adapters can run the same suite via [`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite):
 
 ```ts
 import { sessionConnector, type WalletSession } from "@cropskit/core/session";
@@ -88,7 +86,7 @@ import {
   runAdapterConformanceSuite,
 } from "@cropskit/testing/conformance";
 
-/** Your stand-in for the vendor's SDK, which does what `scenario` says. */
+/** Stand-in for the vendor SDK configured according to `scenario`. */
 declare function fakeVendor(scenario: ConformanceScenario): {
   session: WalletSession;
   promptCount(): number;
@@ -107,9 +105,9 @@ runAdapterConformanceSuite("my adapter", (scenario) => {
 
 ## Dev Wallet [#dev-wallet]
 
-Tests are covered. Now you run the app against a local chain, and each click opens an extension. You approve, reset the chain, and the extension refuses the next nonce. A coding agent cannot click the extension at all.
+Running an app against a local Anvil or Hardhat node with a browser extension forces manual approvals and triggers nonce mismatches after every chain reset—while automated browser agents cannot click extension popups at all.
 
-A **Dev Wallet** is a Wallet for local chains that approves everything by itself. [`devWallet`](/docs/reference/dev#devWallet) makes its key when you connect:
+A **Dev Wallet** auto-approves requests on local development chains using an ephemeral key generated on connect via [`devWallet`](/docs/reference/dev#devWallet):
 
 ```ts
 import { devWallet } from "@cropskit/dev";
@@ -124,24 +122,25 @@ export const config = createConfig({
 });
 ```
 
-It works on Anvil and Hardhat, on chains 31337 and 1337. In an app without a local chain it stays out of the list, so it can stay in the config of a production build.
+Dev Wallet activates only on local chain IDs `31337` and `1337`, hiding itself automatically when a production config includes no local chain.
 
-<Aside title="Why the key must not hold real funds">
-  The key sits in the browser's storage, where any script on the page can read it.
-  `allowLiveNetworks: true` lets the Dev Wallet work on other chains anyway. Its name then says so,
-  and [`getDevWalletWarning`](/docs/reference/dev#getDevWalletWarning) returns a warning to show.
+<Aside title="Never fund the dev key on live networks">
+  The ephemeral private key lives in browser storage, where any script on the origin can read it.
+  Setting `allowLiveNetworks: true` overrides the chain guard, changes the Wallet label to warn
+  users, and makes [`getDevWalletWarning`](/docs/reference/dev#getDevWalletWarning) return a
+  banner message.
 </Aside>
 
-## The chain from a terminal [#cli]
+## Local chain CLI and static diagnostics [#cli]
 
-A new Dev Wallet has no ETH. A script needs the account's balance, or wants to act as an account whose key nobody has.
+A fresh Dev Wallet starts with zero ETH, and scripts or coding agents often need to check balances, fund accounts, or impersonate addresses without interactive prompts.
 
-The `cropskit` command drives the local chain. It asks no questions, and `--json` makes its answer one JSON value. That suits scripts and agents:
+The `cropskit` CLI exposes non-interactive commands for local Anvil and Hardhat nodes, and `--json` formats every result as a single machine-readable payload:
 
 ```sh
 npx @cropskit/cli dev fund --address 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 --json
 ```
 
-Missing `ssr: true`, omitted styles, or leftover kit imports fail quietly at runtime. `cropskit doctor` inspects the app statically and reports each setup mistake ([CLI reference](/docs/reference/cli#doctor)).
+For configuration issues that fail quietly at runtime—such as missing `ssr: true`, omitted styles, or leftover imports from a previous wallet kit—run `cropskit doctor` to perform static analysis across the app ([CLI reference](/docs/reference/cli#doctor)).
 
-That is all of Learn. [Guides](/docs/guides/migrate-from-rainbowkit) each do one task, and [Reference](/docs/reference/core) has every export.
+Continue with [Guides](/docs/guides/migrate-from-rainbowkit) for task-oriented walkthroughs, or inspect individual exports in [Reference](/docs/reference/core).

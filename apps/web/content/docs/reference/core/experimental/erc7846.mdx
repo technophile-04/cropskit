@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/experimental/erc7846"
-description: Connect and ask for Capabilities in one prompt. A draft that can change in any release.
+description: Experimental ERC-7846 connect-with-capabilities API. Subject to breaking changes in any release.
 package: "@cropskit/core/experimental/erc7846"
 ---
 
-ERC-7846 is a draft. This entry point can change or go away in any release. To connect and sign in at once, use `useSiwe` with a `connector`.
+ERC-7846 is a draft standard; exports here may change or be removed in any release. For combined connect-and-sign-in flows, pass `connector` to `useSiwe`'s `signIn`.
 
 ### `walletConnectWithCapabilities` [#walletConnectWithCapabilities]
 
@@ -15,11 +15,11 @@ function walletConnectWithCapabilities(
 ): Promise<WalletConnectResult>;
 ```
 
-Asks a Wallet to connect and to grant Capabilities in one prompt. It rejects with a `CropsKitError` when the user declines.
+Invokes `wallet_connect` to connect and negotiate capabilities in a single user prompt. Rejects with a `CropsKitError` if the user declines.
 
-wagmi does not hear about it. Call its `connect` afterwards. The Wallet knows the site by then and does not ask again.
+Because this bypasses wagmi's connection store, follow up with wagmi's `connect`—the Wallet already recognizes the origin and completes without a second prompt.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `WalletConnectResult` [#WalletConnectResult]
 
@@ -39,6 +39,6 @@ type WalletConnectResult =
     };
 ```
 
-What `walletConnectWithCapabilities` resolves with. `accounts` has what the Wallet granted for each account. `unsupported` means that the Wallet does not know the method.
+Result returned by `walletConnectWithCapabilities`. `accounts` contains granted capabilities per authorized address; `unsupported` indicates the Wallet does not implement `wallet_connect`.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).

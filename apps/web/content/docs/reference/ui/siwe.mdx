@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/ui/siwe"
-description: A dialog that asks a connected user to sign in.
+description: Prebuilt ERC-4361 Sign-In with Ethereum verification dialog.
 package: "@cropskit/ui/siwe"
 ---
 
@@ -10,11 +10,11 @@ package: "@cropskit/ui/siwe"
 function SiweVerifyStep(props: SiweVerifyStepProps): ReactNode;
 ```
 
-Asks a connected user to sign in. Render it once, next to the connect button.
+Prebuilt dialog prompting a connected user to complete SIWE verification. Mount once alongside `ConnectButton`.
 
-It opens by itself while the account is not signed in. A user who closes it stays connected. It opens again for another account, or when your app calls `signIn` of `useSiwe` with the same adapter.
+Opens automatically whenever a connected account lacks an active server session. Dismissing the dialog keeps the Wallet connected; it re-opens on account switch or when `useSiwe(adapter).signIn()` is called with the same adapter instance.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `SiweVerifyStepProps` [#SiweVerifyStepProps]
 
@@ -26,10 +26,10 @@ type SiweVerifyStepProps = {
 };
 ```
 
-Props of `SiweVerifyStep`.
+Props for `SiweVerifyStep`.
 
-- `adapter`: how to reach your server. Create it once, outside of your components.
-- `statement`: a line for the user to read in the Wallet.
-- `portalContainer`: where to mount the dialog. Defaults to `<body>`.
+- `adapter`: Server communication adapter instantiated once at module scope.
+- `statement`: Optional human-readable statement displayed inside the ERC-4361 message.
+- `portalContainer`: Mount target for the dialog portal. Defaults to `<body>`.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).

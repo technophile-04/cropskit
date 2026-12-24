@@ -1,25 +1,25 @@
 ---
-title: Connect Privy, Dynamic, thirdweb, Para, Safe & Base Account
-description: Add an external authentication vendor or Wallet next to every other Wallet.
+title: Connect Auth Vendors, Safe & Base Account
+description: Wire Privy, Dynamic, thirdweb, Para, Safe, and Base Account alongside standard EIP-6963 Wallets.
 ---
 
-You end with the vendor in your connect dialog, next to the wallets that are installed. Connecting opens the vendor's window, and disconnecting logs the user out of the vendor too.
+Expose embedded-wallet vendors, Safe, and Base Account as first-class wagmi connectors alongside installed browser extensions. Selecting a vendor opens its native authentication flow, and disconnecting terminates both the wagmi connection and the vendor session atomically.
 
-This guide builds on [Session Adapters](/docs/learn/session-adapters). You need a working [quick start](/docs/quick-start/nextjs).
+This guide builds on [Session Adapters](/docs/learn/session-adapters) and assumes a configured [quick start](/docs/quick-start/nextjs).
 
-## What the four adapters share [#shared]
+## Shared setup pattern [#shared]
 
-Privy, Dynamic, thirdweb and Para are set up the same way:
+Privy, Dynamic, thirdweb, and Para follow the same three-step integration contract:
 
-1. Call the adapter once, outside of any component.
-2. Put its `connector` in the `connectors` of the config.
-3. Render its `Provider` inside the vendor's own provider.
+1. Instantiate the adapter once at module scope.
+2. Pass `adapter.connector` into your wagmi `connectors` array.
+3. Mount `adapter.Provider` inside the vendor's root provider.
 
-Render [`<CropsKitSession />`](/docs/reference/react#CropsKitSession) on pages that omit [`useWallet`](/docs/reference/react#useWallet) ([Restoring the last Wallet](/docs/learn/connection-flow#restore)).
+Render [`<CropsKitSession />`](/docs/reference/react#CropsKitSession) on routes that do not call [`useWallet`](/docs/reference/react#useWallet) so passive restore runs on load ([Passive session restore](/docs/learn/connection-flow#restore)).
 
-The adapters run in the browser only. A server that calls `cookieToInitialState` needs a config with the same `storage` and without the adapter.
+Session adapters execute strictly in the browser. For SSR routes calling `cookieToInitialState`, build a parallel server config with identical `storage` and without vendor adapters.
 
-To rename an entry, pass `name`, such as `"Email or social"`.
+To customize the display label in the wallet picker, pass `name` (for example, `"Email or social"`).
 
 ## Privy [#privy]
 
@@ -66,11 +66,11 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-- Set `createOnLogin`. Without it, a user who logs in by email has no wallet, and connecting fails.
-- If you set Privy's `supportedChains`, include every chain of the wagmi config.
-- Leave out `@privy-io/wagmi`. It replaces the connectors of your config.
+- Enable `createOnLogin`; without it, email/social logins produce a user with no embedded wallet and connection fails.
+- If you configure Privy's `supportedChains`, include every chain declared in your wagmi config.
+- Do not install `@privy-io/wagmi`—it mutates and overrides your wagmi connector list.
 
-[`privyAdapter`](/docs/reference/privy#privyAdapter) has every option.
+See [`privyAdapter`](/docs/reference/privy#privyAdapter) for all options.
 
 ## Dynamic [#dynamic]
 
@@ -114,11 +114,11 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-- Add `walletConnectors: [EthereumWalletConnectors]` from `@dynamic-labs/ethereum` to `settings`.
-- In Dynamic's dashboard, enable embedded wallets for Ethereum and every chain of the wagmi config.
-- Leave out `@dynamic-labs/wagmi-connector`. It takes over the config.
+- Include `walletConnectors: [EthereumWalletConnectors]` from `@dynamic-labs/ethereum` in `settings`.
+- Enable Ethereum embedded wallets and every configured wagmi chain in the Dynamic dashboard.
+- Do not install `@dynamic-labs/wagmi-connector`—it takes over wagmi connector management.
 
-[`dynamicAdapter`](/docs/reference/dynamic#dynamicAdapter) has every option.
+See [`dynamicAdapter`](/docs/reference/dynamic#dynamicAdapter) for all options.
 
 ## thirdweb [#thirdweb]
 
@@ -165,11 +165,11 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-- To offer only some logins, pass `connect: { wallets: [inAppWallet()] }`. The list shows the installed wallets by itself.
-- Leave out thirdweb's `<AutoConnect>`. The `Provider` renders it with the same options.
-- thirdweb's SDK reports each connection to `c.thirdweb.com`. Say so in your privacy policy.
+- Restrict login methods via `connect: { wallets: [inAppWallet()] }`; browser extensions already appear via EIP-6963 discovery.
+- Omit thirdweb's `<AutoConnect>` component—`thirdweb.Provider` renders it automatically with matching options.
+- Note that thirdweb's SDK reports connections to `c.thirdweb.com`; disclose this in your privacy policy.
 
-[`thirdwebAdapter`](/docs/reference/thirdweb#thirdwebAdapter) has every option.
+See [`thirdwebAdapter`](/docs/reference/thirdweb#thirdwebAdapter) for all options.
 
 ## Para [#para]
 
@@ -216,15 +216,15 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-- Import `@getpara/react-sdk/styles.css` once, for Para's window.
-- Turn on EVM wallets for the API key in Para's developer portal.
-- Leave out `externalWalletConfig`. The list shows the installed wallets by itself.
+- Import `@getpara/react-sdk/styles.css` once at your app entry point for Para's modal styling.
+- Enable EVM wallets for your API key in the Para developer portal.
+- Omit `externalWalletConfig`—browser extensions already appear via EIP-6963 discovery.
 
-[`paraAdapter`](/docs/reference/para#paraAdapter) has every option.
+See [`paraAdapter`](/docs/reference/para#paraAdapter) for all options.
 
 ## Safe [#safe]
 
-[`safeWallet`](/docs/reference/safe#safeWallet) auto-connects inside Safe and stays unlisted elsewhere ([Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account)).
+[`safeWallet`](/docs/reference/safe#safeWallet) auto-connects when your app loads inside a Safe iframe and stays hidden everywhere else ([Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account)).
 
 ```npm
 npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-global/safe-apps-provider
@@ -243,11 +243,11 @@ export const config = createConfig({
 });
 ```
 
-- Safe opens your app in an iframe. Serve `manifest.json` with CORS headers, and do not forbid framing by `https://app.safe.global`.
-- For a self-hosted Safe, list its origin and Safe's own in `allowedDomains`.
-- After a disconnect, offer a button that connects the connector with `id: "safe"`. It is not in the list.
+- Serve `manifest.json` with permissive CORS headers and allow `https://app.safe.global` in your `frame-ancestors` CSP directive.
+- For self-hosted Safe deployments, pass both the custom origin and Safe's origin in `allowedDomains`.
+- Because [`safeWallet`](/docs/reference/safe#safeWallet) is unlisted in the picker, provide a dedicated reconnect button targeting the connector with `id: "safe"` if your app allows manual disconnect inside Safe.
 
-To connect a Safe to an app outside of Safe, use [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
+To connect a Safe account outside the Safe web iframe, use [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
 
 ## Base Account [#base-account]
 
@@ -268,10 +268,10 @@ export const config = createConfig({
 });
 ```
 
-Do not send the header `Cross-Origin-Opener-Policy: same-origin`. Base Account's window cannot answer the page then.
+Avoid sending `Cross-Origin-Opener-Policy: same-origin`—it breaks cross-window communication between your app and the Base Account popup.
 
-[`baseAccountWallet`](/docs/reference/base-account#baseAccountWallet) has every option.
+See [`baseAccountWallet`](/docs/reference/base-account#baseAccountWallet) for all options.
 
-## Check the setup [#check]
+## Verify session persistence and logout [#check]
 
-Connect with the vendor, reload, and disconnect. After the reload the user is still connected. After the disconnect, the vendor asks for a login again.
+Complete a vendor login, reload the page, and then trigger disconnect. The session should survive the reload without prompting, and disconnecting should clear vendor state so a subsequent connection prompts for login again.

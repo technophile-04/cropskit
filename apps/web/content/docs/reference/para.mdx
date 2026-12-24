@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/para"
-description: Para as a Wallet.
+description: First-party cropskit session adapter for Para embedded wallets.
 package: "@cropskit/para"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/para"
 npm install @cropskit/para @cropskit/core @cropskit/react @getpara/react-sdk
 ```
 
-[The setup](/docs/guides/connect-vendor-wallets#para) is in the guide.
+See the [Para setup guide](/docs/guides/connect-vendor-wallets#para) for provider wiring and portal requirements.
 
 ### `paraAdapter` [#paraAdapter]
 
@@ -16,14 +16,14 @@ npm install @cropskit/para @cropskit/core @cropskit/react @getpara/react-sdk
 function paraAdapter(options?: ParaAdapterOptions): ParaAdapter;
 ```
 
-Uses Para as a Wallet. Call it once, outside of any component. The id of its connector is `para`.
+Creates a Para session adapter (`id: "para"`). Instantiate once at module scope outside any React component.
 
-Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (closing Para's window yields `E_USER_REJECTED`) and runs in the browser only ([server config note](/docs/guides/connect-vendor-wallets#shared)).
+Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (dismissing Para's modal normalizes to `E_USER_REJECTED`) and runs strictly in the browser ([SSR config note](/docs/guides/connect-vendor-wallets#shared)).
 
-- It signs in the browser, and sends transactions through the `transports` of the config.
-- Connecting fails when the API key has no EVM wallets.
+- Signs locally in the browser and broadcasts transactions through your wagmi `transports`.
+- Connection fails if EVM wallets are not enabled for your API key in the Para developer portal.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `ParaAdapterOptions` [#ParaAdapterOptions]
 
@@ -34,12 +34,12 @@ type ParaAdapterOptions = {
 };
 ```
 
-Options of `paraAdapter`.
+Options for `paraAdapter`.
 
-- `name`: the name in the list. Defaults to `"Para"`.
-- `icon`: a URL or a data URI.
+- `name`: Display label in the wallet picker. Defaults to `"Para"`.
+- `icon`: Icon URL or inline data URI.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `ParaAdapter` [#ParaAdapter]
 
@@ -50,9 +50,9 @@ type ParaAdapter = {
 };
 ```
 
-What `paraAdapter` returns.
+Connector and bridge provider returned by `paraAdapter`.
 
-- `connector`: put it in the `connectors` of `createConfig`.
-- `Provider`: render it once, inside `ParaProvider`.
+- `connector`: Add to `createConfig`'s `connectors` array.
+- `Provider`: Mount once inside `ParaProvider`.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).

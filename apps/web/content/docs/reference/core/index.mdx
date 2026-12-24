@@ -1,16 +1,16 @@
 ---
 title: "@cropskit/core"
-description: Restore, disconnect and read a connection, without React.
+description: Framework-agnostic session restore, atomic disconnect, and connection state projection over wagmi.
 package: "@cropskit/core"
 ---
 
-Functions that act on a wagmi config. In React, use the hooks of [`@cropskit/react`](/docs/reference/react), which call these for you.
+Framework-agnostic primitives operating directly on a wagmi `Config`. In React applications, prefer the [`@cropskit/react`](/docs/reference/react) hooks wrapping these functions.
 
 ```npm
 npm install @cropskit/core @wagmi/core viem
 ```
 
-It also exports everything in [`@cropskit/core/config`](/docs/reference/core/config). Use that entry point in files that the server runs.
+Re-exports all symbols from [`@cropskit/core/config`](/docs/reference/core/config). Import from `@cropskit/core/config` directly inside server-executed files.
 
 ## Wallet State [#wallet-state]
 
@@ -20,11 +20,11 @@ It also exports everything in [`@cropskit/core/config`](/docs/reference/core/con
 function projectWalletState(config: Pick<Config, "state" | "chains">): WalletState;
 ```
 
-Computes the Wallet State from wagmi's live state. It returns a new object on each call.
+Derives the current `WalletState` snapshot from wagmi's live store, returning a fresh object on each call.
 
-- `config`: a wagmi config, or anything with its `state` and `chains`.
+- `config`: A wagmi `Config` or any object exposing `state` and `chains`.
 
-A stored session that no Wallet has confirmed is `loading`, even when wagmi's own `status` says `connected`. It becomes `connected` or `disconnected` once `restoreSession` settles.
+An unverified persisted session projects to `loading` even if wagmi's raw `status` reports `connected`, transitioning to `connected` or `disconnected` only once `restoreSession` settles.
 
 Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 
@@ -52,12 +52,12 @@ type WalletState =
     };
 ```
 
-What `projectWalletState` and `useWallet` return.
+Discriminated union returned by `projectWalletState` and `useWallet`.
 
-- `loading`: nothing is known yet.
-- `disconnected`: no Wallet is connected.
-- `connected`: the app supports the Wallet's chain, and `chain` is its entry in the config.
-- `unsupported-chain`: the Wallet is on `chainId`, which the config does not have.
+- `loading`: Hydration or passive session restore is still in flight.
+- `disconnected`: No Wallet is connected.
+- `connected`: Connected on a configured chain; `chain` is the matching entry from `config.chains`.
+- `unsupported-chain`: Connected on `chainId`, which is not declared in `config.chains`.
 
 Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 
@@ -69,13 +69,13 @@ Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 function restoreSession(config: Config, options?: RestoreOptions): Promise<RestoreResult>;
 ```
 
-Reopens the Wallet that the user connected last. It never opens a prompt.
+Passively reconnects the most recently used Wallet without triggering approval prompts.
 
-It never rejects. A Wallet that hangs or throws is listed in `failures`, with `E_RECONNECT_TIMEOUT` or `E_SESSION_RESTORE_FAILED`. A second call during a restore returns the same promise.
+Never rejects. Connectors that hang or throw are captured in `failures` with `E_RECONNECT_TIMEOUT` or `E_SESSION_RESTORE_FAILED`. Concurrent calls share the same in-flight promise.
 
-If the user connects a Wallet before the restore ends, their choice stands.
+If the user explicitly connects a Wallet before restoration completes, the user's explicit connection takes precedence.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `RestoreOptions` [#RestoreOptions]
 
@@ -85,11 +85,11 @@ type RestoreOptions = SessionOptions & {
 };
 ```
 
-Options of `restoreSession`. It adds one field to `SessionOptions`.
+Options for `restoreSession`, extending `SessionOptions`.
 
-- `multiConnection`: restores every authorized Wallet instead of the last one. Defaults to `false`.
+- `multiConnection`: Reconnect all previously authorized Wallets rather than only the most recent connector. Defaults to `false`.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `RestoreResult` [#RestoreResult]
 
@@ -100,12 +100,12 @@ type RestoreResult = {
 };
 ```
 
-What `restoreSession` resolves with. Both lists are empty when there was nothing to restore, or when the user acted first.
+Settlement payload returned by `restoreSession`. Both arrays are empty if no persisted session existed or if an explicit connection superseded restore.
 
-- `restored`: the reopened connectors. The first one is the current Wallet.
-- `failures`: the Wallets that did not come back, and why.
+- `restored`: Reconnected connectors, with the active connector first.
+- `failures`: Connectors that failed or timed out during restoration.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `disconnectWallet` [#disconnectWallet]
 
@@ -118,11 +118,11 @@ function disconnectWallet(
 }>;
 ```
 
-Ends every connection of the config.
+Atomically disconnects all active connections on the wagmi config and clears persisted restore state.
 
-It never rejects. A Wallet that fails to log out is listed in `failures` with `E_DISCONNECT_FAILED`. The app is disconnected all the same, and the next restore skips that Wallet.
+Never rejects. Any connector that fails to confirm disconnection is recorded in `failures` with `E_DISCONNECT_FAILED`, while local state still transitions to disconnected and future restores skip that connector.
 
-Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
+Concept: [Atomic disconnect](/docs/learn/connection-flow#disconnect).
 
 ### `SessionOptions` [#SessionOptions]
 
@@ -133,12 +133,12 @@ type SessionOptions = {
 };
 ```
 
-Options of `disconnectWallet`, and the base of `RestoreOptions`.
+Shared deadline and scheduler options for `disconnectWallet` and `restoreSession`.
 
-- `deadlineMs`: how long one Wallet may take to answer. Defaults to 3000.
-- `env`: the source of time. Only tests set it.
+- `deadlineMs`: Per-connector timeout budget in milliseconds. Defaults to `3000`.
+- `env`: Custom timer scheduler for deterministic testing.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `SessionFailure` [#SessionFailure]
 
@@ -149,9 +149,9 @@ type SessionFailure = {
 };
 ```
 
-A Wallet that did not restore or log out, and the `CropsKitError` that says why.
+Record pairing a connector with the normalized `CropsKitError` encountered during restore or disconnect.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `CoreEnv` [#CoreEnv]
 
@@ -161,11 +161,11 @@ type CoreEnv = {
 };
 ```
 
-What core needs from its surroundings. A test passes its own to control time.
+Host timer abstraction injected by tests to control timeout deadlines deterministically.
 
-- `schedule`: runs `run` after `ms`, and returns a function that cancels it.
+- `schedule`: Invokes `run` after `ms` milliseconds and returns a cancellation callback.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ## Connection Attempt [#connection-attempt]
 
@@ -175,12 +175,12 @@ Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
 function transition(state: ConnectAttempt, event: ConnectEvent): ConnectAttempt;
 ```
 
-Moves a Connection Attempt forward. It is pure, and returns the same object when nothing changed.
+Pure state reducer advancing a `ConnectAttempt`. Returns the existing object reference when an event produces no state change.
 
-- `state`: the attempt so far. Start with `{ status: "idle" }`.
-- `event`: what happened.
+- `state`: Current attempt state (initialize with `{ status: "idle" }`).
+- `event`: User intent or async lifecycle event.
 
-An event with the `attemptId` of an earlier attempt changes nothing. Core runs no timers: send `delayed` when you want to show a hint.
+Events tagged with a stale `attemptId` are ignored. Because core owns no timers, dispatch `{ type: "delayed", attemptId }` externally when rendering a waiting hint.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -206,11 +206,11 @@ type ConnectAttempt =
     };
 ```
 
-The user's current Connection Attempt.
+State of the active connection attempt.
 
-- `idle`: nothing is under way.
-- `pending`: the Wallet has been asked. `uri` is the pairing URI, once there is one. `delayed` says that the user needs a hint.
-- `failed`: `error` says why.
+- `idle`: No connection attempt in progress.
+- `pending`: Request dispatched to `connector`. `uri` populates once a pairing URI arrives; `delayed` indicates the wallet prompt has exceeded the hint threshold.
+- `failed`: Attempt terminated with normalized `error`.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -253,8 +253,8 @@ type ConnectEvent =
     };
 ```
 
-What can happen to a Connection Attempt. `start`, `retry`, `cancel` and `reset` come from the user. `uri`, `delayed`, `succeeded` and `failed` are reports about one attempt.
+Events accepted by `transition`. User-driven events are `start`, `retry`, `cancel`, and `reset`; async attempt outcomes are `uri`, `delayed`, `succeeded`, and `failed`.
 
-Give each `start` and `retry` an `attemptId` that was never used before.
+Generate a fresh unique `attemptId` for every `start` and `retry` event.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).

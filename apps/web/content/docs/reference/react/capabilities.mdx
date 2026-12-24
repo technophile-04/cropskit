@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/react/capabilities"
-description: Hooks for Capabilities, atomic batches and delegated accounts.
+description: React hooks for EIP-5792 capability probing, atomic call batches, and EIP-7702 account delegation.
 package: "@cropskit/react/capabilities"
 ---
 
@@ -10,13 +10,13 @@ package: "@cropskit/react/capabilities"
 function useCapabilities(options?: { chainId?: number }): CapabilitiesState;
 ```
 
-Asks the connected Wallet for its Capabilities on a chain. It opens no prompt.
+Passively probes EIP-5792 capabilities for the connected Wallet on a target chain without opening a user prompt.
 
-- `chainId`: defaults to the chain of the Wallet.
+- `chainId`: Target chain ID (defaults to the Wallet's current chain).
 
-It asks again when the account, the chain or the Wallet changes. It never shows an answer that was about another one.
+Re-queries automatically when the account, chain, or connector changes and discards stale responses from prior connections.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `CapabilitiesState` [#CapabilitiesState]
 
@@ -40,13 +40,13 @@ type CapabilitiesState =
     };
 ```
 
-What `useCapabilities` returns.
+Discriminated state returned by `useCapabilities`.
 
-- `atomic`: whether the Wallet can run calls as one.
-- `hasPaymaster`: whether the app can pay for gas.
-- `capabilities`: everything that the Wallet reported.
+- `atomic`: Whether the Wallet supports atomic batch execution.
+- `hasPaymaster`: Whether ERC-7677 paymaster sponsorship is advertised.
+- `capabilities`: Full merged capability map reported by the Wallet.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `useAtomicCalls` [#useAtomicCalls]
 
@@ -54,11 +54,11 @@ Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
 function useAtomicCalls(options?: AtomicCallsOptions): AtomicCalls;
 ```
 
-Sends calls that all succeed or all have no effect.
+Submits strictly atomic EIP-5792 call batches where every call succeeds or all revert together.
 
-The batch fails with `E_ATOMIC_UNSUPPORTED` when the Wallet cannot promise that. It fails with `E_CONNECT_TIMEOUT` when the Wallet says nothing. A user who approves after that still sends it, and it becomes `sent`.
+Fails with `E_ATOMIC_UNSUPPORTED` when the Wallet cannot guarantee atomicity, and `E_CONNECT_TIMEOUT` if the prompt exceeds `timeoutMs`. If the user approves after a timeout, the state transitions to `sent` with the returned batch ID.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `AtomicCallsOptions` [#AtomicCallsOptions]
 
@@ -68,11 +68,11 @@ type AtomicCallsOptions = {
 };
 ```
 
-Options of `useAtomicCalls`.
+Options for `useAtomicCalls`.
 
-- `timeoutMs`: when to give up on the Wallet. Defaults to 5 minutes.
+- `timeoutMs`: Wait budget in milliseconds before timing out. Defaults to 5 minutes.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `AtomicCalls` [#AtomicCalls]
 
@@ -86,13 +86,13 @@ type AtomicCalls = {
 };
 ```
 
-What `useAtomicCalls` returns.
+Controller object returned by `useAtomicCalls`.
 
-- `batch`: where the batch is.
-- `send`: asks the Wallet to run the calls. It does nothing while another batch is `pending`.
-- `reset`: stops waiting, or dismisses the outcome.
+- `batch`: Current `BatchState`.
+- `send`: Submits the atomic call batch (no-op while a batch is already `pending`).
+- `reset`: Cancels waiting or resets a terminal state to `idle`.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `BatchState` [#BatchState]
 
@@ -114,9 +114,9 @@ type BatchState =
     };
 ```
 
-Where a batch is. The `id` of a `sent` one is for wagmi's `useWaitForCallsStatus`. It says when the calls are on the chain.
+Lifecycle state for an atomic batch. Pass `id` from the `sent` state to wagmi's `useWaitForCallsStatus` to track on-chain confirmation.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `useDelegation` [#useDelegation]
 
@@ -124,11 +124,11 @@ Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 function useDelegation(options?: { chainId?: number }): DelegationState;
 ```
 
-Reads whether the connected account delegated to a contract on a chain.
+Reads on-chain EIP-7702 delegation status for the connected account.
 
-- `chainId`: defaults to the chain of the Wallet.
+- `chainId`: Target chain ID (defaults to the Wallet's current chain).
 
-Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+Concept: [EIP-7702 account delegation](/docs/learn/capabilities-and-siwe#delegation).
 
 ### `DelegationState` [#DelegationState]
 
@@ -151,9 +151,9 @@ type DelegationState =
     };
 ```
 
-What `useDelegation` returns.
+Discriminated state returned by `useDelegation`.
 
-- `delegation`: what kind of account it is.
-- `atomic`: `"ready"` when the Wallet offers to upgrade the account on the first atomic batch. It is `undefined` until the Wallet says.
+- `delegation`: On-chain account classification (`eoa`, `delegated-eoa`, or `contract`).
+- `atomic`: `"ready"` when the Wallet can upgrade an EOA on the first atomic batch; `undefined` until capability probing resolves.
 
-Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+Concept: [EIP-7702 account delegation](/docs/learn/capabilities-and-siwe#delegation).

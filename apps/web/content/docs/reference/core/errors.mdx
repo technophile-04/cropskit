@@ -1,11 +1,11 @@
 ---
 title: Error codes
-description: Every code of a CropsKitError, and what to do about it.
+description: Canonical CropsKitError codes, messages, and remediation steps.
 ---
 
-Each error of cropskit is a [`CropsKitError`](/docs/reference/core/config#CropsKitError) with one of these codes. The first sentence of an entry is its `message`. The second paragraph is its `remediation`.
+Every normalized cropskit error is a [`CropsKitError`](/docs/reference/core/config#CropsKitError) carrying one of the codes below. The first paragraph in each entry is `message`; the second paragraph is `remediation`.
 
-[`normalizeError`](/docs/reference/core/config#normalizeError) turns any other error into one.
+[`normalizeError`](/docs/reference/core/config#normalizeError) converts raw provider, viem, and wagmi errors into these codes.
 
 ### `E_USER_REJECTED` [#E_USER_REJECTED]
 
@@ -13,7 +13,7 @@ The request was declined or cancelled.
 
 Nothing is broken. Let the user try again when they are ready.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `E_WALLET_LOCKED` [#E_WALLET_LOCKED]
 
@@ -37,7 +37,7 @@ The last-used wallet did not respond while its session was being restored.
 
 Offer a normal connect. If it keeps happening, ask the user to restart the wallet extension, or raise `deadlineMs`.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `E_UNSUPPORTED_CHAIN` [#E_UNSUPPORTED_CHAIN]
 
@@ -47,7 +47,7 @@ Switch to a chain in your `wagmi` config, or add this one to `chains` and `trans
 
 A Dev Wallet also fails with it on a chain that is not local.
 
-Concept: [The right network](/docs/learn/connection-flow#network).
+Concept: [Inline network switching](/docs/learn/connection-flow#network).
 
 ### `E_CONNECTOR_NOT_FOUND` [#E_CONNECTOR_NOT_FOUND]
 
@@ -63,7 +63,7 @@ The wallet is not installed, or has lost its connection.
 
 Ask the user to install, enable or restart the wallet, then reload the page.
 
-Concept: [Discovery](/docs/learn/wallets-and-discovery#discovery).
+Concept: [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
 ### `E_PAIRING_EXPIRED` [#E_PAIRING_EXPIRED]
 
@@ -71,7 +71,7 @@ The pairing code expired before a wallet used it.
 
 Start a new connection attempt to get a fresh code.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).
 
 ### `E_PAIRING_CANCELLED` [#E_PAIRING_CANCELLED]
 
@@ -127,7 +127,7 @@ Ask the user to free up storage or clear this website's data, close its other ta
 
 Private browsing blocks or restricts `indexedDB`, which WalletConnect requires.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `E_SESSION_RESTORE_FAILED` [#E_SESSION_RESTORE_FAILED]
 
@@ -135,7 +135,7 @@ The previous wallet session could not be restored.
 
 Ask the user to connect again. The `cause` holds the wallet's own error.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ### `E_DISCONNECT_FAILED` [#E_DISCONNECT_FAILED]
 
@@ -143,7 +143,7 @@ The wallet did not confirm that it disconnected.
 
 The app is disconnected and will not restore this session. To revoke access too, remove the site inside the wallet.
 
-Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
+Concept: [Atomic disconnect](/docs/learn/connection-flow#disconnect).
 
 ### `E_METHOD_UNSUPPORTED` [#E_METHOD_UNSUPPORTED]
 
@@ -151,7 +151,7 @@ The wallet does not support this request.
 
 Hide the feature for this wallet, or do it in a way that every wallet supports.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `E_ATOMIC_UNSUPPORTED` [#E_ATOMIC_UNSUPPORTED]
 
@@ -159,7 +159,7 @@ The wallet cannot run these calls as one all-or-nothing batch on this chain.
 
 Ask the user for another wallet. Send the calls one by one only if it is safe for the later ones to fail.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `E_UPGRADE_REJECTED` [#E_UPGRADE_REJECTED]
 
@@ -167,7 +167,7 @@ The user declined the account upgrade that batching needs.
 
 Explain what the upgrade is for, then let the user try again.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `E_SIGN_IN_FAILED` [#E_SIGN_IN_FAILED]
 
@@ -175,7 +175,7 @@ The app's server did not complete the sign-in or sign-out.
 
 Let the user try again. If it keeps failing, check that the server expects this page's host and a nonce it issued itself. The `cause` holds its answer.
 
-Concept: [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe).
+Concept: [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe).
 
 ### `E_INTERNAL` [#E_INTERNAL]
 
@@ -183,4 +183,4 @@ Something unexpected went wrong.
 
 Inspect `cause` for the original error. If cropskit caused it, open an issue.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).

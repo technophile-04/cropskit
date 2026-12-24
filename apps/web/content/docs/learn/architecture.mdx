@@ -1,0 +1,107 @@
+---
+title: Architecture
+description: Solid connection invariants, a replaceable UI and adapter surface, and a deterministic verification perimeter.
+---
+
+Wallet kits usually bundle UI components, relay SDKs, vendor auth contexts, and a parallel React store into a single runtime. That coupling works for an initial prototype, yet it becomes fragile as soon as you customize the modal, swap authentication vendors, or ask a coding agent to refactor your checkout flow.
+
+## Solid invariants, liquid surface [#solid-core]
+
+The design borrows a simple separation from [The Dawn of Liquid Software](https://www.paradigm.xyz/writing/liquid-software): keep core state and protocol invariants solid, make the application-facing surface replaceable, and surround both with deterministic verification.
+
+In cropskit, those three boundaries map directly to package layers:
+
+1. **Solid core** — `@cropskit/core` and `@cropskit/react` own Wallet State, bounded Connection Attempt transitions, passive session restore, EIP-native capability probing, and normalized error handling on top of `wagmi` v3.
+2. **Replaceable surface** — `@cropskit/ui` tokens, shadcn registry source copies (`cropskit add ui`), headless [`useConnectDialog`](/docs/reference/react#useConnectDialog), pluggable [`PairingTransport`](/docs/reference/core/pairing#PairingTransport) implementations, and isolated vendor adapters can be forked or replaced without touching core invariants.
+3. **Verification perimeter** — `@cropskit/testing`, five Hostile Wallets, the Conformance Suite, `@cropskit/dev`, and `cropskit doctor --json` catch regressions before changes reach a browser extension or production user.
+
+Because the invariants live beneath the UI and outside vendor SDKs, both human engineers and coding agents can reshape the visible surface rapidly while automated checks keep behavior grounded.
+
+## Single state store [#single-store]
+
+Most wallet kits maintain an internal account store alongside `wagmi`. As soon as a component reads from the kit while a transaction hook reads from `wagmi`, the two copies drift apart—leaving headers showing an address while forms prompt to connect.
+
+cropskit owns no account store and requires no context provider of its own. `wagmi` holds the live connection, and every cropskit hook derives state from it directly. You configure `wagmi` with `createConfig` and mount `WagmiProvider`:
+
+```tsx
+// [!fold]
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createConfig, http, WagmiProvider } from "wagmi";
+import { mainnet } from "wagmi/chains";
+
+const queryClient = new QueryClient();
+const config = createConfig({
+  chains: [mainnet],
+  ssr: true,
+  transports: { [mainnet.id]: http() },
+});
+// [!endfold]
+import { ConnectButton } from "@cropskit/ui";
+
+export function App() {
+  return (
+    <WagmiProvider config={config} reconnectOnMount={false}>
+      <QueryClientProvider client={queryClient}>
+        <ConnectButton />
+      </QueryClientProvider>
+    </WagmiProvider>
+  );
+}
+```
+
+Any `wagmi` hook works beside any cropskit hook because both observe the exact same store.
+
+## Zero pre-intent egress [#zero-pre-intent-egress]
+
+Opening a page with a connect button often triggers remote SDK downloads, relay WebSocket handshakes, and analytics beacons before the user interacts with anything. That background work inflates initial bundles, introduces hydration delays, and leaks visitor metadata prior to consent.
+
+cropskit performs no network requests, boots no vendor SDKs, and emits no telemetry before explicit user intent—unless a returning user has a saved connection to restore passively. Relay SDKs such as WalletConnect load only on connect or passive restore. See [Benchmarks & Bundle Size](/docs/guides/benchmarks) for measured bundle and network counts alongside other kits.
+
+## Bounded failure modes [#failure-modes]
+
+Wallet integrations rarely break on the happy path; they fail in edge cases that manual demos skip:
+
+- An extension never resolves authorization, leaving the page stuck in a reconnecting state indefinitely.
+- A user disconnects, reloads the page, and silently reconnects to a different previously approved extension.
+- A single browser extension announces itself twice and renders duplicate rows in the picker.
+- Server rendering outputs a connect button while the client immediately hydrates an address, triggering a hydration mismatch.
+- A user cancels a slow wallet prompt, picks a second wallet, and gets overwritten when the first wallet resolves late.
+
+Each failure mode maps to a concrete invariant in the core layer: bounded passive restore deadlines, single-wallet reconnect tracking, EIP-6963 deduplication by `rdns`, SSR-safe `loading` projection, and attempt-ID fencing inside the Connection Attempt state machine. The remaining Learn pages walk through each mechanism in order.
+
+## Package layers [#layers]
+
+Combining email login from one vendor with mobile pairing from another often breaks when a vendor package replaces your `wagmi` config. cropskit keeps every vendor adapter and optional transport in its own package, so anything you do not install contributes zero bytes and zero peer warnings.
+
+The runtime consists of three layered packages:
+
+- **`@cropskit/core`** — framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Experimental Extensions.
+- **`@cropskit/react`** — headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
+- **`@cropskit/ui`** — accessible prebuilt components ([`ConnectButton`](/docs/reference/ui#ConnectButton), [`ConnectModal`](/docs/reference/ui#ConnectModal), [`AccountPopover`](/docs/reference/ui#AccountPopover), [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)) built strictly on top of the other two layers.
+
+You can adopt only the core logic, build custom dialogs over the headless hooks, or copy `@cropskit/ui` source files into your repository.
+
+## Verification perimeter [#verification-perimeter]
+
+Fast iteration on the surface layer only stays safe when invariants are checked automatically instead of manually clicked through in a browser extension:
+
+- **`@cropskit/testing`** provides deterministic [`mockWallet`](/docs/reference/testing#mockWallet) fixtures and five Hostile Wallets that reproduce hung authorizations, locked prompts, rejections, unsupported chains, and delayed Discovery in Vitest.
+- **`@cropskit/testing/conformance`** runs [`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) to verify single-click logout, popup-free restore, cancellation recovery, and zero pre-intent egress against every Wallet and Session Connector.
+- **`@cropskit/dev`** and **`@cropskit/cli`** supply an ephemeral local-chain [`devWallet`](/docs/reference/dev#devWallet), non-interactive JSON chain commands, and `cropskit doctor --json` static analysis to catch configuration mistakes such as missing `ssr: true`.
+
+See [Testing & Dev Wallet](/docs/learn/testing-and-dev-wallet) for the full verification workflow.
+
+## Replaceable surface [#replaceable-surface]
+
+Every customization boundary uses plain, inspectable interfaces so changes stay local:
+
+- **CSS tokens and slots** — `@cropskit/ui` reads standard CSS custom properties inside a cascade layer, keeping dark mode and brand overrides in CSS rather than runtime theme objects ([Customize UI](/docs/guides/customize-ui)).
+- **Source ownership** — `cropskit add ui` installs component files through the shadcn registry so you can edit markup and layout directly in your codebase.
+- **Headless dialogs** — [`useConnectDialog`](/docs/reference/react#useConnectDialog) returns a discriminated view union without rendering DOM nodes, decoupling presentation from connection flow logic.
+- **Pluggable transports and adapters** — custom mobile relays implement [`PairingTransport`](/docs/reference/core/pairing#PairingTransport), while embedded authentication products implement [`WalletSession`](/docs/reference/core/session#WalletSession).
+
+## Non-goals [#non-goals]
+
+cropskit focuses strictly on EVM wallet connection for `wagmi` v3 and `viem` v2. It intentionally excludes token swaps, portfolio views, fiat on-ramps, sponsored wallet rankings, and built-in analytics.
+
+Next: [Wallets & Discovery](/docs/learn/wallets-and-discovery) defines what a Wallet is and how browsers announce installed extensions.

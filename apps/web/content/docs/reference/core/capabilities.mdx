@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/capabilities"
-description: Ask what a Wallet can do, and send atomic batches.
+description: EIP-5792 capability probing, strict atomic batch execution, and EIP-7702 delegation inspection.
 package: "@cropskit/core/capabilities"
 ---
 
-In React, use the hooks of [`@cropskit/react/capabilities`](/docs/reference/react/capabilities).
+Framework-agnostic helpers for EIP-5792 capabilities, strict atomic batches, and EIP-7702 account delegation. In React applications, prefer the hooks in [`@cropskit/react/capabilities`](/docs/reference/react/capabilities).
 
 ## Capabilities [#capabilities]
 
@@ -14,11 +14,11 @@ In React, use the hooks of [`@cropskit/react/capabilities`](/docs/reference/reac
 function getMergedCapabilities(config: Config, scope?: CapabilityScope): Promise<Capabilities>;
 ```
 
-Asks the Wallet for its Capabilities on one chain, with `wallet_getCapabilities` of EIP-5792. It opens no prompt.
+Queries EIP-5792 `wallet_getCapabilities` for a target chain without opening a user prompt, merging global `"0x0"` capabilities into the chain-specific record.
 
-A Wallet without EIP-5792 has none, and the result is empty. What a Wallet lists for every chain, under `"0x0"`, is included. It rejects with a `CropsKitError`.
+Wallets without EIP-5792 support resolve to an empty object. Rejects with a normalized `CropsKitError` on provider failure.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `Capabilities` [#Capabilities]
 
@@ -28,9 +28,9 @@ type Capabilities = {
 };
 ```
 
-The Capabilities of a Wallet on one chain, by name, as the Wallet reported them. Read `atomic` with `getAtomicStatus`, and `paymasterService` with `hasPaymasterService`.
+Capability map reported by a Wallet for a single chain. Inspect `atomic` with `getAtomicStatus` and `paymasterService` with `hasPaymasterService`.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `CapabilityScope` [#CapabilityScope]
 
@@ -42,9 +42,9 @@ type CapabilityScope = {
 };
 ```
 
-Which Wallet to ask, and about what. The current Wallet, its account and its chain are the defaults.
+Target Wallet, account, and chain to query. Unset fields default to the currently active connection.
 
-Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
+Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
 ### `getAtomicStatus` [#getAtomicStatus]
 
@@ -52,9 +52,9 @@ Concept: [Capability](/docs/learn/capabilities-and-siwe#capability).
 function getAtomicStatus(capabilities: Capabilities): AtomicStatus;
 ```
 
-Reads the `atomic` Capability. A Wallet that does not mention it is `"unsupported"`.
+Extracts the normalized `atomic` capability status, defaulting to `"unsupported"` when absent.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `AtomicStatus` [#AtomicStatus]
 
@@ -62,9 +62,9 @@ Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 type AtomicStatus = "supported" | "ready" | "unsupported";
 ```
 
-Whether a Wallet can run calls as one. With `"ready"`, it first asks the user to upgrade the account.
+Indicates whether the Wallet executes batched calls atomically. `"ready"` indicates the Wallet will prompt to upgrade the account before executing the batch.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `hasPaymasterService` [#hasPaymasterService]
 
@@ -72,9 +72,9 @@ Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 function hasPaymasterService(capabilities: Capabilities): boolean;
 ```
 
-Whether the Wallet lets the app pay for gas through an ERC-7677 paymaster.
+Returns `true` when the Wallet advertises ERC-7677 paymaster support for gas sponsorship.
 
-Concept: [Paymasters](/docs/learn/capabilities-and-siwe#paymasters).
+Concept: [ERC-7677 paymasters](/docs/learn/capabilities-and-siwe#paymasters).
 
 ## Batches [#batches]
 
@@ -87,11 +87,11 @@ function sendAtomicCalls<const Calls extends readonly unknown[]>(
 ): Promise<SendCallsReturnType>;
 ```
 
-Sends calls that all succeed or all have no effect. It resolves with an `id` for wagmi's `waitForCallsStatus`.
+Submits a strictly atomic EIP-5792 call batch where every call succeeds or the entire batch reverts. Resolves with a batch `id` compatible with wagmi's `waitForCallsStatus`.
 
-It never splits the batch. It rejects with `E_ATOMIC_UNSUPPORTED` when the Wallet cannot promise that, and with `E_UPGRADE_REJECTED` when the user declines the account upgrade.
+Never degrades to sequential individual transactions. Rejects with `E_ATOMIC_UNSUPPORTED` if the Wallet cannot guarantee atomicity, or `E_UPGRADE_REJECTED` if the user declines an account upgrade prompt.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ### `SendAtomicCallsParameters` [#SendAtomicCallsParameters]
 
@@ -100,9 +100,9 @@ type SendAtomicCallsParameters<Calls extends readonly unknown[] = readonly unkno
   CapabilityScope & Pick<SendCallsParameters<Config, number, Calls>, "calls" | "capabilities">;
 ```
 
-What `sendAtomicCalls` takes: `calls` and `capabilities` as in wagmi's `sendCalls`, and which Wallet to ask.
+Input parameters for `sendAtomicCalls`, combining `CapabilityScope` with `calls` and `capabilities` from wagmi's `sendCalls`.
 
-Concept: [Atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
+Concept: [EIP-5792 atomic batches](/docs/learn/capabilities-and-siwe#atomic-batches).
 
 ## Delegation [#delegation]
 
@@ -115,9 +115,9 @@ function getAccountDelegation(
 ): Promise<AccountDelegation>;
 ```
 
-Reads from the chain what kind of account an address is. The request goes to the `transports` of the config, not to the Wallet. It rejects with a `CropsKitError`.
+Inspects on-chain bytecode via your wagmi `transports` (without contacting the Wallet) to classify an address as an EOA, an EIP-7702 delegated EOA, or a contract. Rejects with a `CropsKitError` on RPC failure.
 
-Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+Concept: [EIP-7702 account delegation](/docs/learn/capabilities-and-siwe#delegation).
 
 ### `AccountDelegation` [#AccountDelegation]
 
@@ -135,10 +135,10 @@ type AccountDelegation =
     };
 ```
 
-What kind of account an address is on one chain.
+On-chain account classification for a given address and chain.
 
-- `eoa`: a key controls it, and it has no code.
-- `delegated-eoa`: a key controls it, and it runs the code of `delegate`.
-- `contract`: it is a contract.
+- `eoa`: Externally owned account with no deployed bytecode.
+- `delegated-eoa`: EOA carrying an EIP-7702 delegation designator pointing to `delegate`.
+- `contract`: Smart contract account.
 
-Concept: [Delegated accounts](/docs/learn/capabilities-and-siwe#delegation).
+Concept: [EIP-7702 account delegation](/docs/learn/capabilities-and-siwe#delegation).

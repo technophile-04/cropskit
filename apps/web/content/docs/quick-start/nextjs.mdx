@@ -1,19 +1,19 @@
 ---
-title: Next.js
-description: A connect button in the Next.js App Router, with server rendering.
+title: Next.js (App Router)
+description: Mount ConnectButton in Next.js App Router with cookie-backed SSR hydration.
 ---
 
-You end with a connect button that keeps its state through a server-rendered reload.
+Configure wagmi with cookie storage and mount [`ConnectButton`](/docs/reference/ui#ConnectButton) in Next.js App Router so connection state survives server-rendered reloads without hydration mismatches or unsolicited wallet prompts.
 
-## Install [#install]
+## Install dependencies [#install]
 
 ```npm
 npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
 ```
 
-## Create the config [#config]
+## Configure wagmi with cookie storage [#config]
 
-The server creates one for each request. The browser creates one for the page.
+Export a config factory so the server creates an isolated instance per request while the browser initializes one instance per page load.
 
 ```ts title="app/wagmi.ts"
 import { cookieStorage, createConfig, createStorage, http, injected } from "wagmi";
@@ -29,7 +29,7 @@ export const createAppConfig = () =>
   });
 ```
 
-## Add the providers [#providers]
+## Mount client providers [#providers]
 
 ```tsx title="app/providers.tsx"
 "use client";
@@ -50,9 +50,11 @@ export function Providers(props: { children: ReactNode; initialState?: State | u
 }
 ```
 
-[Restoring the last Wallet](/docs/learn/connection-flow#restore) says why both `ssr: true` and `reconnectOnMount={false}` are there.
+Both `ssr: true` and `reconnectOnMount={false}` are required so cropskit owns bounded session recovery. See [Passive session restore](/docs/learn/connection-flow#restore).
 
-## Read the cookie in the layout [#layout]
+## Hydrate state in RootLayout [#layout]
+
+Read the request `cookie` header in `RootLayout` and pass the hydrated `initialState` into `Providers`.
 
 ```tsx title="app/layout.tsx"
 import "@cropskit/ui/styles.css";
@@ -74,7 +76,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 }
 ```
 
-## Show the button [#button]
+## Render ConnectButton [#button]
 
 ```tsx title="app/page.tsx"
 import { ConnectButton } from "@cropskit/ui";
@@ -84,19 +86,19 @@ export default function Page() {
 }
 ```
 
-[`ConnectButton`](/docs/reference/ui#ConnectButton) lists the [Wallets](/docs/learn/wallets-and-discovery#wallet) of this browser, then shows the account.
+[`ConnectButton`](/docs/reference/ui#ConnectButton) discovers injected browser [Wallets](/docs/learn/wallets-and-discovery#wallet) via EIP-6963 and switches to the account trigger once connected.
 
-## Check the setup [#check]
+## Run static diagnostics [#check]
 
 ```sh
 npx next dev
 npx @cropskit/cli doctor
 ```
 
-`doctor` reads the app and names what is missing. See [its findings](/docs/reference/cli#findings).
+`doctor` runs static analysis over `package.json` and your source files without executing application code, flagging missing stylesheets, SSR misconfigurations, or mismatched peer versions. See [CLI findings](/docs/reference/cli#findings).
 
-## Next [#next]
+## Next steps [#next]
 
-- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
-- [Customize UI with CSS Tokens](/docs/guides/customize-ui) makes the button match your app.
-- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.
+- [Architecture](/docs/learn/architecture) explains cropskit's core invariants and package layers.
+- [Customize UI with CSS Tokens](/docs/guides/customize-ui) adapts button and dialog tokens to your design system.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds mobile wallet pairing and QR codes.

@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/base-account"
-description: Base Account, the passkey wallet from Base.
+description: Lazy-loaded wagmi connector for Base Account passkey wallets.
 package: "@cropskit/base-account"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/base-account"
 npm install @cropskit/base-account @cropskit/core @base-org/account
 ```
 
-[The setup](/docs/guides/connect-vendor-wallets#base-account) is in the guide.
+See the [Base Account setup guide](/docs/guides/connect-vendor-wallets#base-account) for full integration instructions.
 
 ### `baseAccountWallet` [#baseAccountWallet]
 
@@ -18,11 +18,11 @@ function baseAccountWallet(
 ): CreateConnectorFn<EIP1193Provider | undefined>;
 ```
 
-Uses Base Account as a Wallet. Its id is `baseAccount`. It loads the SDK when the user connects, or comes back while connected.
+Lazy-loaded wagmi connector for Base Account (`id: "baseAccount"`). Defers loading `@base-org/account` until the user explicitly connects or restores an existing session.
 
-Closing the window is `E_USER_REJECTED`. Disconnecting ends the session in Base Account too.
+Closing the popup normalizes to `E_USER_REJECTED`; disconnecting terminates the Base Account session atomically.
 
-Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+Concept: [Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account).
 
 ### `BaseAccountWalletOptions` [#BaseAccountWalletOptions]
 
@@ -40,11 +40,11 @@ type BaseAccountWalletOptions = {
 };
 ```
 
-Options of `baseAccountWallet`.
+Options for `baseAccountWallet`.
 
-- `appName`, `appLogoUrl`: what Base Account's window shows.
-- `preference`: passed on to Base Account's SDK. Its telemetry stays off.
-- `paymasterUrls`: the paymaster of each chain, by chain id.
-- `subAccounts`: passed on to Base Account's SDK.
+- `appName`, `appLogoUrl`: Application metadata displayed inside the Base Account popup.
+- `preference`: Forwarded to `@base-org/account` with `telemetry` locked to `false`.
+- `paymasterUrls`: Per-chain ERC-7677 paymaster URLs keyed by chain ID.
+- `subAccounts`: Sub-account configuration forwarded to `@base-org/account`.
 
-Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+Concept: [Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account).

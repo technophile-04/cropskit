@@ -1,16 +1,16 @@
 ---
 title: "@cropskit/react"
-description: Hooks for the Wallet, the list, the Connection Attempt and the whole dialog.
+description: React 19 hooks for Wallet state, EIP-6963 discovery, connection attempts, and headless connect dialogs.
 package: "@cropskit/react"
 ---
 
-React 19 hooks over wagmi v3. They need `WagmiProvider` and `QueryClientProvider` above them, and no provider of cropskit.
+React 19 hooks built directly over wagmi v3. Requires `WagmiProvider` and `QueryClientProvider` in the component tree, with no cropskit wrapper provider.
 
 ```npm
 npm install @cropskit/react @cropskit/core wagmi viem @tanstack/react-query
 ```
 
-It also exports everything in [`@cropskit/react/config`](/docs/reference/react/config).
+Re-exports all symbols from [`@cropskit/react/config`](/docs/reference/react/config).
 
 ## The Wallet [#wallet]
 
@@ -20,9 +20,9 @@ It also exports everything in [`@cropskit/react/config`](/docs/reference/react/c
 function useWallet(): WalletState;
 ```
 
-Returns the Wallet State and re-renders when it changes. The first call on a page restores the last Wallet.
+Subscribes to the projected `WalletState`. The first mounted instance triggers passive session restore for the page.
 
-It is `loading` on the server, while hydrating, and until the restore ends.
+Returns `{ status: "loading" }` during SSR, during hydration, and until passive restore settles.
 
 Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 
@@ -32,9 +32,9 @@ Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 function useDisconnectWallet(): () => ReturnType<typeof disconnectWallet>;
 ```
 
-Returns a function that ends every connection. It never rejects. What it resolves with is what `disconnectWallet` resolves with.
+Returns a stable async handler that atomically disconnects all active connectors. Never rejects; resolves with the same `{ failures }` result as `disconnectWallet`.
 
-Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
+Concept: [Atomic disconnect](/docs/learn/connection-flow#disconnect).
 
 ### `CropsKitSession` [#CropsKitSession]
 
@@ -42,9 +42,9 @@ Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
 function CropsKitSession(): null;
 ```
 
-Restores the last Wallet and renders nothing. A page that calls `useWallet` anywhere does not need it.
+Headless component that runs passive session restore on mount and renders `null`. Unnecessary on pages that already mount `useWallet`.
 
-Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
+Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ## The list [#list]
 
@@ -54,11 +54,11 @@ Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
 function useWallets(): readonly WalletOption[];
 ```
 
-Returns the Wallets to show, best guess first. The list grows when an extension announces itself.
+Returns the ordered, deduplicated list of available Wallets, updating reactively as EIP-6963 extensions announce themselves.
 
-It is empty when this browser has no way to connect. On the server and while hydrating it has only the Wallets that work in any browser.
+Returns an empty array if no connectors are usable in the current environment. During SSR and hydration, returns only environment-independent connectors.
 
-Concept: [Discovery](/docs/learn/wallets-and-discovery#discovery).
+Concept: [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
 ### `WalletOption` [#WalletOption]
 
@@ -70,13 +70,13 @@ type WalletOption = {
 };
 ```
 
-One row of the list.
+Single wallet entry returned by `useWallets`.
 
-- `connector`: pass it to `connect` or `choose`.
-- `meta`: its Wallet Metadata, with defaults.
-- `isRecent`: whether the user connected this Wallet last.
+- `connector`: Wagmi connector instance to pass to `connect` or `choose`.
+- `meta`: Resolved `WalletMeta` with defaults populated.
+- `isRecent`: `true` if this connector matches the most recently connected Wallet.
 
-Concept: [Discovery](/docs/learn/wallets-and-discovery#discovery).
+Concept: [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
 ### `WalletGroup` [#WalletGroup]
 
@@ -87,7 +87,7 @@ type WalletGroup = {
 };
 ```
 
-A section of the list. `group` comes from the Wallet Metadata, and is `"other"` for a Wallet that names none.
+Grouped section of wallet entries derived from `WalletMeta.group` (defaulting to `"other"` when unset).
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
@@ -99,9 +99,9 @@ Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 function useConnectFlow(options?: ConnectFlowOptions): ConnectFlow;
 ```
 
-Connects a Wallet and tracks the attempt. Each call to the hook tracks an attempt of its own, so call it once for each list.
+Manages a single connection attempt lifecycle with stale-attempt rejection, delayed hints, and timeouts. Call once per wallet picker instance.
 
-An approval that comes after the user cancelled or chose another Wallet is turned down.
+Late approvals arriving after cancellation or after switching to a different connector are discarded automatically.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -114,10 +114,10 @@ type ConnectFlowOptions = {
 };
 ```
 
-Options of `useConnectFlow`.
+Timing options for `useConnectFlow`.
 
-- `delayedMs`: when the attempt becomes `delayed`. Defaults to 4000.
-- `timeoutMs`: when it fails with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
+- `delayedMs`: Delay in milliseconds before marking a pending attempt `delayed`. Defaults to `4000`.
+- `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -133,13 +133,13 @@ type ConnectFlow = {
 };
 ```
 
-What `useConnectFlow` returns.
+Controller object returned by `useConnectFlow`.
 
-- `attempt`: the current `ConnectAttempt`.
-- `connect`: asks a Wallet, instead of any other. It does nothing while that Wallet is being asked, or once it is connected.
-- `cancel`: stops waiting.
-- `retry`: asks the same Wallet again.
-- `reset`: dismisses a failure.
+- `attempt`: Current `ConnectAttempt` state.
+- `connect`: Starts a connection attempt for `connector`, superseding any prior pending attempt. No-op if that connector is already pending or connected.
+- `cancel`: Aborts the active attempt and returns to `idle`.
+- `retry`: Re-attempts the same connector.
+- `reset`: Clears a `failed` state back to `idle`.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -151,11 +151,11 @@ Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 function useConnectDialog(options?: ConnectDialogOptions): ConnectDialog;
 ```
 
-Does everything that a connect dialog does, and draws nothing. `@cropskit/ui` is built on it. It has `useConnectFlow` inside, so do not call both.
+Headless state machine powering a complete connect dialog, including wallet grouping, QR pairing, mobile deep links, and external modal coordination. `@cropskit/ui` is built directly on this hook; it internally composes `useConnectFlow`, so do not call both for the same dialog.
 
-Nothing starts before the dialog opens.
+Performs zero pairing or network work until the dialog opens.
 
-Concept: [One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog).
+Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 
 ### `ConnectDialogOptions` [#ConnectDialogOptions]
 
@@ -165,11 +165,11 @@ type ConnectDialogOptions = ConnectFlowOptions & {
 };
 ```
 
-Options of `useConnectDialog`. It adds one field to `ConnectFlowOptions`.
+Options for `useConnectDialog`, extending `ConnectFlowOptions`.
 
-- `mobileWallets`: apps to open on a phone. They require a Wallet backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+- `mobileWallets`: Mobile wallet entries surfaced as direct deep links on mobile viewports. Requires a connector backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
-Concept: [One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog).
+Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 
 ### `ConnectDialog` [#ConnectDialog]
 
@@ -186,18 +186,18 @@ type ConnectDialog = {
 };
 ```
 
-What `useConnectDialog` returns.
+Controller object returned by `useConnectDialog`.
 
-- `isOpen`: `false` while a Wallet with a window of its own is in front.
-- `setOpen`: opens or closes the dialog. Closing calls off whatever is under way.
-- `view`: what to draw. It keeps its value while the dialog closes, for an exit animation.
-- `choose`: call it with the connector that the user picked.
-- `follow`: call it in the `onClick` of an app's link, and let the browser follow the link.
-- `showCode`: goes from a link to the code of the same pairing.
-- `retry`: asks the same Wallet again, or replaces an expired code.
-- `back`: calls off the attempt and returns to the list.
+- `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt.
+- `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
+- `choose`: Initiates connection for the selected connector.
+- `follow`: Call inside a mobile deep link's `onClick` handler without calling `preventDefault()`, allowing the browser to navigate to the wallet app.
+- `showCode`: Switches from a mobile deep-link view to the QR view for the same pairing URI.
+- `retry`: Retries the failed connector or regenerates an expired pairing code.
+- `back`: Cancels the active attempt and returns to the picker view.
 
-Concept: [One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog).
+Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 
 ### `ConnectView` [#ConnectView]
 
@@ -227,19 +227,19 @@ type ConnectView =
     };
 ```
 
-What the dialog has to show, by `name`:
+Discriminated view state machine for custom connect dialogs:
 
-- `picker`: the list. `links` has the apps on this phone. When `linksFailed` is `true`, `retry` prepares them again.
-- `empty`: this browser has no way to connect.
-- `pending`: the Wallet has been asked.
-- `qr`: the code to scan. `uri` is missing until the relay answers.
-- `handoff`: the user tapped the link of an app.
-- `fallback`: the page is still in front two seconds after the tap, meaning the app did not open.
-- `expired`: the code ran out.
-- `error`: the attempt failed.
-- `connected`: the Wallet said yes. `from` is the view before it. The dialog closes by itself after 750 ms.
+- `picker`: Grouped wallet list and mobile deep `links`. When `linksFailed` is `true`, calling `retry()` re-prepares mobile pairing URIs.
+- `empty`: No connectors are available in this browser.
+- `pending`: Waiting for user approval in the selected Wallet.
+- `qr`: Pairing QR view (`uri` populates once the pairing relay responds).
+- `handoff`: User tapped a mobile wallet deep link.
+- `fallback`: Page remained foregrounded 2 seconds after a deep-link tap, indicating the target app may not be installed.
+- `expired`: Pairing URI expired before a Wallet connected.
+- `error`: Attempt failed with a normalized `CropsKitError`.
+- `connected`: Connection succeeded; `from` preserves the preceding view while the dialog auto-closes after 750 ms.
 
-Concept: [One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog).
+Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 
 ### `MobileWallet` [#MobileWallet]
 
@@ -256,11 +256,11 @@ type MobileWallet = {
 };
 ```
 
-An app that a link can open. Every entry of the [Deep-Link Catalog](/docs/reference/walletconnect/catalog) has this shape, and so can one of your own.
+Mobile wallet deep-link descriptor satisfied by every entry in the [Deep-Link Catalog](/docs/reference/walletconnect/catalog) and custom entries.
 
-- `link`: what opens the app to pair, without the query.
-- `desktopLink`: the same for a computer.
-- `appStoreId`, `playStoreId`, `website`: where to install it.
+- `link`: Base mobile deep-link URL without query parameters.
+- `desktopLink`: Optional desktop app deep-link URL.
+- `appStoreId`, `playStoreId`, `website`: Store identifiers and fallback URL used to build install links.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -274,6 +274,6 @@ type MobileLink = {
 };
 ```
 
-An app to link to. `href` is `undefined` until the pairing URI is there. Put it in the `href` of a real link.
+Resolved deep-link target for a single `MobileWallet`. `href` remains `undefined` until a pairing URI is ready; bind it directly to an anchor element's `href` attribute.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).

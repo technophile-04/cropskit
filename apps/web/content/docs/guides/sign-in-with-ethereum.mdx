@@ -1,15 +1,15 @@
 ---
 title: Sign-In with Ethereum (Better Auth)
-description: Sign users in with their Wallet, on a Better Auth server.
+description: Authenticate connected Wallets on a Better Auth server with ERC-4361.
 ---
 
-You end with a dialog that asks a connected user to sign in, and a Better Auth session on your server.
+Wire an automatic verification dialog on the client and ERC-4361 signature verification on a Better Auth server.
 
-This guide builds on [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe) and [checking a sign-in on the server](/docs/learn/capabilities-and-siwe#siwe-server). You need a working connect button and Better Auth 1.7 or later.
+This guide builds on [Sign-In with Ethereum (ERC-4361)](/docs/learn/capabilities-and-siwe#siwe) and [Server-side SIWE verification](/docs/learn/capabilities-and-siwe#siwe-server). Prerequisites: a working connect flow and Better Auth 1.7 or later.
 
-## Check the sign-in on the server [#server]
+## Configure server-side verification [#server]
 
-Add Better Auth's `siwe` plugin. [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) does the check:
+Register Better Auth's `siwe` plugin and delegate payload validation to [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload):
 
 ```ts title="src/auth.ts"
 import { verifySiwePayload } from "@cropskit/core/siwe";
@@ -43,13 +43,13 @@ export const auth = betterAuth({
 });
 ```
 
-Pass one client for each chain of the app. A smart account is checked on its own chain.
+Pass one viem public client per chain your application supports so ERC-1271 and ERC-6492 smart account signatures verify against the chain declared in the message.
 
-The plugin adds a table to the database. Run Better Auth's migration before the first sign-in.
+Run Better Auth's database migration before accepting sign-ins—the `siwe` plugin adds its own schema table.
 
-## Connect the browser to it [#adapter]
+## Create the Better Auth SIWE adapter [#adapter]
 
-[`betterAuthSiweAdapter`](/docs/reference/core/siwe#betterAuthSiweAdapter) takes the Better Auth client. Create the adapter once, outside of any component:
+Instantiate [`betterAuthSiweAdapter`](/docs/reference/core/siwe#betterAuthSiweAdapter) once at module scope so components sharing the adapter share a single session state:
 
 ```ts title="src/auth-client.ts"
 import { betterAuthSiweAdapter } from "@cropskit/core/siwe";
@@ -61,9 +61,9 @@ const authClient = createAuthClient({ plugins: [siweClient()] });
 export const siweAdapter = betterAuthSiweAdapter(authClient);
 ```
 
-## Ask the user [#dialog]
+## Mount the verification prompt [#dialog]
 
-[`SiweVerifyStep`](/docs/reference/ui/siwe#SiweVerifyStep) opens by itself once a user has connected:
+[`SiweVerifyStep`](/docs/reference/ui/siwe#SiweVerifyStep) opens automatically whenever a connected account lacks an active server session:
 
 ```tsx title="src/header.tsx"
 import { ConnectButton } from "@cropskit/ui";
@@ -80,9 +80,9 @@ export function Header() {
 }
 ```
 
-## Show who is signed in [#session]
+## Read session state in components [#session]
 
-[`useSiwe`](/docs/reference/react/siwe#useSiwe) with the same adapter shares the session:
+Pass the same adapter instance to [`useSiwe`](/docs/reference/react/siwe#useSiwe) to read or mutate the authenticated session:
 
 ```tsx title="src/profile.tsx"
 import { useSiwe } from "@cropskit/react/siwe";
@@ -102,8 +102,8 @@ export function Profile() {
 }
 ```
 
-A user who closed the dialog sees it again when `signIn` runs.
+If a user dismisses the prompt, calling `signIn` re-triggers signature verification without disconnecting the Wallet.
 
-## When it fails [#failures]
+## Debug verification failures [#failures]
 
-A refused sign-in fails with [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). Confirm `domain` matches the host and port in the address bar, and log the `reason` from [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload). The browser never sees it.
+Server rejections surface on the client as [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). Verify that `domain` matches the exact host and port in the browser address bar, and log the `reason` returned by [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) server-side—refusal diagnostics are intentionally withheld from client responses.

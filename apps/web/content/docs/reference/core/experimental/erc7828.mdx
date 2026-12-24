@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/experimental/erc7828"
-description: Addresses that name their chain. Not final, and can change in any release.
+description: Experimental ERC-7828 and ERC-7930 interoperable address formatting and encoding. Subject to breaking changes in any release.
 package: "@cropskit/core/experimental/erc7828"
 ---
 
-ERC-7828 writes such an address as text, and ERC-7930 as bytes. Neither is final. This entry point can change or go away in any release.
+ERC-7828 defines human-readable chain-qualified addresses and ERC-7930 defines their binary representation. Both are draft standards; exports here may change or be removed in any release.
 
 ## Text [#text]
 
@@ -14,14 +14,14 @@ ERC-7828 writes such an address as text, and ERC-7930 as bytes. Neither is final
 function formatInteropAddress(target: { address: string; chain: number | string }): string;
 ```
 
-Writes an address with its chain, such as `alice.eth@base`.
+Formats an address paired with its chain qualifier (for example, `alice.eth@base`).
 
-- `address`: an address or an ENS name.
-- `chain`: a chain id, or a label that is registered under `on.eth`.
+- `address`: Hex address or ENS name.
+- `chain`: Numeric chain ID or chain label registered under `on.eth`.
 
-The result ends in a checksum when both are given as an address and a chain id.
+Appends an 8-character checksum when both a raw hex address and numeric chain ID are supplied.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `parseInteropAddress` [#parseInteropAddress]
 
@@ -29,9 +29,9 @@ Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental
 function parseInteropAddress(text: string): ParsedInteropAddress;
 ```
 
-Reads what `formatInteropAddress` writes. It resolves no names, and never throws.
+Parses an ERC-7828 text address without performing ENS resolution or throwing exceptions.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `ParsedInteropAddress` [#ParsedInteropAddress]
 
@@ -52,14 +52,14 @@ type ParsedInteropAddress =
     };
 ```
 
-What `parseInteropAddress` returns.
+Discriminated result returned by `parseInteropAddress`.
 
-- `address`: an address, or an ENS name to resolve for this chain.
-- `chain`: as written, such as `eip155:8453` or `base`.
-- `chainId`: missing when `chain` is a label.
-- `uncheckedChecksum`: a checksum that could not be checked yet, because of a name or a label. Resolve both, then compare it with `getInteropChecksum`.
+- `address`: Raw hex address or ENS name requiring resolution on `chain`.
+- `chain`: Raw chain segment (for example, `eip155:8453` or `base`).
+- `chainId`: Populated when `chain` encodes a numeric chain ID; omitted for named labels.
+- `uncheckedChecksum`: Present when a checksum was included alongside an unresolved ENS name or chain label. Resolve both, then verify against `getInteropChecksum`.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `getInteropChecksum` [#getInteropChecksum]
 
@@ -67,9 +67,9 @@ Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental
 function getInteropChecksum(target: { address: Address; chainId: number }): string;
 ```
 
-Returns the 8 characters that follow the `#` in such an address.
+Computes the 8-character checksum suffix following `#` in an ERC-7828 interoperable address.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ## Bytes [#bytes]
 
@@ -81,9 +81,9 @@ function encodeInteropAddress(
 ): Hex;
 ```
 
-Encodes an EVM address, a chain, or both as ERC-7930 bytes.
+Encodes an EVM address, chain ID, or both into ERC-7930 binary hex format.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `decodeInteropAddress` [#decodeInteropAddress]
 
@@ -91,9 +91,9 @@ Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental
 function decodeInteropAddress(data: Hex): DecodedInteropAddress;
 ```
 
-Decodes ERC-7930 bytes. It never throws.
+Decodes ERC-7930 binary hex bytes into an address and/or chain ID without throwing.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `DecodedInteropAddress` [#DecodedInteropAddress]
 
@@ -112,6 +112,6 @@ type DecodedInteropAddress =
     };
 ```
 
-What `decodeInteropAddress` returns. `unsupported` is an address of a chain that is not EVM.
+Discriminated result returned by `decodeInteropAddress`. `unsupported` indicates a syntactically valid non-EVM chain namespace.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).

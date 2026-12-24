@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/walletconnect/catalog"
-description: Links that open wallet apps to pair.
+description: Tree-shakeable mobile wallet deep-link descriptors with inline data-URI icons and zero network fetches.
 package: "@cropskit/walletconnect/catalog"
 ---
 
-This entry point never touches the network. Each wallet has its icon as a data URI. Import the ones that you show by name, and bundlers drop the rest.
+Static, offline deep-link catalog with zero runtime network requests. Every entry embeds its icon as a data URI; import individual wallets by name so bundlers tree-shake unused entries.
 
 ## Links [#links]
 
@@ -18,7 +18,7 @@ function buildDeepLinkHref(
 ): string | undefined;
 ```
 
-Returns the address that opens `wallet` to pair with `uri`, or `undefined` if it has none on `platform`. Leave out a wallet that has none.
+Builds the deep-link URL opening `wallet` with a WalletConnect pairing `uri` on `platform`, or returns `undefined` if unsupported on that platform. Omit wallets returning `undefined`.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -28,7 +28,7 @@ Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 function getInstallUrl(wallet: DeepLinkWallet, platform: DeepLinkPlatform): string | undefined;
 ```
 
-Returns where to install `wallet` on `platform`, or `undefined`. Show it when the page is still in front about two seconds after the tap.
+Returns the platform store or website install URL for `wallet`, or `undefined`. Surface this link if the browser remains foregrounded ~2 seconds after tapping a deep link.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -38,7 +38,7 @@ Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 function defineDeepLinkWallet(entry: DeepLinkWallet): DeepLinkWallet;
 ```
 
-Describes an app that the catalog lacks. It has to open a `wc:` URI.
+Defines a custom `DeepLinkWallet` entry for any mobile wallet accepting `wc:` pairing URIs.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -57,12 +57,12 @@ type DeepLinkWallet = {
 };
 ```
 
-An app in the catalog.
+Descriptor for a catalog wallet entry.
 
-- `link`: what opens the app to pair, without the query, such as `https://wallet.example/wc`.
-- `desktopLink`: the same for a computer.
-- `icon`: a URL or a data URI.
-- `appStoreId`, `playStoreId`, `website`: where to install it.
+- `link`: Base universal or custom scheme link without query parameters (for example, `https://wallet.example/wc`).
+- `desktopLink`: Optional desktop app pairing link.
+- `icon`: Icon URL or inline data URI.
+- `appStoreId`, `playStoreId`, `website`: Store identifiers and website fallback used by `getInstallUrl`.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -72,7 +72,7 @@ Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 type DeepLinkPlatform = "ios" | "android" | "desktop";
 ```
 
-Where a wallet runs. `"ios"` covers the iPhone and the iPad.
+Target platform for deep-link and install-URL resolution (`"ios"` covers both iOS and iPadOS).
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
@@ -92,7 +92,7 @@ Ambire. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-ca
 const base: DeepLinkWallet;
 ```
 
-Base, formerly Coinbase Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+Base (formerly Coinbase Wallet). Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
 ### `family` [#family]
 
@@ -100,7 +100,7 @@ Base, formerly Coinbase Wallet. Concept: [Deep-Link Catalog](/docs/learn/pairing
 const family: DeepLinkWallet;
 ```
 
-Family, for the iPhone only. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+Family (iOS only). Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
 ### `imToken` [#imToken]
 
@@ -148,7 +148,7 @@ const oneInch: DeepLinkWallet;
 const phantom: DeepLinkWallet;
 ```
 
-Phantom. Its link follows the common pattern. Phantom does not document one for WalletConnect. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+Phantom (uses the standard universal-link pattern; Phantom does not formally document a WalletConnect deep link). Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
 ### `rabby` [#rabby]
 
@@ -172,7 +172,7 @@ Rainbow. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-c
 const safe: DeepLinkWallet;
 ```
 
-Safe. It connects a Safe to an app outside of Safe. For an app inside Safe, use `safeWallet`. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+Safe mobile deep link for external apps. For apps embedded inside the Safe web iframe, use `safeWallet`. Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
 ### `trust` [#trust]
 

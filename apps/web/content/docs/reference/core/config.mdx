@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/config"
-description: What a wagmi config file needs, safe to import on a server.
+description: Server-safe wallet metadata, ordering, and error primitives for wagmi configuration files.
 package: "@cropskit/core/config"
 ---
 
-Import from here in wagmi config files and in server code. Nothing here acts on a connection.
+Server-safe entry point for wagmi configuration files and SSR modules. Nothing exported here performs connection side effects or accesses browser globals.
 
 ## Wallet Metadata [#wallet-metadata]
 
@@ -17,10 +17,10 @@ function wallet<const connectorFn extends CreateConnectorFn>(
 ): connectorFn;
 ```
 
-Attaches Wallet Metadata to a wagmi connector, and returns that connector.
+Attaches `WalletMeta` to a wagmi connector factory and returns the connector factory unchanged.
 
-- `connectorFn`: any connector, such as `injected()`.
-- `meta`: how to present it.
+- `connectorFn`: Any wagmi connector factory (for example, `injected()`).
+- `meta`: Presentation metadata for UI grouping and modal behavior.
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
@@ -34,11 +34,11 @@ type WalletMeta = {
 };
 ```
 
-How to present a Wallet. Every field is optional.
+Optional presentation metadata for a Wallet.
 
-- `presents`: `"external"` when the Wallet opens its own window. Defaults to `"inline"`.
-- `group`: the section of the list. The five named values (plus the `"other"` fallback) have built-in headings in `@cropskit/ui`; any other string works.
-- `listed`: `false` keeps the Wallet out of the list. It can still reconnect. Defaults to `true`.
+- `presents`: Set to `"external"` when the Wallet opens its own authentication window or modal. Defaults to `"inline"`.
+- `group`: Picker section name. The five built-in values (plus the `"other"` fallback) have default headings in `@cropskit/ui`; custom group strings are also supported.
+- `listed`: Set to `false` to omit the Wallet from the picker while still allowing automatic reconnection. Defaults to `true`.
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
@@ -48,7 +48,7 @@ Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 function getWalletMeta(connector: Connector): ResolvedWalletMeta;
 ```
 
-Reads the Wallet Metadata of a connector, with the defaults filled in. A connector without any gets all of the defaults.
+Reads `WalletMeta` from a connector with default values applied. Connectors without explicit metadata resolve to all defaults.
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
@@ -58,7 +58,7 @@ Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 type ResolvedWalletMeta = WalletMeta & Required<Pick<WalletMeta, "presents" | "listed">>;
 ```
 
-`WalletMeta` with its defaults applied. Only `group` can be missing.
+`WalletMeta` with `presents` and `listed` populated to their resolved defaults. Only `group` remains optional.
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
@@ -75,13 +75,13 @@ function orderWallets(
 ): readonly Connector[];
 ```
 
-Returns the connectors to show, one for each Wallet. Installed Wallets come first, and the last-used one comes before its peers.
+Returns deduplicated, display-ordered connectors from a wagmi config. Installed EIP-6963 Wallets sort first, with the most recently used connector promoted within its peer group.
 
-- `recentConnectorId`: the id of the last-used Wallet. wagmi keeps it in `config.storage` under `recentConnectorId`.
+- `recentConnectorId`: Last-used connector ID (persisted by wagmi in `config.storage` under `recentConnectorId`).
 
-`injected()` is in the result only when no extension has announced itself. Call `orderWallets` again when `config.connectors` changes.
+The generic `injected()` fallback appears only when no EIP-6963 extension has announced itself. Re-run `orderWallets` whenever `config.connectors` updates.
 
-Concept: [Discovery](/docs/learn/wallets-and-discovery#discovery).
+Concept: [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
 ## Errors [#errors]
 
@@ -103,15 +103,15 @@ class CropsKitError extends Error {
 }
 ```
 
-The one error type of cropskit. Branch on `code`, and show `message`.
+Canonical normalized error class thrown or returned across cropskit packages. Branch programmatically on `code` and surface `message` to users.
 
-- `code`: one of the [error codes](/docs/reference/core/errors).
-- `remediation`: what to do about it.
-- `docsUrl`: the documentation of the code.
-- `cause`: the original error, if there is one.
-- `toJSON`: a plain object for logs, with `cause` as text.
+- `code`: One of the documented [error codes](/docs/reference/core/errors).
+- `remediation`: Actionable recovery guidance.
+- `docsUrl`: Canonical documentation URL for the error code.
+- `cause`: Original underlying error, when available.
+- `toJSON`: Serializes the error into a plain log-safe object with `cause` converted to text.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `CropsKitErrorCode` [#CropsKitErrorCode]
 
@@ -140,9 +140,9 @@ type CropsKitErrorCode =
   | "E_INTERNAL";
 ```
 
-Every code that a `CropsKitError` can have. [Errors](/docs/reference/core/errors) says what each means.
+Union of all error codes assignable to `CropsKitError.code`. See [Error codes](/docs/reference/core/errors) for full semantics and remediation text.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `CropsKitErrorJson` [#CropsKitErrorJson]
 
@@ -157,9 +157,9 @@ type CropsKitErrorJson = {
 };
 ```
 
-What `toJSON` of `CropsKitError` returns.
+Serialized object shape returned by `CropsKitError.toJSON()`.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `ERROR_CODES` [#ERROR_CODES]
 
@@ -167,9 +167,9 @@ Concept: [Errors](/docs/learn/connection-flow#errors).
 const ERROR_CODES: readonly CropsKitErrorCode[];
 ```
 
-Every `CropsKitErrorCode` as an array, for code that checks a value at runtime.
+Runtime tuple containing every `CropsKitErrorCode` value for validation or exhaustive checks.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `normalizeError` [#normalizeError]
 
@@ -177,11 +177,11 @@ Concept: [Errors](/docs/learn/connection-flow#errors).
 function normalizeError(error: unknown): CropsKitError;
 ```
 
-Turns anything that a wallet, viem or wagmi throws into a `CropsKitError`. The original is its `cause`.
+Maps any thrown wallet, viem, or wagmi error into a `CropsKitError`, preserving the original error as `cause`.
 
-Libraries wrap wallet errors in their own. The innermost error that cropskit recognizes decides the code. An error that it does not recognize becomes `E_INTERNAL`.
+Unwraps nested error chains and classifies based on the innermost recognized error. Unrecognized errors normalize to `E_INTERNAL`.
 
-Concept: [Errors](/docs/learn/connection-flow#errors).
+Concept: [Normalized errors](/docs/learn/connection-flow#errors).
 
 ### `VERSION` [#VERSION]
 
@@ -189,6 +189,6 @@ Concept: [Errors](/docs/learn/connection-flow#errors).
 const VERSION: string;
 ```
 
-The version of the installed `@cropskit/core`. Put it in bug reports.
+Installed `@cropskit/core` package version string.
 
-Concept: [A second copy of the connection](/docs/learn/why-cropskit#one-store).
+Concept: [Single state store](/docs/learn/architecture#single-store).

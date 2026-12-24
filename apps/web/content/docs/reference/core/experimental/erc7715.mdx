@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/experimental/erc7715"
-description: Execution permissions. A draft that can change in any release.
+description: Experimental ERC-7715 execution permissions API. Subject to breaking changes in any release.
 package: "@cropskit/core/experimental/erc7715"
 ---
 
-ERC-7715 is a draft. This entry point can change or go away in any release.
+ERC-7715 is a draft standard. Exports in this entry point may change or be removed in any release.
 
 ### `requestExecutionPermissions` [#requestExecutionPermissions]
 
@@ -18,14 +18,14 @@ function requestExecutionPermissions(
 ): Promise<GrantedExecutionPermission[]>;
 ```
 
-Asks the user to let another account act for theirs, within limits.
+Requests scoped execution permissions allowing a delegate account (such as a session key) to act on the user's behalf within declared constraints.
 
-- `permissions`: what to ask for.
-- `connector`: defaults to the current Wallet.
+- `permissions`: Permission requests to present to the user.
+- `connector`: Target connector (defaults to the active Wallet).
 
-It rejects with a `CropsKitError`. The code is `E_METHOD_UNSUPPORTED` when the Wallet does not know the standard.
+Rejects with a `CropsKitError`, using `E_METHOD_UNSUPPORTED` when the Wallet does not implement ERC-7715.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `ExecutionPermissionRequest` [#ExecutionPermissionRequest]
 
@@ -40,14 +40,14 @@ type ExecutionPermissionRequest = {
 type Typed = { type: string; data: Record<string, unknown> };
 ```
 
-One permission to ask for.
+Single execution permission request.
 
-- `from`: the account that grants it. Without it, the user chooses.
-- `to`: the account that may use it, such as a session key of the app.
-- `permission`: what `to` may do, and whether the user may change how much. Each `type` has an ERC that defines its `data`.
-- `rules`: the limits, such as an `expiry`.
+- `from`: Granting account address; omit to let the user choose inside the Wallet.
+- `to`: Authorized delegate address (for example, an application session key).
+- `permission`: Permission type, ERC-defined payload, and whether the user may adjust granted limits.
+- `rules`: Optional policy constraints such as `expiry`.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `GrantedExecutionPermission` [#GrantedExecutionPermission]
 
@@ -62,10 +62,10 @@ type GrantedExecutionPermission = ExecutionPermissionRequest & {
 };
 ```
 
-What the user granted. It can differ from the request, so read the amounts and rules from here.
+Permission granted by the Wallet. Users may adjust amounts or rules during approval, so always read effective limits from this response rather than the request.
 
-- `context`: whoever has this and the key of `to` can use the permission. Keep it secret.
-- `dependencies`: the accounts to deploy first.
-- `delegationManager`: the contract that redeems the permission (ERC-7710).
+- `context`: Opaque redemption credential; anyone possessing `context` and the `to` private key can exercise the permission. Treat as a secret.
+- `dependencies`: Counterfactual account factories that must be deployed prior to redemption.
+- `delegationManager`: ERC-7710 delegation manager contract address.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).

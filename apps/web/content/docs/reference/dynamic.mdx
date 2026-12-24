@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/dynamic"
-description: Dynamic as a Wallet.
+description: First-party cropskit session adapter for Dynamic embedded wallets.
 package: "@cropskit/dynamic"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/dynamic"
 npm install @cropskit/dynamic @cropskit/core @cropskit/react @dynamic-labs/sdk-react-core @dynamic-labs/ethereum
 ```
 
-[The setup](/docs/guides/connect-vendor-wallets#dynamic) is in the guide.
+See the [Dynamic setup guide](/docs/guides/connect-vendor-wallets#dynamic) for provider wiring and dashboard requirements.
 
 ### `dynamicAdapter` [#dynamicAdapter]
 
@@ -16,13 +16,13 @@ npm install @cropskit/dynamic @cropskit/core @cropskit/react @dynamic-labs/sdk-r
 function dynamicAdapter(options?: DynamicAdapterOptions): DynamicAdapter;
 ```
 
-Uses Dynamic as a Wallet. Call it once, outside of any component. The id of its connector is `dynamic`.
+Creates a Dynamic session adapter (`id: "dynamic"`). Instantiate once at module scope outside any React component.
 
-Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (closing Dynamic's window yields `E_USER_REJECTED`) and runs in the browser only ([server config note](/docs/guides/connect-vendor-wallets#shared)).
+Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (dismissing Dynamic's modal normalizes to `E_USER_REJECTED`) and runs strictly in the browser ([SSR config note](/docs/guides/connect-vendor-wallets#shared)).
 
-- Switching to a chain that is not enabled in Dynamic's dashboard fails, and the user stays connected.
+- Switching to a chain not enabled in your Dynamic dashboard rejects without dropping the active connection.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `DynamicAdapterOptions` [#DynamicAdapterOptions]
 
@@ -33,12 +33,12 @@ type DynamicAdapterOptions = {
 };
 ```
 
-Options of `dynamicAdapter`.
+Options for `dynamicAdapter`.
 
-- `name`: the name in the list. Defaults to `"Dynamic"`.
-- `icon`: a URL or a data URI.
+- `name`: Display label in the wallet picker. Defaults to `"Dynamic"`.
+- `icon`: Icon URL or inline data URI.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `DynamicAdapter` [#DynamicAdapter]
 
@@ -49,9 +49,9 @@ type DynamicAdapter = {
 };
 ```
 
-What `dynamicAdapter` returns.
+Connector and bridge provider returned by `dynamicAdapter`.
 
-- `connector`: put it in the `connectors` of `createConfig`.
-- `Provider`: render it once, inside `DynamicContextProvider`.
+- `connector`: Add to `createConfig`'s `connectors` array.
+- `Provider`: Mount once inside `DynamicContextProvider`.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).

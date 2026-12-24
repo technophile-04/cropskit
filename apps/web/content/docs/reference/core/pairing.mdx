@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/pairing"
-description: Reach a Wallet on another device, and draw its code.
+description: Pairing Transport connector adapter, warm-up hook, and deterministic QR SVG rendering.
 package: "@cropskit/core/pairing"
 ---
 
-`@cropskit/walletconnect` is a Pairing Transport that is ready to use. The types here are for writing another one.
+For WalletConnect out of the box, use `@cropskit/walletconnect`. Use this entry point when building custom pairing transports or rendering pairing QR codes directly.
 
 ## Pairing [#pairing]
 
@@ -16,9 +16,9 @@ function pairingConnector(
 ): CreateConnectorFn<EIP1193Provider | undefined>;
 ```
 
-Turns a Pairing Transport into a wagmi connector.
+Wraps a `PairingTransport` as a lazy wagmi connector.
 
-The connector reports each pairing URI as a `display_uri` message. It leaves the transport alone until the user connects or has a session to restore. Its `disconnect` calls off a pairing that nobody has answered, and so does connecting again.
+Emits pairing URIs via wagmi's `display_uri` message event without touching the transport until the user initiates connection or restores an existing session. Calling `disconnect` or starting a new attempt cancels any pending pairing.
 
 Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
@@ -32,11 +32,11 @@ type PairingConnectorOptions = {
 };
 ```
 
-Options of `pairingConnector`.
+Options for `pairingConnector`.
 
-- `transport`: the Pairing Transport.
-- `name`: the name in the list.
-- `icon`: a URL or a data URI.
+- `transport`: Backing `PairingTransport` implementation.
+- `name`: Display label shown in the wallet picker.
+- `icon`: Icon URL or inline data URI.
 
 Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
@@ -52,15 +52,15 @@ type PairingTransport = {
 };
 ```
 
-A channel to a Wallet on another device. Creating one must not start anything.
+Transport contract for pairing with a Wallet on another device. Constructing a transport must perform zero network or SDK work.
 
-- `id`: becomes the id of the connector. Keep it the same between releases.
-- `connect`: pairs with a Wallet. Pass each code to show to `onUri`. Reject with a `TimeoutError` when the code expires. When `signal` aborts, make the code useless.
-- `restore`: reopens the session of an earlier visit without any UI, or resolves to `null`.
-- `disconnect`: ends the session on both sides.
-- `warm`: gets ready for `connect`, such as by loading an SDK. It shows no UI, contacts no relay and stays quiet when it fails.
+- `id`: Stable connector ID preserved across releases.
+- `connect`: Initiates pairing, passing each generated URI to `onUri`. Reject with `TimeoutError` on expiration, and invalidate the pairing if `signal` aborts.
+- `restore`: Passively restores a prior session without opening UI, or resolves to `null`.
+- `disconnect`: Terminates the session on both client and remote wallet sides.
+- `warm`: Optional pre-intent warm-up (for example, preloading an SDK module) triggered on hover or focus; must show no UI, open no relay sockets, and swallow errors silently.
 
-The Conformance Suite needs `restore` and `disconnect`.
+Implementing `restore` and `disconnect` is required for the Adapter Conformance Suite.
 
 Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
@@ -70,11 +70,11 @@ Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 function warmUp(connector: object): void;
 ```
 
-Lets a pairing connector get ready before the user picks it. Call it when the user points at its button or focuses it, never on page load.
+Triggers a pairing connector's optional `warm()` hook on pointer hover or keyboard focus, never on page load.
 
-- `connector`: any connector. One that does not pair ignores the call.
+- `connector`: Target connector; non-pairing connectors are ignored safely.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).
 
 ## Codes [#codes]
 
@@ -89,11 +89,11 @@ function encodeQr(
 ): QrMatrix;
 ```
 
-Encodes text as a QR code, in the smallest version that holds it. It throws a `RangeError` when no version is large enough.
+Encodes a URI or string into the smallest QR matrix that fits the payload. Throws `RangeError` if the input exceeds maximum QR capacity.
 
-- `ecc`: how much damage the code survives. Defaults to `"M"`, which suits a screen.
+- `ecc`: Error correction level. Defaults to `"M"`, suited for on-screen scanning.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).
 
 ### `renderQrSvg` [#renderQrSvg]
 
@@ -107,14 +107,14 @@ function renderQrSvg(
 ): string;
 ```
 
-Draws a QR code as an SVG that scales to its container. It is black on white with a border of four modules. Do not invert it.
+Renders a `QrMatrix` as a responsive SVG with dark modules on a white background and a 4-module quiet zone. Do not invert foreground and background colors.
 
-- `isRounded`: draws dots and round corners instead of squares.
-- `hasHole`: leaves the middle empty for a logo.
+- `isRounded`: Renders rounded finder eyes and circular dots instead of square modules.
+- `hasHole`: Clears the center region to accommodate a centered brand logo.
 
-The SVG has no label. Label it, or hide it from assistive technology.
+The returned SVG carries no accessibility label; add an explicit label or mark it `aria-hidden` in your markup.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).
 
 ### `QrMatrix` [#QrMatrix]
 
@@ -122,9 +122,9 @@ Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
 type QrMatrix = readonly (readonly boolean[])[];
 ```
 
-A QR code as rows of modules, where `true` is dark. The border is not included.
+Row-major boolean matrix representing QR modules (`true` for dark modules), excluding the quiet zone border.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).
 
 ### `QrErrorCorrection` [#QrErrorCorrection]
 
@@ -132,6 +132,6 @@ Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
 type QrErrorCorrection = "L" | "M";
 ```
 
-How much of a code can be lost before it no longer scans: about 7% at `"L"`, 15% at `"M"`.
+QR error correction tolerance: approximately 7% damage recovery at `"L"` and 15% at `"M"`.
 
-Concept: [The code to scan](/docs/learn/pairing-and-mobile#qr).
+Concept: [QR code rendering](/docs/learn/pairing-and-mobile#qr).

@@ -1,13 +1,13 @@
 ---
 title: Customize UI with CSS Tokens
-description: Make the connect button and the dialogs match your app.
+description: Theme @cropskit/ui components with CSS custom properties, cascade layers, and stable data attributes.
 ---
 
-You end with `@cropskit/ui` in the colors, the radius and the font of your app.
+Match `@cropskit/ui` buttons, modals, and popovers to your application's color palette, border radius, and typography without overriding component internals.
 
-It assumes [the finished components](/docs/learn/connection-flow#components) and nothing else.
+Assumes you are using [Prebuilt UI components](/docs/learn/connection-flow#components).
 
-## Set three variables [#three]
+## Core theme tokens [#three]
 
 ```css
 :root {
@@ -17,11 +17,11 @@ It assumes [the finished components](/docs/learn/connection-flow#components) and
 }
 ```
 
-A shadcn/ui app can skip this. Its `--primary`, `--radius` and other variables already apply.
+Applications using shadcn/ui can skip this block—`@cropskit/ui` automatically inherits `--primary`, `--radius`, and other standard shadcn/ui variables when `--cropskit-*` tokens are unset.
 
-[Styles](/docs/reference/ui/styles#variables) lists the rest.
+See [Styles](/docs/reference/ui/styles#variables) for the full token reference.
 
-## Give dark mode its own colors [#dark]
+## Light and dark color schemes [#dark]
 
 ```css
 :root {
@@ -30,11 +30,11 @@ A shadcn/ui app can skip this. Its `--primary`, `--radius` and other variables a
 }
 ```
 
-Colors follow the system unless overridden by class or `data-theme`; see [Light and dark](/docs/reference/ui/styles#color-scheme).
+Tokens track the system color scheme automatically unless overridden by a `.light`/`.dark` class or `data-theme` attribute. See [Light and dark](/docs/reference/ui/styles#color-scheme).
 
-## Keep Tailwind's reset out of the way [#tailwind]
+## Tailwind v4 cascade layer order [#tailwind]
 
-Tailwind v4 has a reset that can win over the components. Declare the order of the layers before the imports:
+Tailwind v4's preflight reset can override component styles if layer precedence is undeclared. Declare the cascade layer order before importing Tailwind or `@cropskit/ui/styles.css`:
 
 ```css
 @layer theme, base, cropskit, components, utilities;
@@ -42,9 +42,9 @@ Tailwind v4 has a reset that can win over the components. Declare the order of t
 @import "@cropskit/ui/styles.css";
 ```
 
-## Change one part [#slots]
+## Target slots with data attributes [#slots]
 
-Select any part by its `data-slot` — every rule sits in `@layer cropskit` with zero specificity ([The layer](/docs/reference/ui/styles#layer)):
+Target individual UI parts via `data-slot`. Every `@cropskit/ui` rule lives inside `@layer cropskit` with zero specificity ([The layer](/docs/reference/ui/styles#layer)), so unlayered author styles always win cleanly:
 
 ```css
 [data-slot="connect-button"] {
@@ -52,11 +52,11 @@ Select any part by its `data-slot` — every rule sits in `@layer cropskit` with
 }
 ```
 
-[Data attributes](/docs/reference/ui/styles#attributes) lists the slots that stay the same between releases.
+See [Data attributes](/docs/reference/ui/styles#attributes) for the contract of stable slot and state selectors.
 
-## Theme one section of a page [#section]
+## Scoped theming and portals [#section]
 
-Set the variables on an element. The dialog mounts in `<body>`, outside of it, so tell it to mount inside with `portalContainer`:
+Define CSS tokens on a container element to theme a specific region. Because dialogs and popovers portal into `<body>` by default, pass `portalContainer` so portaled surfaces inherit the scoped tokens:
 
 ```tsx
 import { ConnectButton } from "@cropskit/ui";
@@ -72,15 +72,15 @@ export function Checkout() {
 }
 ```
 
-## Change the markup [#markup]
+## Replace or own the markup [#markup]
 
-CSS changes the look. To change what is there, pick one of these:
+When CSS tokens and slot overrides are not enough, step down one layer:
 
-- Put [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) around buttons of your own.
-- [Copy the source](/docs/quick-start/shadcn) into a shadcn/ui app.
-- Draw your own dialog on [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+- Wrap custom trigger buttons with [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover).
+- [Install the shadcn/ui registry blocks](/docs/quick-start/shadcn) to own and edit component source directly.
+- Build a fully bespoke dialog using the headless [`useConnectDialog`](/docs/reference/react#useConnectDialog) hook.
 
-## The complete result [#result]
+## Complete stylesheet [#result]
 
 ```css
 @layer theme, base, cropskit, components, utilities;

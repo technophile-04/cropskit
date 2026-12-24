@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/experimental/erc7811"
-description: The assets that a Wallet knows about. A draft that can change in any release.
+description: Experimental ERC-7811 wallet asset discovery API. Subject to breaking changes in any release.
 package: "@cropskit/core/experimental/erc7811"
 ---
 
-ERC-7811 is a draft. This entry point can change or go away in any release.
+ERC-7811 is a draft standard. Exports in this entry point may change or be removed in any release.
 
 ### `getWalletAssets` [#getWalletAssets]
 
@@ -15,11 +15,11 @@ function getWalletAssets(
 ): Promise<WalletAsset[]>;
 ```
 
-Asks the Wallet what the user owns. A Wallet can know more than one chain does, such as what the user could move here from another chain.
+Queries the connected Wallet for user-owned assets across one or more chains, including cross-chain balances the Wallet can aggregate beyond a single RPC endpoint.
 
-It rejects with a `CropsKitError`. On `E_METHOD_UNSUPPORTED`, read the balances from the chain.
+Rejects with a `CropsKitError`. On `E_METHOD_UNSUPPORTED`, fall back to standard on-chain RPC balance reads.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `AssetFilter` [#AssetFilter]
 
@@ -35,12 +35,12 @@ type AssetFilter =
     };
 ```
 
-Which assets to ask about. Without a filter the Wallet tells everything that the user owns, so ask for the exact `assets` when you know them.
+Filter restricting which assets the Wallet returns. Without a filter, the Wallet may return the entire portfolio; specify explicit `assets` whenever the required tokens are known.
 
-- `chainIds`: defaults to the chain of the Wallet.
-- `types`: such as `["native", "erc20"]`. Defaults to every type.
+- `chainIds`: Target chain IDs (defaults to the Wallet's current chain).
+- `types`: Asset categories such as `["native", "erc20"]` (defaults to all types).
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `AssetId` [#AssetId]
 
@@ -52,9 +52,9 @@ type AssetId = {
 };
 ```
 
-One asset. `type` is `"native"`, `"erc20"`, `"erc721"`, or one from another ERC.
+Identifier for a single asset (`"native"`, `"erc20"`, `"erc721"`, or an ERC-defined custom type).
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 
 ### `WalletAsset` [#WalletAsset]
 
@@ -95,6 +95,6 @@ type WalletAsset = {
 );
 ```
 
-One asset that the user owns. `balance` is in the smallest unit. An asset of a type that cropskit does not know is `"other"`, and `reportedType` has its name.
+Normalized asset entry returned by `getWalletAssets`. `balance` is denominated in base units. Unrecognized asset standards normalize to `type: "other"` with the raw string preserved in `reportedType`.
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).

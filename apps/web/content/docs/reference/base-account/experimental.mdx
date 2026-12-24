@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/base-account/experimental"
-description: Sign in while connecting. A draft that can change in any release.
+description: Experimental ERC-7846 connect-and-SIWE capability types for Base Account. Subject to breaking changes in any release.
 package: "@cropskit/base-account/experimental"
 ---
 
-ERC-7846 is a draft. This entry point can change or go away in any release.
+ERC-7846 is a draft standard. Exports in this entry point may change or be removed in any release.
 
 ### `ConnectCapabilities` [#ConnectCapabilities]
 
@@ -19,9 +19,9 @@ type ConnectCapabilities = {
 };
 ```
 
-What to ask for together with the connection, by name. `signInWithEthereum` has the user sign in within the same window. Check the `message` and `signature` that come back on your server.
+Capability payload negotiated alongside connection. Including `signInWithEthereum` prompts for connection and ERC-4361 authentication in a single Base Account popup; verify the returned `message` and `signature` on your server.
 
-wagmi's types do not know `capabilities`, so pass it in a variable:
+Because wagmi's `connect` parameter types do not yet declare `capabilities`, pass the options object via a typed intermediate variable:
 
 ```ts
 import type { ConnectCapabilities } from "@cropskit/base-account/experimental";
@@ -36,4 +36,4 @@ export async function signIn(config: Config, connector: Connector, nonce: string
 }
 ```
 
-Concept: [Experimental Extension](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).

@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/walletconnect"
-description: Phone wallets over WalletConnect.
+description: Lazy-loaded WalletConnect v2 connector and PairingTransport implementation.
 package: "@cropskit/walletconnect"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/walletconnect"
 npm install @cropskit/walletconnect @cropskit/core @walletconnect/universal-provider
 ```
 
-With a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src` and `https://verify.walletconnect.org` in `frame-src`.
+When using a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src` and `https://verify.walletconnect.org` in `frame-src`.
 
 ### `walletConnectWallet` [#walletConnectWallet]
 
@@ -18,11 +18,11 @@ function walletConnectWallet(
 ): CreateConnectorFn<EIP1193Provider | undefined>;
 ```
 
-Connects phone wallets over WalletConnect. Put it in the `connectors` of `createConfig`. Its id is `walletConnect`, so do not add `walletConnect()` from wagmi next to it.
+Lazy-loaded wagmi connector for mobile wallets over WalletConnect v2. Add it to `createConfig`'s `connectors` array. Uses connector ID `walletConnect`, so do not register wagmi's built-in `walletConnect()` alongside it.
 
-It loads the SDK when the user connects, or when there is a session to restore. It fails with one of the `E_PAIRING_*` [codes](/docs/reference/core/errors).
+Defers loading `@walletconnect/universal-provider` until the user initiates pairing or restores an active session. Relay and configuration failures normalize to `E_PAIRING_*` [error codes](/docs/reference/core/errors).
 
-What a Wallet approved on one chain counts for that chain only. A request on another one is refused with code `4200`.
+Session permissions are scoped strictly to approved chains; requests targeting unapproved chains fail with EIP-1193 code `4200`.
 
 Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
 
@@ -35,10 +35,10 @@ type WalletConnectOptions = {
 };
 ```
 
-Options of `walletConnectWallet`.
+Options for `walletConnectWallet`.
 
-- `projectId`: from https://dashboard.reown.com. Add the origins of your app to its allowed domains there.
-- `metadata`: what Wallets show when they ask the user. Defaults to the title and icon of the page.
+- `projectId`: Reown/WalletConnect project ID from https://dashboard.reown.com (register your app's exact origins in Allowed Domains).
+- `metadata`: App display metadata shown in mobile wallet approval sheets. Defaults to the current page title and favicon.
 
 Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
 
@@ -53,7 +53,7 @@ type AppMetadata = {
 };
 ```
 
-What a Wallet shows about your app. `url` must match the origin of the page, or Wallets warn the user.
+Application metadata presented by mobile wallets during pairing. `url` must match the page's exact origin to avoid wallet domain-mismatch warnings.
 
 Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
 
@@ -63,7 +63,7 @@ Concept: [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect).
 function walletConnectTransport(options: WalletConnectTransportOptions): PairingTransport;
 ```
 
-The Pairing Transport behind `walletConnectWallet`, for use without wagmi. Creating it does nothing.
+Underlying `PairingTransport` powering `walletConnectWallet`, exposed for non-wagmi integrations. Instantiating it performs zero network or SDK initialization.
 
 Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
@@ -76,9 +76,9 @@ type WalletConnectTransportOptions = WalletConnectOptions & {
 };
 ```
 
-Options of `walletConnectTransport`. It adds two fields to `WalletConnectOptions`.
+Options for `walletConnectTransport`, extending `WalletConnectOptions`.
 
-- `chains`: the chains to ask the Wallet for, with the default one first.
-- `transports`: where reads go. Without them the provider only signs.
+- `chains`: Target chains requested during pairing, with the default chain first.
+- `transports`: Optional RPC transports for read requests; without them, the provider supports signing methods only.
 
 Concept: [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).

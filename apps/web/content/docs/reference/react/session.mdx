@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/react/session"
-description: Build an adapter for a vendor whose SDK has only hooks.
+description: Build cropskit session adapters over hook-only vendor authentication SDKs.
 package: "@cropskit/react/session"
 ---
 
@@ -10,9 +10,9 @@ package: "@cropskit/react/session"
 function createHookSession<Wallet>(options: HookSessionOptions<Wallet>): HookSession<Wallet>;
 ```
 
-Turns what a vendor's hooks return into a `WalletSession`. Pass the result to `sessionConnector`, and keep it up to date from a component below the vendor's provider.
+Adapts a hook-only vendor SDK into a `WalletSession`. Pass the returned session to `sessionConnector` and push hook snapshots into it from a bridge component mounted inside the vendor's provider.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `HookSessionOptions` [#HookSessionOptions]
 
@@ -24,13 +24,13 @@ type HookSessionOptions<Wallet> = {
 };
 ```
 
-Options of `createHookSession`.
+Options for `createHookSession`.
 
-- `id`: the id of the connector.
-- `keyOf`: tells wallets apart. Hooks return a new object for the same wallet.
-- `toProvider`: opens the provider of a wallet. Call `wallet` each time you need what the hook returned last.
+- `id`: Connector ID.
+- `keyOf`: Stable identity key distinguishing wallets across re-renders (many vendor hooks return fresh object identities on each render).
+- `toProvider`: Resolves an EIP-1193 provider for the active wallet; invoke the `wallet()` getter whenever the latest hook reference is needed.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `HookSession` [#HookSession]
 
@@ -42,13 +42,13 @@ type HookSession<Wallet> = WalletSession & {
 };
 ```
 
-What `createHookSession` returns: a `WalletSession` with three more methods.
+`WalletSession` extended with imperative bridge methods for React effects.
 
-- `set`: call it from an effect, each time the hooks return something new.
-- `refuse`: ends the login under way. Leave out the reason when the user closed the window.
-- `isReturning`: whether a login that redirected comes back to this page. Ask before the first `set`.
+- `set`: Call from a React effect whenever vendor hook state updates.
+- `refuse`: Aborts an active login attempt; omit `reason` when the user dismissed the modal cleanly.
+- `isReturning`: Returns `true` when resuming from a redirect-based login flow; check prior to the initial `set` call.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `HookState` [#HookState]
 
@@ -60,11 +60,11 @@ type HookState<Wallet> = {
 };
 ```
 
-What the vendor's hooks return right now.
+Current snapshot read from vendor SDK hooks.
 
-- `wallet`: `undefined` while the vendor is still finding out, and `null` when nobody is logged in.
-- `login`: opens the vendor's login. What it throws or rejects with ends the login.
-- `logout`: logs the user out.
+- `wallet`: `undefined` while the vendor SDK is still initializing, `null` when signed out, or the active vendor wallet object.
+- `login`: Opens the vendor login flow; thrown or rejected errors terminate the active attempt.
+- `logout`: Ends the vendor session.
 
 Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).
 
@@ -78,6 +78,6 @@ type VendorProvider = {
 };
 ```
 
-Any EIP-1193 provider. The type stays broad because vendor SDKs type their providers incompatibly.
+Permissive structural EIP-1193 provider type accommodating slight type-signature differences across third-party vendor SDKs.
 
 Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).

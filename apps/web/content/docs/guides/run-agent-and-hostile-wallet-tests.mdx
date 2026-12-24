@@ -1,21 +1,21 @@
 ---
-title: Run Agent & Hostile Wallet Tests
-description: Let a script or a coding agent click through your app, and test the wallets that misbehave.
+title: End-to-End Testing with Dev & Hostile Wallets
+description: Run deterministic Playwright specs and coding-agent workflows against Dev Wallet and Hostile Wallets.
 ---
 
-You end with one Playwright file that connects a [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and tests three [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet): rejecting, locked, and wrong-chain.
+Automate wallet flows in Playwright and coding-agent loops without browser extensions: pair [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) for happy-path signing with [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet) for rejection, locked-prompt, and wrong-chain failure modes.
 
-This guide builds on the [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet). You need an app with a [`ConnectButton`](/docs/reference/ui#ConnectButton).
+Assumes an app rendering [`ConnectButton`](/docs/reference/ui#ConnectButton).
 
-## Install the test Wallets [#install]
+## Install testing packages [#install]
 
 ```npm
 npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
 ```
 
-## Choose the Wallet from the URL [#config]
+## Mount test Wallets via query parameter [#config]
 
-Tests pass `?wallet=rejecting` in the URL to mount that Hostile Wallet. Production builds exclude these connectors:
+Select a scripted connector via `?wallet=<mode>` during development and test runs while stripping test connectors from production builds:
 
 ```ts title="src/test-wallets.ts"
 import { devWallet } from "@cropskit/dev";
@@ -51,9 +51,9 @@ export const config = createConfig({
 });
 ```
 
-## Write the tests [#tests]
+## Playwright failure-mode specs [#tests]
 
-Select by the [data attributes](/docs/reference/ui/styles#attributes). They stay the same between releases, and the text does not:
+Query elements using stable [data attributes](/docs/reference/ui/styles#attributes) rather than copy text so specs survive UI copy updates:
 
 ```ts title="tests/wallet.spec.ts"
 import { expect, type Page, test } from "@playwright/test";
@@ -92,9 +92,9 @@ test("notices a wallet on another network", async ({ page }) => {
 });
 ```
 
-## Run them [#run]
+## Run locally against Anvil [#run]
 
-Start the app and a local chain, then the tests:
+Start a local Anvil chain, boot the dev server, and run Playwright:
 
 ```sh
 anvil
@@ -102,20 +102,20 @@ npx vite
 npx playwright test
 ```
 
-To send a transaction, give the account some ETH first:
+Fund a freshly generated Dev Wallet account before submitting transactions:
 
 ```sh
 npx cropskit dev fund --address 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 ```
 
-## Give it to an agent [#agent]
+## Agent workflow [#agent]
 
-A coding agent needs no extension for any of this. Tell it these three things:
+Coding agents can verify wallet integrations end-to-end with zero browser extensions. Expose these three entry points in your repo instructions:
 
-- `npx cropskit doctor --json` names what is wrong with the setup, and how to fix it.
-- `/?wallet=dev` has a Wallet that approves everything by itself.
-- `npx cropskit dev` drives the chain. `--json` makes each answer one JSON value.
+- `npx cropskit doctor --json` reports static configuration diagnostics and remediation steps as structured JSON.
+- `/?wallet=dev` mounts an auto-approving local Dev Wallet.
+- `npx cropskit dev` controls Anvil or Hardhat state; pass `--json` for machine-readable output.
 
-## Test a Wallet of your own [#conformance]
+## Run the Conformance Suite [#conformance]
 
-[`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) runs the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) on it.
+Verify custom connectors and vendor adapters against cropskit's lifecycle invariants with [`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) ([Adapter Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite)).

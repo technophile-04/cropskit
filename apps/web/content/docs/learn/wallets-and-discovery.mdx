@@ -1,13 +1,13 @@
 ---
 title: Wallets & Discovery
-description: What a Wallet is, how the page finds the installed ones, and how to present them.
+description: What a Wallet is, how browsers discover installed extensions via EIP-6963, and how Wallet Metadata shapes presentation.
 ---
 
 ## Wallet [#wallet]
 
-A browser extension, a phone app and a login by email have little in common. Code that treats each as a special case grows a branch for every one of them.
+Browser extensions, mobile wallet apps, local dev signers, and email-backed embedded accounts behave very differently under the hood. Treating each category as a special case quickly spreads branching logic across components.
 
-wagmi already has one shape for all of them: a connector, made by a `CreateConnectorFn`. In cropskit a **Wallet** is exactly that. Anything that signs for a user is a Wallet once it is a wagmi connector, and it goes into `connectors`:
+`wagmi` already standardizes signing endpoints behind a single interface: a connector returned by `CreateConnectorFn`. In cropskit, a **Wallet** is that exact contract. Any signer wrapped as a `wagmi` connector slots directly into `connectors`:
 
 ```ts
 import { createConfig, http, injected } from "wagmi";
@@ -21,26 +21,26 @@ export const config = createConfig({
 });
 ```
 
-Every wagmi connector works with cropskit as it is. A Wallet from cropskit works with wagmi's own `connect` as well.
+Because there is no wrapper type, every existing `wagmi` connector works out of the box with cropskit, and every cropskit Wallet works directly with `wagmi`'s `connect` action.
 
-## Discovery [#discovery]
+## EIP-6963 Discovery [#discovery]
 
-Extensions used to share one variable, `window.ethereum`. The last one to load won. Apps guessed which one that was:
+Historically, browser extensions competed over a single global, `window.ethereum`, so whichever extension loaded last overwrote the others. Applications tried to sniff boolean flags to identify the active provider:
 
 ```ts
 // [!fold]
 declare const ethereum: { isMetaMask?: boolean; isRabby?: boolean };
 // [!endfold]
-// Rabby sets both, so that old apps let it in.
+// Rabby sets both flags so legacy apps continue to recognize it.
 const name = ethereum.isMetaMask ? "MetaMask" : ethereum.isRabby ? "Rabby" : "Wallet";
 console.log(name);
 ```
 
-The guess is wrong for the user with two extensions, and for every extension that is not on the list.
+Flag sniffing breaks whenever a user installs multiple extensions or adopts a wallet that is missing from your hardcoded checks.
 
-**Discovery** asks instead. Under EIP-6963 each extension announces itself with its name, its icon and a reverse-DNS id, its `rdns`. The page collects the announcements while it runs. You configure nothing, and an extension that did not exist when you deployed still shows up.
+**Discovery** replaces flag guessing with EIP-6963 announcements. Each installed extension broadcasts its name, icon, and reverse-DNS identifier (`rdns`) at runtime, so new wallets appear automatically with no configuration changes or redeploys.
 
-[`useWallets`](/docs/reference/react#useWallets) returns what was found, ready to draw:
+[`useWallets`](/docs/reference/react#useWallets) returns the live, deduplicated list ready to render:
 
 ```tsx
 import { useWallets } from "@cropskit/react";
@@ -58,33 +58,35 @@ export function Picker() {
 }
 ```
 
-The list grows when an extension announces itself late. An empty list means that this browser has no way to connect.
+The list updates automatically when an extension announces itself after initial mount. An empty array means the current browser exposes no announced or configured Wallets.
 
-<Aside title="Why a Wallet appears once">
-  A connector in your config and an announcement can reach the same extension. cropskit compares their `rdns` and keeps one row.
+<Aside title="Deduplication rules">
+  When a configured connector and an EIP-6963 announcement share the same `rdns`, cropskit merges
+  them into a single row so extensions never appear twice.
 
-`injected()` stands for whatever is at `window.ethereum`. It gets a row only when no extension has announced itself.
-
+  `injected()` targets the legacy `window.ethereum` global and only appears when zero EIP-6963
+  extensions have announced themselves.
 </Aside>
 
-<Aside title="The order of the list">
-  Installed Wallets come first, with the last-used Wallet placed before its peers.
+<Aside title="Deterministic ordering">
+  Installed Wallets sort ahead of unmounted or remote options, and the last-used Wallet sorts first
+  within its group.
 
-Outside of React, [`orderWallets`](/docs/reference/core/config#orderWallets) returns the same order.
-
+  Outside React, [`orderWallets`](/docs/reference/core/config#orderWallets) applies the exact same
+  sort order.
 </Aside>
 
 ## Wallet Metadata [#wallet-metadata]
 
-A list of names is enough for two wallets. With six, you want headings. And some wallets open a window of their own, which your dialog would cover.
+Plain connector names suffice when you have two options, but larger pickers need visual grouping and a way to distinguish Wallets that open their own modal windows from Wallets handled inline by your dialog.
 
-A connector has no field for either. **Wallet Metadata** adds three, all optional:
+Because standard `wagmi` connectors do not carry UI hints, **Wallet Metadata** attaches three optional fields:
 
-- `group` is the section of the list, such as `"installed"`, `"mobile"` or `"social"`.
-- `presents` is `"external"` for a Wallet that opens its own window. Your dialog then steps aside.
-- `listed` is `false` for a Wallet that stays out of the list. It can still reconnect.
+- `group` places the Wallet under a picker heading such as `"installed"`, `"mobile"`, or `"social"`.
+- `presents` accepts `"external"` for Wallets that render their own popup or overlay, telling your dialog to yield focus rather than stacking modals.
+- `listed` accepts `false` to hide a Wallet from the picker while keeping passive reconnect intact.
 
-[`wallet`](/docs/reference/core/config#wallet) attaches them to any connector:
+Use [`wallet`](/docs/reference/core/config#wallet) to attach metadata to any connector:
 
 ```ts
 import { wallet } from "@cropskit/core/config";
@@ -99,11 +101,12 @@ export const config = createConfig({
 });
 ```
 
-Wallet Metadata changes how a Wallet looks in the list. It never changes what the Wallet can do.
+Wallet Metadata only affects presentation; it never alters signing or connection semantics.
 
-<Aside title="Importing from a file that the server runs">
-  A config file runs on the server too. Import from `@cropskit/core/config` there. It has everything
-  that a config needs, and nothing that acts on a connection.
+<Aside title="Server-safe config imports">
+  Because `wagmi` configs are often evaluated during server rendering, import config helpers from
+  `@cropskit/core/config`. That subpath contains pure metadata and configuration utilities with no
+  browser-only connection runtime.
 </Aside>
 
-You have a list of Wallets. [Connection Flow](/docs/learn/connection-flow) covers what happens when the user picks one.
+Next: [Connection Flow](/docs/learn/connection-flow) traces how a user moves from initial load through session restore, connection attempts, errors, and atomic disconnect.

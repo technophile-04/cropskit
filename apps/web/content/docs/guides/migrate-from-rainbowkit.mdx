@@ -1,21 +1,23 @@
 ---
 title: Migrate from RainbowKit
-description: Move an app from RainbowKit and wagmi v2 to cropskit and wagmi v3.
+description: Replace RainbowKit and wagmi v2 with cropskit and wagmi v3.
 ---
 
-You end with the same connect button, account and network switch, on wagmi v3 and without RainbowKit.
+Migrate an existing RainbowKit and wagmi v2 application to cropskit and wagmi v3 while preserving connect, account, and network-switching flows.
 
-Read [Restoring the last Wallet](/docs/learn/connection-flow#restore) first. It says why the providers change.
+Review [Passive session restore](/docs/learn/connection-flow#restore) first to understand why provider configuration changes.
 
-## List what the app uses [#inventory]
+## Audit existing usage [#inventory]
+
+Locate every RainbowKit import, polyfill, and storage shim in the codebase:
 
 ```sh
 grep -rnE "@rainbow-me/rainbowkit|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next .
 ```
 
-Every hit needs a replacement from the steps below.
+Every match corresponds to a removal or replacement in the steps below.
 
-## Swap the packages [#packages]
+## Replace dependencies [#packages]
 
 ```npm
 npm uninstall @rainbow-me/rainbowkit
@@ -23,15 +25,15 @@ npm install wagmi@^3 viem@^2 @tanstack/react-query@^5
 npm install @cropskit/ui @cropskit/react @cropskit/core
 ```
 
-To keep wallets on a phone, add WalletConnect too:
+If you support mobile wallets over WalletConnect, install the lazy-loaded pairing adapter:
 
 ```npm
 npm install @cropskit/walletconnect @walletconnect/universal-provider
 ```
 
-Remove the `indexedDB` stubs, webpack aliases and `transpilePackages` entries that were there for RainbowKit.
+Delete any `indexedDB` SSR stubs, bundler aliases, or `transpilePackages` workarounds previously added for RainbowKit.
 
-## Rename the wagmi hooks [#wagmi]
+## Update wagmi v2 hooks to v3 [#wagmi]
 
 | wagmi v2                     | wagmi v3              |
 | ---------------------------- | --------------------- |
@@ -42,9 +44,9 @@ Remove the `indexedDB` stubs, webpack aliases and `transpilePackages` entries th
 | `useSwitchChain().chains`    | `useChains()`         |
 | `useDisconnect().connectors` | `useConnections()`    |
 
-The first three old names still work, and are deprecated. A connector from `wagmi/connectors` now needs its SDK installed by the app. `injected()` needs none.
+The first three v2 names remain deprecated aliases in wagmi v3. Connectors imported from `wagmi/connectors` now require installing their underlying SDK peer dependencies directly; `injected()` requires none.
 
-## Replace the config and the providers [#providers]
+## Migrate config and providers [#providers]
 
 ```diff
 -import { darkTheme, getDefaultConfig, RainbowKitProvider } from "@rainbow-me/rainbowkit";
@@ -70,27 +72,27 @@ The first three old names still work, and are deprecated. A connector from `wagm
  </WagmiProvider>
 ```
 
-- There is no provider of cropskit.
-- `connectorsForWallets` and wallet lists go away. Installed wallets [announce themselves](/docs/learn/wallets-and-discovery#discovery).
-- For links to apps on a phone, pass `mobileWallets` to [`ConnectButton`](/docs/reference/ui#ConnectButton), with entries of the [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+- cropskit requires no wrapper provider; wagmi remains the single state store.
+- Remove `connectorsForWallets` and static browser wallet lists—installed extensions register automatically via [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
+- To display direct mobile wallet deep links, pass `mobileWallets` to [`ConnectButton`](/docs/reference/ui#ConnectButton) using entries from the [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
 
-## Replace the components [#components]
+## Map RainbowKit components and theme tokens [#components]
 
-`RainbowKitAuthenticationProvider` becomes [`useSiwe`](/docs/reference/react/siwe#useSiwe). The [sign-in guide](/docs/guides/sign-in-with-ethereum) sets it up. The rest:
+Replace `RainbowKitAuthenticationProvider` with [`useSiwe`](/docs/reference/react/siwe#useSiwe) as shown in the [Sign-In with Ethereum guide](/docs/guides/sign-in-with-ethereum). Map the remaining APIs as follows:
 
-| RainbowKit                 | cropskit                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| its connect button         | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                           |
-| its `showBalance` prop     | the same prop. The balance is in the account, and off by default                                                                              |
-| its custom button          | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover), each around a button of your own |
-| `useConnectModal`          | [`ConnectModal`](/docs/reference/ui#ConnectModal) around the button that called `openConnectModal`                                            |
-| `useAccountModal`          | [`AccountPopover`](/docs/reference/ui#AccountPopover) around the button that called `openAccountModal`                                        |
-| `useChainModal`            | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                       |
-| `darkTheme`, `lightTheme`  | nothing. Colors [follow the system](/docs/reference/ui/styles#color-scheme)                                                                   |
-| `theme.colors.accentColor` | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                                      |
-| `theme.radii`              | `--cropskit-radius`                                                                                                                           |
+| RainbowKit                  | cropskit                                                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| RainbowKit ConnectButton    | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                    |
+| `showBalance` prop          | Same prop; renders inside the account popover and defaults to `false`                                                                  |
+| ConnectButton.Custom        | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping custom triggers   |
+| `useConnectModal`           | [`ConnectModal`](/docs/reference/ui#ConnectModal) wrapping the trigger element                                                         |
+| `useAccountModal`           | [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping the trigger element                                                     |
+| `useChainModal`             | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                |
+| `darkTheme`, `lightTheme`   | Automatic; tokens [follow the system color scheme](/docs/reference/ui/styles#color-scheme)                                             |
+| `theme.colors.accentColor`  | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                               |
+| `theme.radii`               | `--cropskit-radius`                                                                                                                    |
 
-A custom button reads the [Wallet State](/docs/learn/connection-flow#wallet-state):
+Custom triggers branch on [Wallet State](/docs/learn/connection-flow#wallet-state):
 
 ```tsx
 import { useWallet } from "@cropskit/react";
@@ -113,7 +115,7 @@ export function WalletButton() {
 }
 ```
 
-## The complete result [#result]
+## Complete migrated setup [#result]
 
 ```tsx
 import "@cropskit/ui/styles.css";
@@ -145,12 +147,12 @@ export function App() {
 }
 ```
 
-## Prove it [#prove]
+## Verify the migration [#prove]
 
 ```sh
 npx @cropskit/cli doctor --json
 ```
 
-The migration is done when `ok` is `true`, `findings` is empty, and the `grep` of the first step finds nothing.
+The migration is complete when `ok` is `true`, `findings` is empty, and the initial `grep` audit returns zero matches.
 
-Tell users to connect once more. Connector ids change, so the previous connection does not restore.
+Existing users will need to connect once after deployment because connector IDs change and prior RainbowKit sessions will not restore automatically.

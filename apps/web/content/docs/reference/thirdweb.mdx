@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/thirdweb"
-description: thirdweb as a Wallet.
+description: First-party cropskit session adapter for thirdweb in-app wallets.
 package: "@cropskit/thirdweb"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/thirdweb"
 npm install @cropskit/thirdweb @cropskit/core @cropskit/react thirdweb
 ```
 
-[The setup](/docs/guides/connect-vendor-wallets#thirdweb) is in the guide.
+See the [thirdweb setup guide](/docs/guides/connect-vendor-wallets#thirdweb) for provider wiring and configuration options.
 
 ### `thirdwebAdapter` [#thirdwebAdapter]
 
@@ -16,15 +16,15 @@ npm install @cropskit/thirdweb @cropskit/core @cropskit/react thirdweb
 function thirdwebAdapter(options: ThirdwebAdapterOptions): ThirdwebAdapter;
 ```
 
-Uses thirdweb as a Wallet. Call it once, outside of any component. The id of its connector is `thirdweb`.
+Creates a thirdweb session adapter (`id: "thirdweb"`). Instantiate once at module scope outside any React component.
 
-Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (closing thirdweb's window yields `E_USER_REJECTED`) and runs in the browser only ([server config note](/docs/guides/connect-vendor-wallets#shared)).
+Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (dismissing thirdweb's modal normalizes to `E_USER_REJECTED`) and runs strictly in the browser ([SSR config note](/docs/guides/connect-vendor-wallets#shared)).
 
-- It wakes thirdweb on page load only when thirdweb was the last Wallet, or when a login that redirected comes back.
-- thirdweb's SDK reports each connection to `c.thirdweb.com`, with the address and your client id. It has no option to turn that off.
-- A method that thirdweb's wallets lack is refused with code `4200`.
+- Initializes thirdweb on page load only when thirdweb was the most recently connected Wallet or when returning from an OAuth redirect.
+- thirdweb's SDK reports connection telemetry (wallet address and `clientId`) to `c.thirdweb.com` with no opt-out flag.
+- Unsupported JSON-RPC methods reject with EIP-1193 code `4200`.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `ThirdwebAdapterOptions` [#ThirdwebAdapterOptions]
 
@@ -39,14 +39,14 @@ type ThirdwebAdapterOptions = {
 };
 ```
 
-Options of `thirdwebAdapter`.
+Options for `thirdwebAdapter`.
 
-- `client`: what `createThirdwebClient` returns.
-- `connect`: what thirdweb's `useConnectModal` takes besides `client`, such as `wallets`.
-- `name`: the name in the list. Defaults to `"thirdweb"`.
-- `icon`: a URL or a data URI.
+- `client`: Client object returned by `createThirdwebClient`.
+- `connect`: Additional options forwarded to thirdweb's `useConnectModal` (such as `wallets`).
+- `name`: Display label in the wallet picker. Defaults to `"thirdweb"`.
+- `icon`: Icon URL or inline data URI.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `ThirdwebAdapter` [#ThirdwebAdapter]
 
@@ -57,9 +57,9 @@ type ThirdwebAdapter = {
 };
 ```
 
-What `thirdwebAdapter` returns.
+Connector and bridge provider returned by `thirdwebAdapter`.
 
-- `connector`: put it in the `connectors` of `createConfig`.
-- `Provider`: render it once, inside `ThirdwebProvider`.
+- `connector`: Add to `createConfig`'s `connectors` array.
+- `Provider`: Mount once inside `ThirdwebProvider`.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).

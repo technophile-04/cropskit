@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/dev/local-node"
-description: Drive Anvil or Hardhat from code.
+description: Programmatic Anvil and Hardhat RPC client for funding, impersonation, and chain resets.
 package: "@cropskit/dev/local-node"
 ---
 
-In a terminal, use [`cropskit dev`](/docs/reference/cli#local-chain).
+Programmatic interface behind [`cropskit dev`](/docs/reference/cli#local-chain) for controlling Anvil and Hardhat nodes in tests and scripts.
 
 ### `connectLocalNode` [#connectLocalNode]
 
@@ -12,7 +12,7 @@ In a terminal, use [`cropskit dev`](/docs/reference/cli#local-chain).
 function connectLocalNode(request: JsonRpcRequest): Promise<LocalNode>;
 ```
 
-Finds out whether Anvil or Hardhat answers, and returns the methods of that node. It rejects with a `LocalNodeError` if it is neither.
+Detects whether the target RPC endpoint is Anvil or Hardhat and returns a normalized `LocalNode` controller. Rejects with `LocalNodeError` if the endpoint is neither.
 
 ```ts
 import { connectLocalNode } from "@cropskit/dev/local-node";
@@ -26,7 +26,7 @@ export async function fund(address: string): Promise<void> {
 }
 ```
 
-Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+Concept: [Local chain CLI and static diagnostics](/docs/learn/testing-and-dev-wallet#cli).
 
 ### `LocalNode` [#LocalNode]
 
@@ -40,14 +40,14 @@ type LocalNode = {
 };
 ```
 
-A local chain, and what only a local chain can do.
+Normalized control surface for local Anvil and Hardhat nodes.
 
-- `setBalance`: sets the balance of an account, in wei.
-- `impersonate`: lets anyone send transactions from this account without its key.
-- `stopImpersonating`: ends that.
-- `reset`: takes the chain back to how it started. A fork stays a fork of the same block.
+- `setBalance`: Sets an account balance in wei.
+- `impersonate`: Enables unsigned transactions from `address`.
+- `stopImpersonating`: Disables impersonation for `address`.
+- `reset`: Restores initial chain state (preserving fork block configuration on forked Anvil nodes).
 
-Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+Concept: [Local chain CLI and static diagnostics](/docs/learn/testing-and-dev-wallet#cli).
 
 ### `LocalNodeError` [#LocalNodeError]
 
@@ -64,9 +64,9 @@ class LocalNodeError extends Error {
 }
 ```
 
-Why the node could not do it. `E_NOT_LOCAL_NODE` means that it is neither Anvil nor Hardhat. `E_RESET_UNSUPPORTED` means that this node cannot start over.
+Structured error thrown by `connectLocalNode` and `LocalNode.reset()`. `E_NOT_LOCAL_NODE` indicates the RPC server is neither Anvil nor Hardhat; `E_RESET_UNSUPPORTED` indicates the node cannot reset state (for example, Hardhat 3 or forked Hardhat).
 
-Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+Concept: [Local chain CLI and static diagnostics](/docs/learn/testing-and-dev-wallet#cli).
 
 ### `JsonRpcRequest` [#JsonRpcRequest]
 
@@ -74,6 +74,6 @@ Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
 type JsonRpcRequest = (request: { method: string; params?: unknown[] }) => Promise<unknown>;
 ```
 
-Sends one JSON-RPC request. It rejects with a numeric `code` when the node answers with an error.
+Minimal JSON-RPC transport callback passed to `connectLocalNode`; rejections should carry a numeric JSON-RPC error `code`.
 
-Concept: [The chain from a terminal](/docs/learn/testing-and-dev-wallet#cli).
+Concept: [Local chain CLI and static diagnostics](/docs/learn/testing-and-dev-wallet#cli).

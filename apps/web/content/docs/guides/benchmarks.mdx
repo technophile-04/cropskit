@@ -1,43 +1,43 @@
 ---
-title: Benchmarks & Bundle Size
-description: What each wallet kit adds to a page, measured the same way.
+title: Bundle & Idle-Network Benchmarks
+description: Standardized gzipped bundle size and idle network request measurements across wallet kits.
 ---
 
-You end with the numbers of five setups, and with the command that measures them again.
+Compare gzipped bundle delta, dependency footprint, and idle network activity across five wallet-kit setups, measured against an identical baseline app.
 
-[Work that nobody asked for](/docs/learn/why-cropskit#quiet) says why they matter.
+See [Zero pre-intent egress](/docs/learn/architecture#zero-pre-intent-egress) for the architectural constraint behind idle request counts.
 
-## The numbers [#numbers]
+## Comparison matrix [#numbers]
 
 <Benchmarks />
 
-JS and CSS are minified and gzipped. They are the difference to the same page with wagmi and no kit. **Runs on** names that page. **JS on load** is what every visitor gets. **JS in total** includes what loads later, such as a wallet's SDK. **Packages** counts all of `node_modules`.
+JS and CSS figures are minified and gzipped deltas over a bare wagmi baseline (**Runs on** specifies the React/wagmi baseline). **JS on load** measures bytes shipped on initial page render; **JS in total** includes lazily loaded chunks such as WalletConnect SDKs; **Packages** counts total installed `node_modules` entries.
 
-The table comes from `benchmarks/results.json` in the repository. The file also has the versions of every dependency and the hosts of every idle request.
+All figures are generated directly from `benchmarks/results.json`, which also records pinned dependency versions and every idle network host contacted.
 
-## Where cropskit is larger [#losses]
+## Tradeoffs and overhead [#losses]
 
-- `@cropskit/ui` has more CSS than RainbowKit. ConnectKit and AppKit show 0.0 kB because their CSS is inside the JS.
-- The largest part of its JS on load is Base UI, which draws the dialogs and handles the focus.
+- `@cropskit/ui` ships a larger static CSS file than RainbowKit; ConnectKit and AppKit report 0.0 kB CSS because their styles are inlined inside JavaScript bundles.
+- Most of `@cropskit/ui`'s initial JS payload comes from Base UI's accessible dialog, focus-trap, and popover primitives.
 
-`@cropskit/react` without `@cropskit/ui` avoids both. You draw the dialog on [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+Using `@cropskit/react` without `@cropskit/ui` eliminates both costs—render your own markup directly over [`useConnectDialog`](/docs/reference/react#useConnectDialog).
 
-## How it is measured [#method]
+## Methodology [#method]
 
-Each setup is the same small app, built with Vite. A headless Chromium opens the built page and leaves it alone for 10 seconds. Every request in that time counts.
+Each kit is wired into an identical minimal Vite application and built for production. Headless Chromium loads the built page and stays idle for 10 seconds while every outbound network request is recorded.
 
-- The packages of cropskit are packed and installed the way npm would.
-- ConnectKit runs on React 18, because it does not support 19.
-- The WalletConnect project id is a placeholder, so its services refuse some requests.
-- Idle requests vary by one or two between runs.
+- cropskit packages are packed into tarballs and installed identically to npm consumers.
+- ConnectKit is pinned to React 18 because it does not support React 19.
+- A placeholder WalletConnect project ID is used, so remote relay/config endpoints reject certain requests.
+- Idle request counts can vary by 1–2 requests between runs due to retry timing.
 
-## Measure it yourself [#run]
+## Reproduce locally [#run]
 
-In the repository:
+From the repository root:
 
 ```sh
 pnpm install
 pnpm bench
 ```
 
-It writes `benchmarks/results.json`.
+This runs the full harness and writes updated measurements to `benchmarks/results.json`.

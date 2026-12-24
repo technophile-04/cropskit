@@ -1,15 +1,25 @@
 ---
 title: Introduction
-description: Wallet connection for wagmi v3 and viem v2.
+description: EIP-native wallet connection for wagmi v3, viem v2, and React 19 with zero duplicate state and a replaceable UI surface.
 ---
 
-cropskit connects wallets to apps built on wagmi v3, viem v2 and React 19.
+cropskit is a wallet-connection layer built directly on `wagmi` v3, `viem` v2, and React 19. It keeps connection state inside a single `wagmi` store, isolates vendor SDKs behind standard connectors, and ships deterministic testing tools so both developers and coding agents can modify the surface layer safely.
 
-<Callout title="Pre-release">The packages are at `0.1.0` candidate and are not on npm yet.</Callout>
+<Callout title="Pre-release">Packages are currently `0.1.0` candidates and have not been published to npm yet.</Callout>
 
-## Start [#start]
+## Architecture at a glance [#architecture]
 
-Pick the way you build. Each quick start ends with a working connect button.
+cropskit separates wallet infrastructure along three explicit boundaries so you can customize the interface without disturbing connection invariants:
+
+- **Solid core** (`@cropskit/core`, `@cropskit/react`) — `wagmi` v3 remains the only state store, paired with EIP-native primitives (EIP-6963, EIP-5792, ERC-7677, EIP-7702, ERC-4361), a bounded `Connection Attempt` state machine, an exhaustive [`CropsKitError`](/docs/reference/core/config#CropsKitError) catalog, and zero pre-intent network egress.
+- **Replaceable surface** (`@cropskit/ui`, `cropskit add ui`, [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`PairingTransport`](/docs/reference/core/pairing#PairingTransport), isolated vendor adapters) — styling tokens, shadcn registry source copies, headless hooks, mobile relays, and authentication adapters can be restyled, forked, or swapped independently.
+- **Verification perimeter** (`@cropskit/testing`, five `Hostile Wallets`, `Conformance Suite`, `@cropskit/dev`, `cropskit doctor --json`) — deterministic test harnesses and local-chain tooling verify reconnect safety, cancellation recovery, logout guarantees, and setup hygiene automatically.
+
+Read [Architecture](/docs/learn/architecture) for the full design and package boundaries.
+
+## Quick starts [#start]
+
+Pick your stack. Each quick start ends with a working [`ConnectButton`](/docs/reference/ui#ConnectButton).
 
 <Cards>
   <Card title="Next.js" href="/docs/quick-start/nextjs" />
@@ -18,14 +28,14 @@ Pick the way you build. Each quick start ends with a working connect button.
   <Card title="shadcn/ui Registry" href="/docs/quick-start/shadcn" />
 </Cards>
 
-## Find your way [#sections]
+## Documentation map [#sections]
 
-- **Learn** teaches the concepts in order. Start with [Why cropskit](/docs/learn/why-cropskit).
-- **Guides** each do one task, such as [Migrate from RainbowKit](/docs/guides/migrate-from-rainbowkit).
-- **Reference** has one entry for each export. Start with [`@cropskit/react`](/docs/reference/react).
+- **Learn** explains the architecture and concepts in dependency order, starting with [Architecture](/docs/learn/architecture).
+- **Guides** walk through one concrete task each, such as [Migrate from RainbowKit](/docs/guides/migrate-from-rainbowkit).
+- **Reference** documents every public export with its TypeScript signature and links back to Learn, starting with [`@cropskit/react`](/docs/reference/react).
 
-## For agents [#agents]
+## Agent access [#agents]
 
-- [`/llms.txt`](/llms.txt) lists every page.
-- [`/llms-full.txt`](/llms-full.txt) has every page in one file.
-- Each page has a Markdown version: add `.md` to its URL, or ask for `text/markdown`.
+- [`/llms.txt`](/llms.txt) indexes every documentation page.
+- [`/llms-full.txt`](/llms-full.txt) concatenates the entire documentation site into one file.
+- Append `.md` to any documentation URL—or request `Accept: text/markdown`—to fetch raw Markdown.

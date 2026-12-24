@@ -1,15 +1,15 @@
 ---
 title: "@cropskit/ui/styles.css"
-description: Every CSS variable, and the attributes to select in tests and CSS.
+description: CSS custom properties, cascade layer contract, and stable data attributes for styling and E2E selectors.
 ---
 
-One static stylesheet. It adds no `<style>` tag at runtime, so it works under `style-src 'self'`.
+Single static stylesheet with zero runtime `<style>` injection, compatible with strict `style-src 'self'` Content Security Policies.
 
 ## CSS variables [#variables]
 
-An unset variable falls back to the shadcn/ui variable in the second column, then to the default. Each color is a whole CSS color.
+Any unset `--cropskit-*` token falls back to the corresponding shadcn/ui variable in column two, then to the built-in default. Color tokens accept full CSS color values.
 
-| Variable                        | Falls back to          | Default, light and dark           |
+| Variable                        | Falls back to          | Default (light, dark)             |
 | ------------------------------- | ---------------------- | --------------------------------- |
 | `--cropskit-primary`            | `--primary`            | `#5044c8`, `#b5aeff`              |
 | `--cropskit-primary-foreground` | `--primary-foreground` | `#fff`, `#171331`                 |
@@ -17,30 +17,30 @@ An unset variable falls back to the shadcn/ui variable in the second column, the
 | `--cropskit-background`         | `--background`         | `#f8f9fc`, `#11131a`              |
 | `--cropskit-foreground`         | `--foreground`         | `#191d2b`, `#f4f5fb`              |
 | `--cropskit-popover`            | `--popover`            | `#ffffff`, `#191d27`              |
-| `--cropskit-popover-foreground` | `--popover-foreground` | the foreground                    |
+| `--cropskit-popover-foreground` | `--popover-foreground` | foreground token                  |
 | `--cropskit-muted`              | `--muted`              | `#f0f2f8`, `#252a38`              |
 | `--cropskit-muted-foreground`   | `--muted-foreground`   | `#565e73`, `#b1b9cd`              |
 | `--cropskit-border`             | `--border`             | `#dce0ea`, `#343a4c`              |
-| `--cropskit-ring`               | `--ring`               | the primary color                 |
+| `--cropskit-ring`               | `--ring`               | primary token                     |
 | `--cropskit-destructive`        | `--destructive`        | `#b4233e`, `#ff96a7`              |
 | `--cropskit-warning`            |                        | `#855000`, `#ffce83`              |
 | `--cropskit-success`            |                        | `#126749`, `#73ddb4`              |
 | `--cropskit-backdrop`           |                        | `#10152852`, `#03050a99`          |
-| `--cropskit-shadow`             |                        | two soft shadows                  |
-| `--cropskit-font-sans`          | `--font-sans`          | the system font                   |
-| `--cropskit-font-mono`          | `--font-mono`          | the system's monospace font       |
+| `--cropskit-shadow`             |                        | layered soft shadow               |
+| `--cropskit-font-sans`          | `--font-sans`          | system sans-serif stack           |
+| `--cropskit-font-mono`          | `--font-mono`          | system monospace stack            |
 | `--cropskit-ease-out`           |                        | `cubic-bezier(0.23, 1, 0.32, 1)`  |
 | `--cropskit-ease-in-out`        |                        | `cubic-bezier(0.77, 0, 0.175, 1)` |
 | `--cropskit-ease-drawer`        |                        | `cubic-bezier(0.32, 0.72, 0, 1)`  |
 | `--cropskit-z-index`            |                        | `2147483000`                      |
 
-[Customize UI with CSS Tokens](/docs/guides/customize-ui) puts them to use. Concept: [The finished components](/docs/learn/connection-flow#components).
+See [Customize UI with CSS Tokens](/docs/guides/customize-ui) for practical theming recipes. Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
 ## The layer [#layer]
 
-Every rule is in `@layer cropskit` and has no specificity. Any rule of yours outside a layer wins.
+Every selector in `@cropskit/ui/styles.css` resides in `@layer cropskit` with zero specificity, ensuring unlayered application CSS always takes precedence.
 
-Tailwind v4 puts its reset in a layer too. Declare the order before you import Tailwind, or the reset wins:
+Because Tailwind CSS v4 also places its preflight reset in a cascade layer, declare explicit layer precedence before importing Tailwind:
 
 ```css
 @layer theme, base, cropskit, components, utilities;
@@ -48,21 +48,21 @@ Tailwind v4 puts its reset in a layer too. Declare the order before you import T
 
 ## Light and dark [#color-scheme]
 
-Colors follow the system. The class `dark` or `light` on an ancestor decides instead, and so does `data-theme`. An app that has only a light theme needs `<html class="light">`.
+Color tokens track the operating system color scheme automatically. Override scheme selection per subtree using `.dark`, `.light`, or `data-theme`. Light-only applications should set `<html class="light">`.
 
 ## Data attributes [#attributes]
 
-Select these in tests and in CSS. Anything else can change in any release.
+Stable styling and Playwright selector contract. Rely only on these attributes; internal DOM structure and class names may change in any release.
 
-| Attribute             | Where                             | Values                                                                        |
+| Attribute             | Element                           | Values                                                                        |
 | --------------------- | --------------------------------- | ----------------------------------------------------------------------------- |
-| `data-cropskit`       | the root of each component        | none                                                                          |
-| `data-slot`           | each part                         | see below                                                                     |
-| `data-state`          | the button                        | `loading`, `disconnected`, `connected`, `unsupported-chain`                   |
-| `data-state`          | the dialogs, the network switcher | `idle`, `pending`, `failed`, and `connected` before the connect dialog closes |
-| `data-view`           | a dialog or popover               | the name of what it shows                                                     |
-| `data-error-code`     | a dialog that failed              | an [error code](/docs/reference/core/errors)                                  |
-| `data-network-status` | the network                       | `supported`, `unsupported`, `switching`, `failed`                             |
-| `data-group`          | a group of Wallets                | the group                                                                     |
+| `data-cropskit`       | Component root                    | boolean presence attribute                                                    |
+| `data-slot`           | Component part                    | see stable slot list below                                                    |
+| `data-state`          | Connect button                    | `loading`, `disconnected`, `connected`, `unsupported-chain`                   |
+| `data-state`          | Dialogs and network switcher      | `idle`, `pending`, `failed`, and `connected` prior to auto-close              |
+| `data-view`           | Dialog or popover                 | active view name                                                              |
+| `data-error-code`     | Failed dialog                     | normalized [error code](/docs/reference/core/errors)                          |
+| `data-network-status` | Network switcher                  | `supported`, `unsupported`, `switching`, `failed`                             |
+| `data-group`          | Wallet group section              | group identifier                                                              |
 
-The slots to rely on are `connect-button`, `connect-modal`, `siwe-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `sign-in`, `back`, `close` and `disconnect`.
+Stable `data-slot` values: `connect-button`, `connect-modal`, `siwe-modal`, `account-popover`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `sign-in`, `back`, `close`, and `disconnect`.

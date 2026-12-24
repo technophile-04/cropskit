@@ -1,6 +1,7 @@
 {
   "/docs": [
     "agents",
+    "architecture",
     "sections",
     "start"
   ],
@@ -52,6 +53,16 @@
     "failures",
     "server",
     "session"
+  ],
+  "/docs/learn/architecture": [
+    "failure-modes",
+    "layers",
+    "non-goals",
+    "replaceable-surface",
+    "single-store",
+    "solid-core",
+    "verification-perimeter",
+    "zero-pre-intent-egress"
   ],
   "/docs/learn/capabilities-and-siwe": [
     "atomic-batches",

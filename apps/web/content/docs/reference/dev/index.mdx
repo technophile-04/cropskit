@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/dev"
-description: A Wallet for local chains that approves everything by itself.
+description: Auto-approving local-chain Dev Wallet connector and key management helpers.
 package: "@cropskit/dev"
 ---
 
@@ -16,13 +16,13 @@ npm install @cropskit/dev @cropskit/core
 function devWallet(options?: DevWalletOptions): CreateConnectorFn;
 ```
 
-Makes the Dev Wallet. Its id is `devWallet`, and its group is `dev`.
+Creates an auto-approving local development Wallet connector (`id: "devWallet"`, `group: "dev"`).
 
-- It works on chains 31337 and 1337. Switching to any other fails with `E_UNSUPPORTED_CHAIN`, and the user stays connected.
-- In an app without a local chain it stays out of the list.
-- It sends the calls of `wallet_sendCalls` one by one, and reports `atomic` as `"unsupported"`. To test atomic batches, use `eip5792Wallet`.
+- Restricted to local chain IDs `31337` and `1337` by default; switching to any other chain fails with `E_UNSUPPORTED_CHAIN` without dropping the connection.
+- Automatically hides from the wallet picker when the wagmi config includes no local chain.
+- Executes `wallet_sendCalls` sequentially and reports `atomic: "unsupported"`. Use `eip5792Wallet` to test atomic batches.
 
-A new account has no ETH. [`cropskit dev fund`](/docs/reference/cli#dev-fund) sends it some.
+Freshly generated accounts start with zero balance—fund them with [`cropskit dev fund`](/docs/reference/cli#dev-fund).
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -36,12 +36,12 @@ type DevWalletOptions = { allowLiveNetworks?: boolean } & (
 );
 ```
 
-Which account the Dev Wallet uses, and where it works.
+Account source and network policy options for `devWallet`.
 
-- `storage`: where it keeps the key that it makes.
-- `privateKey`: always uses this key and stores nothing. It ends up in the bundle, so never use one that holds real funds.
-- `impersonateAddress`: sends transactions as any account, without its key. It cannot sign messages, unless the account is one of the node's own.
-- `allowLiveNetworks`: lets it work on every chain of the app. A fork that keeps the chain id of the original needs this too.
+- `storage`: Browser storage backend for the auto-generated ephemeral key (`"session"` or `"local"`).
+- `privateKey`: Static hex private key (bypasses browser storage). Because this key ships in the client bundle, never supply a key controlling real funds.
+- `impersonateAddress`: Submits unsigned transactions as an arbitrary address on Anvil or Hardhat. Message signing is unavailable unless the node owns the address's key.
+- `allowLiveNetworks`: Permits connecting on non-local chains declared in `config.chains` (also required for mainnet forks that retain their original chain ID).
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -51,7 +51,7 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 function getDevWalletWarning(connector: Connector): DevWalletWarning | undefined;
 ```
 
-Returns what to warn the user about, or `undefined`. It is there for a Dev Wallet with `allowLiveNetworks` in an app that has live chains.
+Returns a live-network safety warning for a `devWallet` configured with `allowLiveNetworks` alongside non-local chains, or `undefined` otherwise.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -65,13 +65,13 @@ type DevWalletWarning = {
 };
 ```
 
-Why a connector should not hold real funds. `message` is for the user. `chainIds` has the chains of the app that are not local.
+Warning descriptor returned by `getDevWalletWarning`, listing non-local `chainIds` and a user-facing warning `message`.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
 ## The stored key [#key]
 
-A connected Dev Wallet follows `setDevPrivateKey` and `clearDevWallet` at once.
+An active `devWallet` subscribes to `setDevPrivateKey` and `clearDevWallet` updates immediately.
 
 ### `getDevPrivateKey` [#getDevPrivateKey]
 
@@ -79,7 +79,7 @@ A connected Dev Wallet follows `setDevPrivateKey` and `clearDevWallet` at once.
 function getDevPrivateKey(options?: DevKeyOptions): Hex | undefined;
 ```
 
-Returns the stored key, or `undefined` if this browser has none. It never makes one.
+Reads the stored ephemeral private key without generating one, returning `undefined` if absent.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -89,7 +89,7 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 function exportDevPrivateKey(options?: DevKeyOptions): Hex;
 ```
 
-Returns the stored key, for a "Copy private key" button. It throws if there is none.
+Returns the stored private key (for example, to back a "Copy private key" button) or throws if no key is stored.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -99,7 +99,7 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 function setDevPrivateKey(privateKey: Hex, options?: DevKeyOptions): void;
 ```
 
-Stores a key. A connected Dev Wallet changes to its account.
+Persists a private key and switches any connected `devWallet` to the corresponding account immediately.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -109,7 +109,7 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 function clearDevWallet(options?: DevKeyOptions): void;
 ```
 
-Forgets the key, and with it the account. A connected Dev Wallet disconnects.
+Deletes the stored ephemeral key and disconnects any active `devWallet` session.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 
@@ -121,8 +121,8 @@ type DevKeyOptions = {
 };
 ```
 
-Where the key is kept. Pass the same value here as to `devWallet`.
+Storage target for ephemeral Dev Wallet keys. Pass the same setting used when configuring `devWallet`.
 
-- `storage`: `"session"` keeps it until the tab closes. `"local"` keeps it until it is cleared, for all tabs. Defaults to `"session"`.
+- `storage`: `"session"` scopes the key to the current tab (`sessionStorage`); `"local"` persists across tabs (`localStorage`). Defaults to `"session"`.
 
 Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).

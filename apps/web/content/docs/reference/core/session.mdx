@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/core/session"
-description: Turn the login of an authentication product into a Wallet.
+description: Adapt external authentication and embedded-wallet sessions into wagmi connectors.
 package: "@cropskit/core/session"
 ---
 
-Privy, Dynamic, thirdweb and Para have [packages of their own](/docs/guides/connect-vendor-wallets). Use this entry point for another vendor.
+Privy, Dynamic, thirdweb, and Para ship [first-party adapter packages](/docs/guides/connect-vendor-wallets). Use this entry point to integrate another authentication or embedded-wallet vendor.
 
 ### `sessionConnector` [#sessionConnector]
 
@@ -14,9 +14,9 @@ function sessionConnector(
 ): CreateConnectorFn<EIP1193Provider | undefined>;
 ```
 
-Turns a Wallet Session into a wagmi connector.
+Adapts a `WalletSession` into a standard wagmi connector.
 
-Connecting uses the session if there is one, and logs in if not. Disconnecting logs the user out of the vendor.
+Connecting reuses an active session when present or invokes `login()` otherwise; disconnecting logs the user out of the underlying vendor atomically.
 
 Concept: [Session Connector](/docs/learn/session-adapters#session-connector).
 
@@ -33,13 +33,13 @@ type SessionConnectorOptions = {
 };
 ```
 
-Options of `sessionConnector`.
+Options for `sessionConnector`.
 
-- `id`: the id of the connector. Keep it the same between releases, or users are logged out.
-- `name`, `icon`: what the list shows.
-- `session`: the Wallet Session.
-- `restoreTimeoutMs`: how long `restore` may take before the user counts as logged out. Defaults to 3000.
-- `meta`: Wallet Metadata. Here `presents` defaults to `"external"`.
+- `id`: Stable connector ID. Changing it across releases invalidates persisted user sessions.
+- `name`, `icon`: Display label and icon shown in the wallet picker.
+- `session`: Underlying `WalletSession` implementation.
+- `restoreTimeoutMs`: Timeout budget for `session.restore()` before treating the user as logged out. Defaults to `3000`.
+- `meta`: Optional `WalletMeta`; `presents` defaults to `"external"`.
 
 Concept: [Session Connector](/docs/learn/session-adapters#session-connector).
 
@@ -54,12 +54,12 @@ type WalletSession = {
 };
 ```
 
-The login that a vendor keeps for the user.
+Session lifecycle interface for an external authentication vendor.
 
-- `restore`: the provider of a user who is still logged in, or `null`. It never opens UI.
-- `login`: opens the vendor's UI and resolves with a provider. When the user closes it, reject with an `AbortError` or code `4001`. `chainId` is the chain that the app wants.
-- `logout`: logs the user out within 15 seconds. It is also called when nobody is logged in.
-- `subscribe`: reports logins and logouts from the vendor's own UI, with `null` for a logout. It does not report the state that it starts with.
+- `restore`: Returns an active `EIP1193Provider` or `null` without opening UI.
+- `login`: Opens the vendor login flow and resolves with an `EIP1193Provider`. Reject with `AbortError` or code `4001` when dismissed. `chainId` hints the desired target chain.
+- `logout`: Ends the vendor session within 15 seconds; must be idempotent when already logged out.
+- `subscribe`: Emits vendor-initiated login or logout changes (`null` on logout) without firing an initial state synchronously.
 
 Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).
 
@@ -69,11 +69,11 @@ Concept: [Wallet Session](/docs/learn/session-adapters#wallet-session).
 function viemClientToEip1193(client: Client, options?: ViemClientToEip1193Options): EIP1193Provider;
 ```
 
-Makes an EIP-1193 provider out of a viem client, for a vendor that has only the client.
+Bridges a viem `Client` to an `EIP1193Provider` for vendor SDKs that expose only a viem client.
 
-- `client`: a client with one account. With a `json-rpc` account, requests go to its transport unchanged. With a `local` account, viem signs.
+- `client`: Viem client bound to a single account. `json-rpc` accounts forward requests directly to the transport; `local` accounts sign locally via viem.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `ViemClientToEip1193Options` [#ViemClientToEip1193Options]
 
@@ -83,8 +83,8 @@ type ViemClientToEip1193Options = {
 };
 ```
 
-Options of `viemClientToEip1193`.
+Options for `viemClientToEip1193`.
 
-- `onSwitchChain`: resolves with a client for the same account on another chain. Reject when the vendor does not support the chain. Without this option the vendor gets the request itself.
+- `onSwitchChain`: Resolves a replacement viem client for the same account on `chainId`, or rejects if unsupported. When omitted, `wallet_switchEthereumChain` is forwarded directly to the underlying client transport.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).

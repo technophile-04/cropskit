@@ -1,15 +1,13 @@
 ---
 title: Pairing & Mobile
-description: Reach a Wallet on another device with a code, and on the same phone with a link.
+description: Connect mobile Wallets across devices with pluggable Pairing Transports, WalletConnect, QR codes, and deep links.
 ---
 
 ## Pairing Transport [#pairing-transport]
 
-The user's wallet is on their phone, and the page is on their laptop. No extension announces itself, because nothing is installed there. The two devices need a channel between them.
+When a user opens your app on a laptop while their Wallet lives on a phone, no browser extension announces itself via EIP-6963. The desktop page and mobile app need an out-of-band relay channel: the page requests a one-time pairing URI, hands it to the phone via a QR code or link, waits for approval, and then routes signing requests over that relay.
 
-Every such channel works the same way. The page asks a relay for a one-time URI. The phone gets that URI, by a scan or a tap, and approves. From then on requests travel over the relay.
-
-A **Pairing Transport** is that channel behind one small interface. [`pairingConnector`](/docs/reference/core/pairing#pairingConnector) turns it into a [Wallet](/docs/learn/wallets-and-discovery#wallet):
+A **Pairing Transport** models that handshake behind a minimal, relay-agnostic interface. [`pairingConnector`](/docs/reference/core/pairing#pairingConnector) adapts any transport into a standard [Wallet](/docs/learn/wallets-and-discovery#wallet):
 
 ```ts
 import { pairingConnector } from "@cropskit/core/pairing";
@@ -33,13 +31,13 @@ export const phone = pairingConnector({
 });
 ```
 
-The interface knows nothing about any one relay. Another one plugs in without a change to your UI.
+Because your UI consumes only the pairing URI and the resulting EIP-1193 provider, you can swap relays without rewriting modal components.
 
 ## WalletConnect [#walletconnect]
 
-Most phone wallets speak one protocol today, WalletConnect. Its own SDK is large. It starts with the page, and it opens storage that does not exist on a server.
+WalletConnect is the dominant mobile pairing protocol, yet its SDK carries a substantial bundle footprint, touches browser-only storage during SSR if imported eagerly, and opens relay connections before users decide to pair.
 
-[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) is a [Wallet](/docs/learn/wallets-and-discovery#wallet) backed by a WalletConnect Pairing Transport, ready for `connectors`. The SDK loads when the user connects or restores an existing pairing. Before that it makes no request:
+[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) wraps WalletConnect as a standard [Wallet](/docs/learn/wallets-and-discovery#wallet) over a Pairing Transport while deferring SDK loading until explicit connect or passive session restore—preserving zero pre-intent network egress:
 
 ```ts
 import { walletConnectWallet } from "@cropskit/walletconnect";
@@ -54,23 +52,25 @@ export const config = createConfig({
 });
 ```
 
-The `projectId` comes from https://dashboard.reown.com. Add each origin of your app to its allowed domains there, `http://localhost:3000` included.
+Create a `projectId` at `https://dashboard.reown.com` and allowlist every origin that serves your app, including `http://localhost:3000`.
 
-<Aside title="What it contacts">
-  While connecting, it contacts `relay.walletconnect.org` and `verify.walletconnect.org`. Both see the page's origin, the `projectId` and the user's IP address. Telemetry is off.
+<Aside title="Network endpoints during pairing">
+  During an active pairing attempt, the SDK contacts `relay.walletconnect.org` and
+  `verify.walletconnect.org`, exposing the page origin, `projectId`, and client IP address.
+  Telemetry remains disabled.
 
-Reads go to the `transports` of your config, never to WalletConnect.
-
+  Chain reads continue to route through your `wagmi` config's `transports`, never through
+  WalletConnect.
 </Aside>
 
-<Aside title="The license of the SDK">
-  `@cropskit/walletconnect` is MIT. `@walletconnect/universal-provider`, which you install next to
-  it, is not open source. Read its `LICENSE.md` before you ship.
+<Aside title="SDK licensing">
+  `@cropskit/walletconnect` is MIT-licensed. Its peer dependency, `@walletconnect/universal-provider`,
+  is not open source; review its `LICENSE.md` before shipping.
 </Aside>
 
-## The code to scan [#qr]
+## QR code rendering [#qr]
 
-A pairing URI is useless to a person until it is a picture. The `uri` of a pending [Connection Attempt](/docs/learn/connection-flow#connection-attempt) holds it as soon as the relay answers. [`encodeQr`](/docs/reference/core/pairing#encodeQr) and [`renderQrSvg`](/docs/reference/core/pairing#renderQrSvg) draw it:
+Once the relay emits a pairing URI on a pending [Connection Attempt](/docs/learn/connection-flow#connection-attempt), desktop users need a scannable QR code. [`encodeQr`](/docs/reference/core/pairing#encodeQr) and [`renderQrSvg`](/docs/reference/core/pairing#renderQrSvg) encode and render the matrix with no external QR dependency:
 
 ```tsx
 import { encodeQr, renderQrSvg } from "@cropskit/core/pairing";
@@ -81,19 +81,20 @@ export function PairingCode({ uri }: { uri: string }) {
 }
 ```
 
-The code is black on white in dark mode too. Many scanners cannot read an inverted one.
+The SVG stays dark-on-light even in dark mode because many mobile camera scanners fail to decode inverted QR codes. [`<ConnectButton />`](/docs/reference/ui#ConnectButton) renders this code automatically.
 
-[`<ConnectButton />`](/docs/reference/ui#ConnectButton) shows this code by itself. Nothing is left to do there.
-
-<Aside title="A code that shows sooner">
-  The SDK takes a moment to load. [`warmUp`](/docs/reference/core/pairing#warmUp) loads it before the click. Call it when the user points at the wallet's button or focuses it, and never on page load. [`ConnectButton`](/docs/reference/ui#ConnectButton) does this.
+<Aside title="Preloading on user intent">
+  Because lazy-loading the WalletConnect SDK introduces a brief delay on first click,
+  [`warmUp`](/docs/reference/core/pairing#warmUp) preloads the module when a user hovers or focuses
+  the Wallet button rather than on initial page load.
+  [`ConnectButton`](/docs/reference/ui#ConnectButton) wires this up automatically.
 </Aside>
 
 ## Deep-Link Catalog [#deep-link-catalog]
 
-Now the page is on the phone as well. The user cannot scan their own screen. They need a link that opens the wallet app with the URI in it, and every app has a link of its own.
+On a mobile browser, users cannot scan a QR code on their own screen; they need a universal link that launches their wallet app with the pairing URI attached. Because every wallet defines its own link scheme, maintaining templates inside core would bloat bundles for apps that never need them.
 
-The **Deep-Link Catalog** is a table of those links. Import the wallets that you want to offer. Bundlers drop the others:
+The **Deep-Link Catalog** ships those templates as an optional, tree-shakeable data module so bundlers include only the wallets you import:
 
 ```tsx
 import { ConnectButton } from "@cropskit/ui";
@@ -106,15 +107,17 @@ export function Header() {
 }
 ```
 
-On a phone the dialog lists these apps. On a computer it shows the code. The links require a Wallet backed by a [Pairing Transport](#pairing-transport), such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
+On mobile viewports, the dialog renders deep links for the selected apps; on desktop viewports, it displays the QR code. Deep links require a Wallet backed by a [Pairing Transport](#pairing-transport) such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
 
-[`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLinkWallet) describes an app that the catalog lacks.
+Use [`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLinkWallet) to add apps that are not included in the catalog.
 
-<Aside title="Links in a dialog of your own">
-  Safari opens an app only from a real link that was ready before the tap. A click handler that waits for a URI is too late.
+<Aside title="Synchronous link activation on Safari">
+  iOS Safari allows universal-link handoffs only from a native anchor whose `href` exists before
+  the tap; awaiting a URI inside an `onClick` handler loses the user gesture.
 
-[`useConnectDialog`](/docs/reference/react#useConnectDialog) prepares the links when the dialog opens. Without it, call [`buildDeepLinkHref`](/docs/reference/walletconnect/catalog#buildDeepLinkHref) as soon as you have the URI, and put the result in the `href` of an `<a>`.
-
+  [`useConnectDialog`](/docs/reference/react#useConnectDialog) precomputes links when the dialog
+  opens. In custom UIs, call [`buildDeepLinkHref`](/docs/reference/walletconnect/catalog#buildDeepLinkHref)
+  as soon as the URI arrives and bind it directly to an `<a href>`.
 </Aside>
 
-A phone wallet still holds its own key. Some products hold the key for the user, behind a login: [Session Adapters](/docs/learn/session-adapters).
+Next: [Session Adapters](/docs/learn/session-adapters) shows how embedded authentication products integrate on the exact same `wagmi` connector contract.

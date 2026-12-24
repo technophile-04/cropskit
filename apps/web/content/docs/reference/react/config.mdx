@@ -1,10 +1,10 @@
 ---
 title: "@cropskit/react/config"
-description: The part of the React package that a server can import.
+description: Server-safe session handle primitives for bridging React hooks into wagmi connectors.
 package: "@cropskit/react/config"
 ---
 
-Import from here in wagmi config files and in server code. This entry point has no hooks.
+Server-safe entry point containing no React hooks; safe to import inside wagmi config files and SSR modules.
 
 ### `createSessionHandle` [#createSessionHandle]
 
@@ -12,11 +12,11 @@ Import from here in wagmi config files and in server code. This entry point has 
 function createSessionHandle<T>(): SessionHandle<T>;
 ```
 
-Makes a handle that carries what a hook returns to code that cannot call hooks, such as a connector.
+Creates an imperative reactive handle that forwards values produced by React hooks into non-React code such as wagmi connectors.
 
-For a vendor's login, use `createHookSession`, which is built for that.
+For external authentication vendors, prefer `createHookSession`, which implements the full `WalletSession` lifecycle over this pattern.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).
 
 ### `SessionHandle` [#SessionHandle]
 
@@ -35,10 +35,10 @@ type SessionHandle<T> = {
 type UntilOptions = { signal?: AbortSignal | undefined };
 ```
 
-What `createSessionHandle` returns.
+Imperative state bridge returned by `createSessionHandle`.
 
-- `set`: call it from an effect, each time the hook returns something new.
-- `until`: resolves with the current value if it matches, or with the next one that does. That can take forever, so pass a `signal`.
-- `subscribe`: reports every later value, and not the current one. It returns a function that stops it.
+- `set`: Call from a React effect whenever hook state changes.
+- `until`: Resolves immediately if the current value satisfies `matches`, or waits for the next matching update. Always pass an `AbortSignal` to bound wait time.
+- `subscribe`: Registers a listener for subsequent updates (does not emit the current value synchronously) and returns an unsubscribe callback.
 
-Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
+Concept: [First-party vendor adapters](/docs/learn/session-adapters#adapters).

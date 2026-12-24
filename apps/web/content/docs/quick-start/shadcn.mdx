@@ -1,27 +1,25 @@
 ---
 title: shadcn/ui Registry
-description: Copy the connect button into a shadcn/ui app and own its markup.
+description: Install cropskit UI blocks into your components directory via the shadcn/ui registry.
 ---
 
-You end with the source of the connect button, dialog and account popover in your own `components` folder.
+Copy the connect button, modal dialog, account popover, and network switcher directly into your `components/` directory so you own and modify the markup. Requires `components.json`, Tailwind CSS v4, and React 19.
 
-The app needs a `components.json`, Tailwind v4 and React 19.
-
-## Copy the blocks [#add]
+## Add registry components [#add]
 
 ```sh
 npx @cropskit/cli add ui
 ```
 
-This runs `npx shadcn@latest add` with the cropskit registry. It adds the components to `components/` and installs `@cropskit/react`, `@cropskit/core`, wagmi and viem.
+This command delegates to `npx shadcn@latest add` against the cropskit registry, writing the component files into `components/` and installing `@cropskit/react`, `@cropskit/core`, `wagmi`, and `viem`.
 
-Install React Query, which wagmi needs:
+Install React Query as required by wagmi:
 
 ```npm
 npm install @tanstack/react-query
 ```
 
-## Set up wagmi and show the button [#app]
+## Configure wagmi and mount components [#app]
 
 ```tsx title="src/main.tsx"
 import "./index.css";
@@ -53,20 +51,20 @@ createRoot(root).render(
 );
 ```
 
-In an app with a server, take the config and the providers from the [Next.js](/docs/quick-start/nextjs#config) or [TanStack Start](/docs/quick-start/tanstack-start#config) quick start.
+For server-rendered apps, use the cookie-backed config and provider setup from the [Next.js (App Router)](/docs/quick-start/nextjs#config) or [TanStack Start](/docs/quick-start/tanstack-start#config) quick start.
 
-## Edit the source [#edit]
+## Owned component files [#edit]
 
-The blocks draw with your own `button`, `dialog`, `popover`, `separator` and `skeleton`. They get their behavior from the hooks of `@cropskit/react`:
+The generated blocks compose your existing `button`, `dialog`, `popover`, `separator`, and `skeleton` primitives while delegating state and lifecycle behavior to `@cropskit/react` hooks:
 
-- `components/cropskit-connect.tsx` draws each view of [`useConnectDialog`](/docs/reference/react#useConnectDialog).
-- `components/cropskit-account.tsx` draws the account from [`useWallet`](/docs/reference/react#useWallet).
-- `components/cropskit-network.tsx` draws the notice for another network.
-- `components/cropskit-parts.tsx` has the pieces they share.
+- `components/cropskit-connect.tsx` renders each view returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+- `components/cropskit-account.tsx` renders the connected account summary from [`useWallet`](/docs/reference/react#useWallet).
+- `components/cropskit-network.tsx` renders inline chain-mismatch prompts and switchers.
+- `components/cropskit-parts.tsx` holds shared internal primitives.
 
-[One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog) names every view.
+See [Headless connect dialog](/docs/learn/connection-flow#connect-dialog) for the full view state machine.
 
-## Next [#next]
+## Next steps [#next]
 
-- [Why cropskit](/docs/learn/why-cropskit) starts the tour of the concepts.
-- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds wallets on a phone.
+- [Architecture](/docs/learn/architecture) explains cropskit's core invariants and package layers.
+- [WalletConnect](/docs/learn/pairing-and-mobile#walletconnect) adds mobile wallet pairing and QR codes.

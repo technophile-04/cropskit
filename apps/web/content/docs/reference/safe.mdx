@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/safe"
-description: Connect an app that is open in Safe.
+description: Auto-connecting wagmi connector for applications running inside a Safe web iframe.
 package: "@cropskit/safe"
 ---
 
@@ -8,7 +8,7 @@ package: "@cropskit/safe"
 npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-global/safe-apps-provider
 ```
 
-[The setup](/docs/guides/connect-vendor-wallets#safe) is in the guide.
+See the [Safe setup guide](/docs/guides/connect-vendor-wallets#safe) for iframe headers and manifest setup.
 
 ### `safeWallet` [#safeWallet]
 
@@ -16,13 +16,13 @@ npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-globa
 function safeWallet(options?: SafeWalletOptions): CreateConnectorFn<EIP1193Provider | undefined>;
 ```
 
-Connects an app that is open in Safe to that Safe, by itself. On any other page it never connects, never loads Safe's SDK and stays out of the list. Its id is `safe`.
+Auto-connects when your app loads inside a Safe iframe (`id: "safe"`). Outside a Safe iframe, it stays unlisted, never connects, and never loads `@safe-global/safe-apps-sdk`.
 
-- After a disconnect the app stays disconnected in that tab.
-- A Safe stays on its own chain. Switching to another one fails.
-- `sendTransaction` resolves with the hash of a Safe transaction. It is on the chain only once enough owners have signed.
+- Manual disconnect persists for the lifetime of the current tab.
+- Safe accounts are fixed to their deployed chain; `wallet_switchEthereumChain` requests reject.
+- `sendTransaction` resolves with the Safe transaction hash before on-chain execution completes once threshold signers confirm.
 
-Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+Concept: [Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account).
 
 ### `SafeWalletOptions` [#SafeWalletOptions]
 
@@ -33,9 +33,9 @@ type SafeWalletOptions = {
 };
 ```
 
-Options of `safeWallet`.
+Options for `safeWallet`.
 
-- `allowedDomains`: the sites that may answer as Safe. Defaults to `https://app.safe.global`. Anchor each pattern with `^` and `$`. Never allow every site, because any page can embed the app and claim to be a Safe.
-- `timeoutMs`: how long Safe may take to answer. Defaults to 1500.
+- `allowedDomains`: Origin regex allowlist permitted to respond as a Safe host (defaults to `https://app.safe.global`). Always anchor patterns with `^` and `$` and never use wildcard patterns—any untrusted parent frame could otherwise spoof Safe.
+- `timeoutMs`: Handshake deadline in milliseconds before assuming the app is not running in Safe. Defaults to `1500`.
 
-Concept: [Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account).
+Concept: [Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account).
