@@ -49,13 +49,20 @@ Each takes the same options as `mockWallet`.
 Run it against every wallet adapter you write. It needs Vitest, and has its own entry point so that the wallets above do not.
 
 ```ts
-import { mockWallet, rejectingWallet } from "@cropskit/testing";
+import { type MockWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
 import { runAdapterConformanceSuite } from "@cropskit/testing/conformance";
+import type { CreateConnectorFn } from "@wagmi/core";
+
+const neverRestores =
+  (wallet: MockWallet): CreateConnectorFn =>
+  (config) =>
+    Object.assign(wallet(config), { isAuthorized: () => new Promise<never>(() => {}) });
 
 runAdapterConformanceSuite("my adapter", (scenario) => {
   const wallet = scenario === "cancels" ? rejectingWallet() : mockWallet();
   return {
-    connector: wallet, // yours, built on a fake vendor SDK that follows `scenario`
+    // Yours, built on a fake vendor SDK that follows `scenario`.
+    connector: scenario === "never-restores" ? neverRestores(wallet) : wallet,
     promptCount: () => wallet.promptCount(),
     endSession: () => wallet.emitAccountsChanged([]),
   };
