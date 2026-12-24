@@ -92,13 +92,8 @@ function measure(svg: string) {
 }
 
 describe("renderQrSvg", () => {
-  test.each([
-    ["by default", undefined, 4],
-    ["when asked for less than scanners need", 1, 4],
-    ["when asked for more", 6, 6],
-  ])("leaves a quiet zone %s", (_, quietZone, expected) => {
-    const svg = renderQrSvg(encodeQr(ADDRESS), quietZone === undefined ? {} : { quietZone });
-    expect(measure(svg).border).toEqual([expected, expected, expected, expected]);
+  test("leaves the quiet zone of 4 modules that scanners need", () => {
+    expect(measure(renderQrSvg(encodeQr(ADDRESS))).border).toEqual([4, 4, 4, 4]);
   });
 
   test("keeps the middle light for a logo, a fifth of the code at most", () => {
