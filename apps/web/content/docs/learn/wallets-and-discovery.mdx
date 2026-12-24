@@ -60,7 +60,7 @@ export function Picker() {
 
 The list grows when an extension announces itself late. An empty list means that this browser has no way to connect.
 
-<Aside title="Why a wallet appears once">
+<Aside title="Why a Wallet appears once">
   A connector in your config and an announcement can reach the same extension. cropskit compares their `rdns` and keeps one row.
 
 `injected()` stands for whatever is at `window.ethereum`. It gets a row only when no extension has announced itself.
@@ -68,7 +68,7 @@ The list grows when an extension announces itself late. An empty list means that
 </Aside>
 
 <Aside title="The order of the list">
-  Installed wallets come first. Among them, the one that the user connected last comes before its peers. The position is never for sale.
+  Installed Wallets come first, with the last-used Wallet placed before its peers.
 
 Outside of React, [`orderWallets`](/docs/reference/core/config#orderWallets) returns the same order.
 
@@ -81,8 +81,8 @@ A list of names is enough for two wallets. With six, you want headings. And some
 A connector has no field for either. **Wallet Metadata** adds three, all optional:
 
 - `group` is the section of the list, such as `"installed"`, `"mobile"` or `"social"`.
-- `presents` is `"external"` for a wallet that opens its own window. Your dialog then steps aside.
-- `listed` is `false` for a wallet that stays out of the list. It can still reconnect.
+- `presents` is `"external"` for a Wallet that opens its own window. Your dialog then steps aside.
+- `listed` is `false` for a Wallet that stays out of the list. It can still reconnect.
 
 [`wallet`](/docs/reference/core/config#wallet) attaches them to any connector:
 

@@ -27,7 +27,7 @@ export async function revokeAccess(): Promise<string> {
 }
 ```
 
-A mock keeps its state between configs. Pass the same one to a second `createConfig`, and you have a page reload.
+[`mockWallet`](/docs/reference/testing#mockWallet) keeps its state between configs. Pass the same instance to a second `createConfig` to simulate a page reload.
 
 ## Hostile Wallet [#hostile-wallet]
 
@@ -142,6 +142,6 @@ The `cropskit` command drives the local chain. It asks no questions, and `--json
 npx @cropskit/cli dev fund --address 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 --json
 ```
 
-`cropskit doctor` checks the app itself, and names each mistake in its wallet setup. [The CLI's entry](/docs/reference/cli) has every command.
+Missing `ssr: true`, omitted styles, or leftover kit imports fail quietly at runtime. `cropskit doctor` inspects the app statically and reports each setup mistake ([CLI reference](/docs/reference/cli#doctor)).
 
 That is all of Learn. [Guides](/docs/guides/migrate-from-rainbowkit) each do one task, and [Reference](/docs/reference/core) has every export.

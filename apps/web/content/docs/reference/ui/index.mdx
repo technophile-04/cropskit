@@ -45,7 +45,7 @@ type PortalContainer = Dialog.Portal.Props["container"];
 
 Props of `ConnectButton`. All are optional.
 
-- `mobileWallets`: apps to open from a phone. They need a Wallet that pairs.
+- `mobileWallets`: apps to open from a phone. They require a Wallet backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 - `ensName`, `ensAvatar`: a name and picture that you already looked up. They are shown as they are, so check that they belong to the address.
 - `resolveEns`: looks both up through the Ethereum transport of your config. It shows a name only if the name points back at the address. Off by default.
 - `showBalance`: reads the balance while the account is open. Off by default.

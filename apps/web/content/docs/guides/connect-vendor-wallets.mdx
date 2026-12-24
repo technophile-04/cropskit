@@ -1,6 +1,6 @@
 ---
 title: Connect Privy, Dynamic, thirdweb, Para, Safe & Base Account
-description: Add a vendor's login or wallet next to every other Wallet.
+description: Add an external authentication vendor or Wallet next to every other Wallet.
 ---
 
 You end with the vendor in your connect dialog, next to the wallets that are installed. Connecting opens the vendor's window, and disconnecting logs the user out of the vendor too.
@@ -15,7 +15,7 @@ Privy, Dynamic, thirdweb and Para are set up the same way:
 2. Put its `connector` in the `connectors` of the config.
 3. Render its `Provider` inside the vendor's own provider.
 
-[`<CropsKitSession />`](/docs/reference/react#CropsKitSession) restores the session on every page. A page that calls [`useWallet`](/docs/reference/react#useWallet), or renders [`<ConnectButton />`](/docs/reference/ui#ConnectButton), can leave it out.
+Render [`<CropsKitSession />`](/docs/reference/react#CropsKitSession) on pages that omit [`useWallet`](/docs/reference/react#useWallet) ([Restoring the last Wallet](/docs/learn/connection-flow#restore)).
 
 The adapters run in the browser only. A server that calls `cookieToInitialState` needs a config with the same `storage` and without the adapter.
 
@@ -224,7 +224,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
 ## Safe [#safe]
 
-[`safeWallet`](/docs/reference/safe#safeWallet) connects by itself when your app is open in Safe. Anywhere else it stays out of the list.
+[`safeWallet`](/docs/reference/safe#safeWallet) auto-connects inside Safe and stays unlisted elsewhere ([Wallets with rules of their own](/docs/learn/session-adapters#safe-and-base-account)).
 
 ```npm
 npm install @cropskit/safe @cropskit/core @safe-global/safe-apps-sdk @safe-global/safe-apps-provider

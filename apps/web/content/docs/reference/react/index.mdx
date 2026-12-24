@@ -20,7 +20,7 @@ It also exports everything in [`@cropskit/react/config`](/docs/reference/react/c
 function useWallet(): WalletState;
 ```
 
-Returns the Wallet State, and renders again when it changes. The first call on a page starts to restore the last session.
+Returns the Wallet State and re-renders when it changes. The first call on a page restores the last Wallet.
 
 It is `loading` on the server, while hydrating, and until the restore ends.
 
@@ -42,7 +42,7 @@ Concept: [Disconnect](/docs/learn/connection-flow#disconnect).
 function CropsKitSession(): null;
 ```
 
-Restores the last session and renders nothing. A page that calls `useWallet` anywhere does not need it.
+Restores the last Wallet and renders nothing. A page that calls `useWallet` anywhere does not need it.
 
 Concept: [Restoring the last Wallet](/docs/learn/connection-flow#restore).
 
@@ -167,7 +167,7 @@ type ConnectDialogOptions = ConnectFlowOptions & {
 
 Options of `useConnectDialog`. It adds one field to `ConnectFlowOptions`.
 
-- `mobileWallets`: the apps to link to on a phone. They need a Wallet that pairs.
+- `mobileWallets`: apps to open on a phone. They require a Wallet backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
 Concept: [One hook for a whole dialog](/docs/learn/connection-flow#connect-dialog).
 
@@ -234,7 +234,7 @@ What the dialog has to show, by `name`:
 - `pending`: the Wallet has been asked.
 - `qr`: the code to scan. `uri` is missing until the relay answers.
 - `handoff`: the user tapped the link of an app.
-- `fallback`: the page is still in front two seconds later, so the app is probably not installed.
+- `fallback`: the page is still in front two seconds after the tap, meaning the app did not open.
 - `expired`: the code ran out.
 - `error`: the attempt failed.
 - `connected`: the Wallet said yes. `from` is the view before it. The dialog closes by itself after 750 ms.

@@ -11,16 +11,16 @@ Used side by side with wagmi, that is a second answer to "who is connected". The
 
 What wagmi needs from such a product is small. A **Wallet Session** is those four operations:
 
-- `restore` returns the provider of a user who is still logged in, or `null`. It never opens a window.
-- `login` opens the vendor's window and resolves with a provider.
+- `restore` returns the EIP-1193 signer of a user who is still logged in, or `null`. It never opens a window.
+- `login` opens the vendor's window and resolves with an EIP-1193 signer.
 - `logout` logs the user out of the vendor.
 - `subscribe` reports logins and logouts that happened in the vendor's own UI.
 
-The provider is where the vendor ends and wagmi begins. It answers the same requests as an extension does.
+That EIP-1193 signer is where the vendor ends and wagmi begins, answering the same requests as a browser extension.
 
 ## Session Connector [#session-connector]
 
-A **Session Connector** is a [Wallet](/docs/learn/wallets-and-discovery#wallet) made from a Wallet Session. [`sessionConnector`](/docs/reference/core/session#sessionConnector) makes one:
+A Wallet Session defines the four vendor operations, but wagmi only accepts connectors. A **Session Connector** wraps a Wallet Session into a [Wallet](/docs/learn/wallets-and-discovery#wallet) with [`sessionConnector`](/docs/reference/core/session#sessionConnector):
 
 ```ts
 import { sessionConnector, type WalletSession } from "@cropskit/core/session";
@@ -94,7 +94,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
 [`createSessionHandle`](/docs/reference/react/config#createSessionHandle) is the piece below it. It carries one value from a hook to code that cannot call hooks.
 
-A vendor may give you a viem client and no provider. [`viemClientToEip1193`](/docs/reference/core/session#viemClientToEip1193) makes a provider out of it.
+A vendor may give you a viem client without an EIP-1193 signer. [`viemClientToEip1193`](/docs/reference/core/session#viemClientToEip1193) adapts it into one.
 
 </Aside>
 

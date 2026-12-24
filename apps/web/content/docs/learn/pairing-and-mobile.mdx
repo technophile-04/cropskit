@@ -39,7 +39,7 @@ The interface knows nothing about any one relay. Another one plugs in without a 
 
 Most phone wallets speak one protocol today, WalletConnect. Its own SDK is large. It starts with the page, and it opens storage that does not exist on a server.
 
-[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) is a Pairing Transport for WalletConnect, ready for `connectors`. The SDK loads when the user connects, or comes back with a session. Before that it makes no request:
+[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) is a [Wallet](/docs/learn/wallets-and-discovery#wallet) backed by a WalletConnect Pairing Transport, ready for `connectors`. The SDK loads when the user connects or restores an existing pairing. Before that it makes no request:
 
 ```ts
 import { walletConnectWallet } from "@cropskit/walletconnect";
@@ -106,7 +106,7 @@ export function Header() {
 }
 ```
 
-On a phone the dialog lists these apps. On a computer it shows the code. The links need a Wallet that pairs, such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
+On a phone the dialog lists these apps. On a computer it shows the code. The links require a Wallet backed by a [Pairing Transport](#pairing-transport), such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
 
 [`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLinkWallet) describes an app that the catalog lacks.
 

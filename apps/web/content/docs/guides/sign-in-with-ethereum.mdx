@@ -106,4 +106,4 @@ A user who closed the dialog sees it again when `signIn` runs.
 
 ## When it fails [#failures]
 
-A refused sign-in is [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). The usual cause is a `domain` that differs from the host in the address bar, port included. Log the `reason` that [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) returns. The browser never sees it.
+A refused sign-in fails with [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). Confirm `domain` matches the host and port in the address bar, and log the `reason` from [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload). The browser never sees it.

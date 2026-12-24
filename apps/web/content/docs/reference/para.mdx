@@ -18,13 +18,10 @@ function paraAdapter(options?: ParaAdapterOptions): ParaAdapter;
 
 Uses Para as a Wallet. Call it once, outside of any component. The id of its connector is `para`.
 
-- Connecting opens Para's window, unless the user is logged in already. Closing the window is `E_USER_REJECTED`.
-- Disconnecting logs the user out of Para too.
-- A login or logout in Para's own UI reaches wagmi.
+Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (closing Para's window yields `E_USER_REJECTED`) and runs in the browser only ([server config note](/docs/guides/connect-vendor-wallets#shared)).
+
 - It signs in the browser, and sends transactions through the `transports` of the config.
 - Connecting fails when the API key has no EVM wallets.
-
-It runs in the browser only. A server component that needs a config for `cookieToInitialState` gets one with the same `storage` and without this adapter.
 
 Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
 

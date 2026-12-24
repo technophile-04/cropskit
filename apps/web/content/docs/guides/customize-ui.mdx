@@ -30,7 +30,7 @@ A shadcn/ui app can skip this. Its `--primary`, `--radius` and other variables a
 }
 ```
 
-The components follow the system. A class of `dark` or `light` on `<html>` decides instead. An app with only a light theme needs `<html class="light">`.
+Colors follow the system unless overridden by class or `data-theme`; see [Light and dark](/docs/reference/ui/styles#color-scheme).
 
 ## Keep Tailwind's reset out of the way [#tailwind]
 
@@ -44,7 +44,7 @@ Tailwind v4 has a reset that can win over the components. Declare the order of t
 
 ## Change one part [#slots]
 
-Every rule of `@cropskit/ui` has no specificity, so a plain selector wins. Select a part by its `data-slot`:
+Select any part by its `data-slot` — every rule sits in `@layer cropskit` with zero specificity ([The layer](/docs/reference/ui/styles#layer)):
 
 ```css
 [data-slot="connect-button"] {

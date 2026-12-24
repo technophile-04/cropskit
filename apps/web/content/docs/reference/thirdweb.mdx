@@ -18,14 +18,11 @@ function thirdwebAdapter(options: ThirdwebAdapterOptions): ThirdwebAdapter;
 
 Uses thirdweb as a Wallet. Call it once, outside of any component. The id of its connector is `thirdweb`.
 
-- Connecting opens thirdweb's window, unless the user is logged in already. Closing the window is `E_USER_REJECTED`.
-- Disconnecting logs the user out of thirdweb too.
-- A login or logout in thirdweb's own UI reaches wagmi.
+Follows the standard [Session Connector](/docs/learn/session-adapters#session-connector) lifecycle (closing thirdweb's window yields `E_USER_REJECTED`) and runs in the browser only ([server config note](/docs/guides/connect-vendor-wallets#shared)).
+
 - It wakes thirdweb on page load only when thirdweb was the last Wallet, or when a login that redirected comes back.
 - thirdweb's SDK reports each connection to `c.thirdweb.com`, with the address and your client id. It has no option to turn that off.
 - A method that thirdweb's wallets lack is refused with code `4200`.
-
-It runs in the browser only. A server component that needs a config for `cookieToInitialState` gets one with the same `storage` and without this adapter.
 
 Concept: [The ready-made adapters](/docs/learn/session-adapters#adapters).
 

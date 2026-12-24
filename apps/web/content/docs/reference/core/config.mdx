@@ -37,7 +37,7 @@ type WalletMeta = {
 How to present a Wallet. Every field is optional.
 
 - `presents`: `"external"` when the Wallet opens its own window. Defaults to `"inline"`.
-- `group`: the section of the list. The six named ones have a heading in `@cropskit/ui`. Any other string works.
+- `group`: the section of the list. The five named values (plus the `"other"` fallback) have built-in headings in `@cropskit/ui`; any other string works.
 - `listed`: `false` keeps the Wallet out of the list. It can still reconnect. Defaults to `true`.
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
