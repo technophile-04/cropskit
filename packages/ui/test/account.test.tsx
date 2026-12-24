@@ -262,6 +262,30 @@ describe("the account", () => {
     await expectAccessible();
   });
 
+  test("lets the app's own action close the account", async () => {
+    const support = vi.fn();
+    await connected(
+      <ConnectButton
+        accountActions={(close) => (
+          <button
+            onClick={() => {
+              support();
+              close();
+            }}
+          >
+            Contact support
+          </button>
+        )}
+      />,
+    );
+    await trigger.click();
+    await expectAccessible();
+    await button("Contact support").click();
+    expect(support).toHaveBeenCalledOnce();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(trigger).toHaveFocus();
+  });
+
   test.each([
     ["light", 1024],
     ["dark", 1024],

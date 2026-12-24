@@ -23,8 +23,8 @@ import { Panel, type PortalContainer } from "./surface.tsx";
 export type AccountOptions = IdentityOptions & {
   /** Reads the balance through your `wagmi` transport while the account is open. Off by default. */
   showBalance?: boolean | undefined;
-  /** Buttons and links of your own, below ours. */
-  accountActions?: ReactNode;
+  /** Buttons and links of your own, below ours. A function gets `close`, which closes the account. */
+  accountActions?: ReactNode | ((close: () => void) => ReactNode);
   /** Where to mount the popover. Defaults to `<body>`. */
   portalContainer?: PortalContainer | undefined;
 };
@@ -125,6 +125,7 @@ export function AccountSurface(props: AccountSurfaceProps): ReactNode {
                   }}
                   account={account}
                   options={options}
+                  onClose={() => setWantsOpen(false)}
                 />
               )}
             </Panel>
@@ -165,6 +166,7 @@ type ViewsProps = {
   onCopyRefused: () => void;
   account: Account;
   options: AccountOptions;
+  onClose: () => void;
 };
 
 function AccountViews(props: ViewsProps): ReactNode {
@@ -182,7 +184,9 @@ function AccountViews(props: ViewsProps): ReactNode {
   return <Overview {...props} />;
 }
 
-function Overview({ last, onView, onCopyRefused, account, options }: ViewsProps): ReactNode {
+function Overview(props: ViewsProps): ReactNode {
+  const { last, onView, onCopyRefused, account, options, onClose } = props;
+  const { accountActions } = options;
   const { wallet, identity } = account;
   const { address } = wallet;
   const chain = wallet.status === "connected" ? wallet.chain : undefined;
@@ -243,7 +247,7 @@ function Overview({ last, onView, onCopyRefused, account, options }: ViewsProps)
             View on explorer
           </a>
         )}
-        {options.accountActions}
+        {typeof accountActions === "function" ? accountActions(onClose) : accountActions}
         <button type="button" data-slot="disconnect" onClick={() => void disconnect()}>
           <Icon name="leave" />
           Disconnect

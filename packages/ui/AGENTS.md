@@ -38,7 +38,7 @@ Props, all optional:
 - `mobileWallets`: apps to open from a phone, such as `rainbow` from `@cropskit/walletconnect/catalog`. Needs a connector that pairs, such as `walletConnectWallet`.
 - `ensName`, `ensAvatar`: identity you already verified. `resolveEns` looks it up through the config's Ethereum transport, and shows a name only if it points back at the address.
 - `showBalance`: reads the balance while the account is open.
-- `accountActions`: your own buttons and links in the account.
+- `accountActions`: your own buttons and links in the account. It stays open when they are pressed. To close it, pass a function: `accountActions={(close) => <button type="button" onClick={close}>…</button>}`.
 - `portalContainer`: where to mount the dialog or popover, `<body>` by default.
 
 `resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo. The networks most apps start with have their official one built in, gray for a testnet, and any other shows its initial.
