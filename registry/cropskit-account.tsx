@@ -8,7 +8,14 @@ import { formatUnits } from "viem";
 import { useBalance, useEnsAddress, useEnsAvatar, useEnsName } from "wagmi";
 import { Blockie } from "@/components/cropskit-blockie";
 import { NetworkSwitcher } from "@/components/cropskit-network";
-import { BackButton, ChainLogo, CopyButton, Frame, Panel } from "@/components/cropskit-parts";
+import {
+  BackButton,
+  ChainLogo,
+  CopyButton,
+  Frame,
+  Panel,
+  QR_EYES,
+} from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -107,7 +114,7 @@ export function Account({ buttonRef, onConnect, ...options }: AccountProps) {
             <Avatar
               address={connected.address}
               src={identity.avatar}
-              className="size-6 rounded-full"
+              className="size-6 rounded-[calc(var(--radius)*0.8)]"
             />
             {identity.name === undefined ? (
               <span className="font-mono text-xs" data-slot="fingerprint">
@@ -214,9 +221,9 @@ function ChainIcon({ wallet }: { wallet: Connected }) {
 
 /** The link gets its classes unmerged, so the padding has to win over that of the button's size. */
 const ROW = "h-11 justify-start gap-3 px-2!";
-/** On the edge of the portrait. The pill is smaller than what a finger can hit around it. */
+/** On the edge of the portrait. The chip is smaller than what a finger can hit around it. */
 const DOCKED =
-  "absolute -right-4 -bottom-3.5 isolate h-11 min-w-11 gap-px py-0 pr-1.25 pl-0.5 hover:bg-transparent dark:hover:bg-transparent before:absolute before:-inset-x-px before:inset-y-2 before:-z-10 before:rounded-full before:bg-muted before:shadow-[0_0_0_2.5px_var(--popover),0_3px_8px_2px_rgb(0_0_0/0.2)] before:transition-colors hover:before:bg-accent";
+  "absolute -right-4 -bottom-3.5 isolate h-11 min-w-11 gap-px py-0 pr-1.25 pl-0.5 hover:bg-transparent dark:hover:bg-transparent before:absolute before:-inset-x-px before:inset-y-2 before:-z-10 before:rounded-lg before:bg-muted before:shadow-[0_0_0_2.5px_var(--popover)] before:transition-colors hover:before:bg-accent";
 
 /** The same in the popover and in the page. */
 function Views({ view, ...props }: OverviewProps & { view: View }) {
@@ -241,7 +248,11 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
     <>
       <div className="flex flex-col items-center gap-1">
         <div className="relative mb-3.5" data-slot="portrait">
-          <Avatar address={wallet.address} src={identity.avatar} className="size-16 rounded-full" />
+          <Avatar
+            address={wallet.address}
+            src={identity.avatar}
+            className="size-16 rounded-[calc(var(--radius)*1.8)]"
+          />
           <Button
             variant="ghost"
             className={DOCKED}
@@ -250,7 +261,7 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
             onClick={() => onView("network")}
           >
             <span
-              className="grid size-5.5 place-items-center rounded-full bg-popover *:size-4"
+              className="grid size-5.5 place-items-center rounded-[calc(var(--radius)*0.7)] bg-popover *:size-4"
               data-slot="chain-badge"
             >
               <ChainIcon wallet={wallet} />
@@ -279,7 +290,7 @@ function Overview({ wallet, identity, showBalance, onView }: OverviewProps) {
           <Button
             variant="ghost"
             size="lg"
-            className="h-11 gap-1 font-normal text-amber-700 dark:text-amber-400"
+            className="-my-2 h-11 gap-1 font-normal text-amber-700 dark:text-amber-400"
             data-slot="switch-network"
             onClick={() => onView("network")}
           >
@@ -340,7 +351,7 @@ function Balance({ address, chainId }: { address: `0x${string}`; chainId: number
         ) : (
           <>
             <Skeleton
-              className="inline-block h-2 w-14 rounded-full align-middle"
+              className="inline-block h-2 w-14 rounded-lg align-middle"
               data-slot="skeleton"
             />
             <span className="sr-only">Loading balance</span>
@@ -356,9 +367,11 @@ const GROUP_STARTS = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
 function Receive({ address, avatar }: { address: string; avatar: string | undefined }) {
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <div className="size-48 rounded-xl border bg-white [&_[data-slot=qr-badge]]:size-[12%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=receive-qr]]:grid [&_[data-slot=receive-qr]]:place-items-center [&_[data-slot=receive-qr]>*]:[grid-area:1/1]">
+      <div
+        className={`size-48 rounded-[calc(var(--radius)*1.4)] border bg-white ${QR_EYES} [&_[data-slot=qr-badge]]:size-[12%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=receive-qr]]:grid [&_[data-slot=receive-qr]]:place-items-center [&_[data-slot=receive-qr]>*]:[grid-area:1/1]`}
+      >
         <QrCode slot="receive-qr" label="QR code of your address" text={address}>
-          <Avatar address={address} src={avatar} className="rounded-full" />
+          <Avatar address={address} src={avatar} className="rounded-[calc(var(--radius)*0.8)]" />
         </QrCode>
       </div>
       <p className="max-w-56 font-mono text-xs select-all" data-slot="full-address">

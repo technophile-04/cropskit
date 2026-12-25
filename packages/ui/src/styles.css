@@ -37,6 +37,8 @@
     --_scrim: var(--cropskit-backdrop, light-dark(#10152852, #03050a99));
     --_tint: color-mix(in srgb, var(--_p) 9%, var(--_paper));
     --_edge: color-mix(in srgb, var(--_p) 30%, var(--_paper));
+    /* What is on its way. Unlike the line, it is never as dark as the thing itself. */
+    --_track: color-mix(in srgb, var(--_ink) 16%, var(--_paper));
     --_control: color-mix(in srgb, var(--_dim) 74%, var(--_paper));
     --_outer: min(24px, calc(2 * var(--_r)));
     --_out: var(--cropskit-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
@@ -161,7 +163,8 @@
 
   /*
    * The one thing to do has a corner cut at 45°. This cuts a triangle out of an area far larger than
-   * the button, so that the focus ring and shadows around it stay whole.
+   * the button, so that the focus ring and shadows around it stay whole. The triangle ends 1px outside
+   * of the button: between two pixels, an edge of the button would otherwise show there as a line.
    */
   :where(
     [data-cropskit] [data-primary],
@@ -169,14 +172,16 @@
     [data-cropskit][data-slot="connect-button"][data-state="disconnected"]
   ) {
     --_far: calc(100% + 999px);
+    --_end: calc(100% + min(1px, var(--_cut)));
+    --_start: calc(100% - var(--_cut) - min(1px, var(--_cut)));
     clip-path: polygon(
       -999px -999px,
       var(--_far) -999px,
       var(--_far) var(--_far),
-      100% 100%,
-      100% calc(100% - var(--_cut)),
-      calc(100% - var(--_cut)) 100%,
-      100% 100%,
+      var(--_end) var(--_end),
+      var(--_end) var(--_start),
+      var(--_start) var(--_end),
+      var(--_end) var(--_end),
       var(--_far) var(--_far),
       -999px var(--_far)
     );
@@ -232,8 +237,8 @@
       display: inline-block;
       inline-size: 88px;
       block-size: 8px;
-      border-radius: 99px;
-      background: var(--_line);
+      border-radius: var(--_r);
+      background: var(--_track);
       vertical-align: middle;
       animation: cropskit-pulse 1200ms ease-in-out infinite alternate;
     }
@@ -247,10 +252,6 @@
       aspect-ratio: 1;
       border-radius: calc(0.8 * var(--_r));
       background: var(--_muted);
-    }
-    /* A blockie is square, and says less without its corners. Portraits are made for a circle. */
-    :where([data-slot="avatar"]:has(> img)) {
-      border-radius: 50%;
     }
     :where([data-slot="avatar"] img) {
       object-fit: cover;
@@ -269,7 +270,7 @@
       place-items: center;
       inline-size: 22px;
       block-size: 22px;
-      border-radius: 50%;
+      border-radius: calc(0.7 * var(--_r));
     }
     /* As large as the logo of a network that the app supports, with the corners of the avatar. */
     :where([data-slot="chain-badge"]:has(> [data-icon="alert"])) {
@@ -293,15 +294,17 @@
       place-items: center;
       inline-size: 20px;
       block-size: 20px;
-      border-radius: 50%;
+      border-radius: calc(0.8 * var(--_r));
       background: var(--_muted);
       color: var(--_ink);
       font: 650 0.6875rem / 1 var(--_sans);
     }
+    :where([data-slot="chain-logo"]:has(> :is(img, svg))) {
+      background: none;
+    }
     /* A mark that we know has a shape of its own, which nothing may crop. */
     :where([data-slot="chain-logo"]:has(> svg)) {
       border-radius: 0;
-      background: none;
     }
     :where([data-testnet]) {
       filter: grayscale(1) contrast(0.5) brightness(1.3);
@@ -316,12 +319,12 @@
     }
     :where([data-slot="progress"] rect) {
       rx: min(calc(1.4 * var(--_r) + 6px), calc(99 * var(--_r)));
-      stroke: var(--_line);
+      stroke: var(--_track);
     }
     :where([data-slot="progress"] rect + rect) {
       stroke: var(--_p);
       stroke-dasharray: 28 72;
-      stroke-linecap: round;
+      stroke-linecap: square;
       animation: cropskit-trace 1.1s linear infinite;
       transition:
         stroke 200ms var(--_out),
@@ -690,12 +693,12 @@
         animation: none;
       }
       :where([data-slot="progress"] rect + rect) {
-        stroke: var(--_line);
+        stroke: var(--_track);
       }
     }
     /* It worked. */
     :where([data-slot="notice-icon"] > [data-icon="check"], [data-slot="qr-badge"] > [data-icon]) {
-      border-radius: 50%;
+      border-radius: calc(0.8 * var(--_r));
       background: var(--_ok);
       color: var(--_paper);
       stroke-width: 2.5;
@@ -719,6 +722,12 @@
     /* The title above it has said the important part. */
     :where([data-slot="notice"] [data-slot="status"]) {
       font-weight: 400;
+    }
+    /* Two lines on a small phone once the code is there, so that nothing moves by then. */
+    @media (max-width: 359.98px) {
+      :where(:is([data-slot="qr-placeholder"], [data-slot="pairing-qr"]) + [data-slot="status"]) {
+        min-block-size: 2.5rem;
+      }
     }
     :where([data-slot="notice"] > :is(p, [role="alert"])) {
       transition: opacity 150ms var(--_out);
@@ -787,41 +796,46 @@
      */
     :where([data-slot="qr-skeleton"]) {
       --_eye: #dfe0e1;
-      --_dot: #dcdde1 80%, #0000;
       position: relative;
+      overflow: hidden;
       grid-area: 1 / 1;
       inline-size: calc(5700% / 65);
       aspect-ratio: 1;
-      transition: opacity 160ms var(--_out);
+      /* Below the real code until that has covered it. */
+      transition: opacity 0s 480ms;
     }
-    :where([data-slot="qr-skeleton"])::before {
+    /*
+     * It develops like a photo. A sheet of ink with one dark band moves along the diagonal, below a
+     * white one with a hole for each dot. At both ends of its way, the ink that shows is even.
+     */
+    :where([data-slot="qr-skeleton"])::before,
+    :where([data-slot="qr-skeleton"])::after {
       position: absolute;
       inset: 0;
-      /* Room for the mark and the three eyes, then ten dots in every five by five modules. */
+      content: "";
+    }
+    :where([data-slot="qr-skeleton"])::before {
+      inset: 0 -150% -150% 0;
+      background: linear-gradient(135deg, #dcdde1 41%, #8b8e9b 59%, #dcdde1 60%);
+      animation: cropskit-develop 2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+    :where([data-slot="qr-skeleton"])::after {
+      /* Room for the mark and the three eyes, then the holes. */
       background:
         linear-gradient(#fff 0 0) center / calc(1100% / 57) calc(1100% / 57) no-repeat,
         linear-gradient(#fff 0 0) 0 0 / calc(800% / 57) calc(800% / 57) no-repeat,
         linear-gradient(#fff 0 0) 100% 0 / calc(800% / 57) calc(800% / 57) no-repeat,
         linear-gradient(#fff 0 0) 0 100% / calc(800% / 57) calc(800% / 57) no-repeat,
-        radial-gradient(7.6% 7.6% at 10% 10%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 70% 10%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 30% 30%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 90% 30%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 10% 50%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 50% 50%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 30% 70%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 70% 70%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 50% 90%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57),
-        radial-gradient(7.6% 7.6% at 90% 90%, var(--_dot)) 0 0 / calc(500% / 57) calc(500% / 57);
-      content: "";
-      animation: cropskit-pulse 1200ms ease-in-out infinite alternate;
+        radial-gradient(closest-side, #0000 72%, #fff 88%) 0 0 / calc(100% / 57) calc(100% / 57);
     }
+    /* The corners of the eyes are those of the real ones below, at the full size of the frame. */
     :where([data-slot="qr-skeleton"] > i) {
       position: absolute;
+      z-index: 1;
       inset: 0 auto auto 0;
       inline-size: calc(700% / 57);
       aspect-ratio: 1;
-      border-radius: 36%;
+      border-radius: min(8.5px, var(--_r));
       background: var(--_eye);
     }
     :where([data-slot="qr-skeleton"] > i + i) {
@@ -834,20 +848,20 @@
     :where([data-slot="qr-skeleton"] > i)::after {
       position: absolute;
       inset: calc(100% / 7);
-      border-radius: 30%;
+      border-radius: min(4.5px, 0.55 * var(--_r));
       background: #fff;
       content: "";
     }
     :where([data-slot="qr-skeleton"] > i)::after {
       inset: calc(200% / 7);
-      border-radius: 17%;
+      border-radius: min(2px, 0.25 * var(--_r));
       background: var(--_eye);
     }
-    :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"]) {
+    :where(:not([data-slot="qr-placeholder"]) > [data-slot="qr-skeleton"]) {
       opacity: 0;
     }
-    /* Held where it is, because the dots would jump to full strength without it. */
-    :where([data-slot="pairing-qr"] > [data-slot="qr-skeleton"])::before {
+    /* Held where it is, while the real code covers it. */
+    :where(:not([data-slot="qr-placeholder"]) > [data-slot="qr-skeleton"])::before {
       animation-play-state: paused;
     }
     :where([data-slot="receive-qr"]) {
@@ -861,7 +875,17 @@
       overflow: hidden;
       inline-size: 100%;
       border-radius: inherit;
-      transition: opacity 220ms var(--_out);
+      clip-path: polygon(0 0, 200% 0, 0 200%);
+      transition:
+        opacity 220ms var(--_out),
+        clip-path 480ms cubic-bezier(0.45, 0, 0.55, 1);
+    }
+    /* The eyes, in modules: the frame of one, and what is in the middle of it. */
+    :where([data-slot="qr-modules"] rect) {
+      rx: min(0.5px, var(--_r) / 16);
+    }
+    :where([data-slot="qr-modules"] rect[fill]) {
+      rx: min(1.6px, var(--_r) / 5);
     }
     /* There from the start, so that nothing moves once we know how long the code lasts. */
     :where([data-slot="expiry"]) {
@@ -881,6 +905,8 @@
     :where([data-slot="qr-badge"] > :is([data-slot="wallet-icon"], [data-slot="avatar"])) {
       inline-size: 100%;
       block-size: 100%;
+      /* On white in dark mode too, where the color of the text would draw a halo. */
+      outline-color: #0000001a;
     }
     :where([data-slot="receive-qr"] > [data-slot="qr-badge"]) {
       inline-size: 12%;
@@ -889,6 +915,7 @@
       inline-size: 56px;
       block-size: 56px;
       padding: 12px;
+      border-radius: calc(1.6 * var(--_r));
     }
     :where([data-slot="pairing-qr"]:has(> [data-slot="qr-badge"] > [data-icon])) {
       outline-color: var(--_ok);
@@ -912,9 +939,9 @@
     }
     :where([data-slot="portrait"] > [data-slot="avatar"]) {
       inline-size: 64px;
-      border-radius: 50%;
+      border-radius: calc(1.8 * var(--_r));
     }
-    /* The pill is smaller than what a finger can hit around it. */
+    /* The chip is smaller than what a finger can hit around it. */
     :where([data-slot="network-button"]) {
       position: absolute;
       inset: auto -16px -14px auto;
@@ -926,15 +953,13 @@
       position: absolute;
       z-index: -1;
       inset: 8px -1px;
-      border-radius: 99px;
+      border-radius: var(--_r);
       background: var(--_muted);
-      box-shadow:
-        0 0 0 2.5px var(--_paper),
-        0 3px 8px 2px light-dark(#16193129, #0008);
+      box-shadow: 0 0 0 2.5px var(--_paper);
       content: "";
       transition: background-color 120ms var(--_out);
     }
-    /* A disc for the logo, which has a shape and colors of its own. */
+    /* A plain ground for the logo, which has a shape and colors of its own. */
     :where([data-slot="network-button"] > [data-slot="chain-badge"]:not(:has(> [data-icon]))) {
       background: var(--_paper);
     }
@@ -942,8 +967,7 @@
       inline-size: 18px;
       block-size: 18px;
       margin-inline: 2px;
-      /* The pill around it is round at any radius. */
-      border-radius: 50%;
+      border-radius: calc(0.6 * var(--_r));
     }
     :where([data-slot="network-button"] > [data-slot="chain-badge"] > [data-icon]) {
       inline-size: 12px;
@@ -958,8 +982,10 @@
       block-size: 14px;
       color: var(--_dim);
     }
+    /* Taller than its line, so that a finger can hit it. */
     :where([data-slot="switch-network"]) {
       gap: 0.3em;
+      margin-block: -8px;
       color: var(--_warn);
       font-size: 0.8125rem;
       font-weight: 400;
@@ -1063,7 +1089,7 @@
       stroke-width: 10;
     }
     :where([data-slot="switch"] > [data-slot="progress"] rect) {
-      rx: 38px;
+      rx: calc(3 * var(--_r));
     }
     :where([aria-disabled="true"]) {
       cursor: default;
@@ -1205,11 +1231,11 @@
       opacity: 0;
       transform: scale(0.5);
     }
-    :where(
-      [data-cropskit] [data-slot="pairing-qr"] > [data-slot="qr-modules"],
-      [data-cropskit] [data-slot="expiry"] > span
-    ) {
+    :where([data-cropskit] [data-slot="expiry"] > span) {
       opacity: 0;
+    }
+    :where([data-cropskit] [data-slot="pairing-qr"] > [data-slot="qr-modules"]) {
+      clip-path: polygon(0 0, 0 0, 0 0);
     }
     :where([data-cropskit][data-notice]) {
       grid-template-rows: 0fr;
@@ -1219,6 +1245,11 @@
   @keyframes cropskit-pulse {
     from {
       opacity: 0.5;
+    }
+  }
+  @keyframes cropskit-develop {
+    from {
+      transform: translate(-60%, -60%);
     }
   }
   @keyframes cropskit-trace {
@@ -1265,9 +1296,6 @@
         background-color 150ms linear,
         color 150ms linear;
     }
-    :where([data-cropskit] [data-slot="qr-skeleton"])::before {
-      opacity: 0.75;
-    }
     :where([data-cropskit] :is(button, a), button[data-cropskit]):where(:active),
     :where(
       [data-cropskit]:is(
@@ -1296,6 +1324,10 @@
       :where([data-cropskit] [data-slot="label"], [data-cropskit] [data-icon="check"]) {
         filter: none;
         transform: none;
+      }
+      :where([data-cropskit] [data-slot="pairing-qr"] > [data-slot="qr-modules"]) {
+        opacity: 0;
+        clip-path: polygon(0 0, 200% 0, 0 200%);
       }
     }
   }

@@ -84,7 +84,7 @@ export function Panel(props: PanelProps) {
   });
   return (
     <section
-      className={`relative grid w-full max-w-sm gap-4 rounded-xl border bg-popover p-4 text-sm text-popover-foreground ${props.className ?? ""}`}
+      className={`relative grid w-full max-w-sm gap-4 rounded-[calc(var(--radius)*1.4)] border bg-popover p-4 text-sm text-popover-foreground ${props.className ?? ""}`}
       aria-label={title}
       data-slot={slot}
       data-view={view}
@@ -115,7 +115,8 @@ export function Panel(props: PanelProps) {
         </h2>
         {text !== undefined && (
           <p
-            className="text-balance text-muted-foreground"
+            // The second line that a small phone needs once the code is there.
+            className="text-balance text-muted-foreground in-data-[view=qr]:max-[359.98px]:min-h-10"
             data-slot="status"
             role={isFailure ? "alert" : "status"}
           >
@@ -204,7 +205,7 @@ export function WalletIcon({ name, icon }: { name: string; icon?: string | undef
   const src = icon?.trim();
   return (
     <span
-      className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-background font-semibold ring-1 ring-foreground/10 ring-inset [&>img]:size-full"
+      className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[calc(var(--radius)*0.8)] bg-background font-semibold ring-1 ring-foreground/10 ring-inset [&>img]:size-full"
       data-slot="wallet-icon"
       aria-hidden="true"
     >
@@ -244,10 +245,10 @@ export function NoticeIcon({ progress, children }: NoticeIconProps) {
         />
       )}
       {progress === "connected" && (
-        <Check className="absolute right-1 bottom-1 size-6 animate-in rounded-full bg-primary p-1 text-primary-foreground zoom-in-50 fade-in-0 motion-reduce:animate-none" />
+        <Check className="absolute right-1 bottom-1 size-6 animate-in rounded-[calc(var(--radius)*0.8)] bg-primary p-1 text-primary-foreground zoom-in-50 fade-in-0 motion-reduce:animate-none" />
       )}
       {progress === "failed" && (
-        <TriangleAlert className="absolute right-1 bottom-1 size-6 rounded-full bg-destructive p-1 text-background" />
+        <TriangleAlert className="absolute right-1 bottom-1 size-6 rounded-[calc(var(--radius)*0.8)] bg-destructive p-1 text-background" />
       )}
     </div>
   );
@@ -259,35 +260,57 @@ const EYES = [
   [50, 0],
   [0, 50],
 ];
-/** Ten dots in every five by five modules. */
-const DOTS = [0, 3, 6, 9, 10, 12, 16, 18, 22, 24];
 
-/** A code in the making. Its eyes are where those of the real one will be. */
+/** The corners of the eyes, in modules: the frame of one, and what is in the middle of it. */
+export const QR_EYES =
+  "[&_[data-slot=qr-modules]_rect]:[rx:min(0.5px,calc(var(--radius)/16))] [&_[data-slot=qr-modules]_rect[fill]]:[rx:min(1.6px,calc(var(--radius)/5))]";
+
+/**
+ * A code in the making. Its eyes are where those of the real one will be, and a dark band moves along
+ * the diagonal, below a mask of dots. At both ends of its way, the ink that shows is even.
+ */
 export function QrOutline({ className }: { className: string }) {
   const id = useId();
   return (
     <svg viewBox="-4 -4 65 65" className={className} aria-hidden="true">
-      <pattern
-        id={id}
-        width="5"
-        height="5"
-        patternUnits="userSpaceOnUse"
-        className="fill-[#dcdde1]"
-      >
-        {DOTS.map((dot) => (
-          <circle key={dot} cx={(dot % 5) + 0.5} cy={Math.floor(dot / 5) + 0.5} r="0.35" />
-        ))}
+      <pattern id={`${id}dots`} width="1" height="1" patternUnits="userSpaceOnUse" fill="#fff">
+        <circle cx="0.5" cy="0.5" r="0.4" />
       </pattern>
-      <g className="animate-pulse motion-reduce:animate-none">
-        <rect width="57" height="57" fill={`url(#${id})`} />
+      <mask id={`${id}mask`} maskUnits="userSpaceOnUse" x="0" y="0" width="57" height="57">
+        <rect width="57" height="57" fill={`url(#${id}dots)`} />
+      </mask>
+      <linearGradient id={`${id}ink`} x2="1" y2="1">
+        <stop offset="0.41" stopColor="#dcdde1" />
+        <stop offset="0.59" stopColor="#8b8e9b" />
+        <stop offset="0.6" stopColor="#dcdde1" />
+      </linearGradient>
+      <g mask={`url(#${id}mask)`}>
+        <rect
+          width="142.5"
+          height="142.5"
+          fill={`url(#${id}ink)`}
+          className="animate-in repeat-infinite duration-2000 ease-in-out [transform-box:fill-box] slide-in-from-top-[60%] slide-in-from-left-[60%] motion-reduce:animate-none"
+        />
       </g>
       <rect x="23" y="23" width="11" height="11" className="fill-white" />
       {EYES.map(([x = 0, y = 0]) => (
         <g key={`${x} ${y}`} transform={`translate(${x} ${y})`} className="fill-[#dfe0e1]">
           <rect x="-1" y="-1" width="9" height="9" className="fill-white" />
-          <rect width="7" height="7" rx="2.5" />
-          <rect x="1" y="1" width="5" height="5" rx="1.5" className="fill-white" />
-          <rect x="2" y="2" width="3" height="3" rx="0.5" />
+          <rect width="7" height="7" className="[rx:min(2.1px,calc(var(--radius)/4))]" />
+          <rect
+            x="1"
+            y="1"
+            width="5"
+            height="5"
+            className="fill-white [rx:min(1.1px,calc(var(--radius)/7))]"
+          />
+          <rect
+            x="2"
+            y="2"
+            width="3"
+            height="3"
+            className="[rx:min(0.5px,calc(var(--radius)/16))]"
+          />
         </g>
       ))}
     </svg>
@@ -300,7 +323,7 @@ export function ChainLogo({ chain }: { chain: Chain }) {
   const [ids, ...paths] = CHAIN_MARKS.find(([known]) => known.includes(chain.id)) ?? [];
   return (
     <span
-      className="grid size-5 shrink-0 place-items-center text-xs font-semibold [&>*]:size-full"
+      className="grid size-5 shrink-0 place-items-center text-xs font-semibold not-has-[svg]:overflow-hidden not-has-[svg]:rounded-[calc(var(--radius)*0.8)] [&>*]:size-full"
       data-slot="chain-logo"
       aria-hidden="true"
     >

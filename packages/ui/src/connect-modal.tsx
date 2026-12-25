@@ -437,13 +437,12 @@ function Pairing({ view, isConnected }: StepProps<"qr">): ReactNode {
   const { connector, uri, expiresAt } = view;
   return (
     <div data-slot="notice">
-      <p data-visually-hidden="" role="status">
-        {!uri && "Preparing pairing code"}
-      </p>
-      <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+      <QrCode slot="pairing-qr" label="Pairing QR code" text={uri}>
         {isConnected ? <Icon name="check" /> : connector.icon && <WalletIcon {...connector} />}
       </QrCode>
-      <p data-slot="status">Scan this code with the wallet on your phone.</p>
+      <p data-slot="status" role="status">
+        {uri ? "Scan this code with the wallet on your phone." : "Preparing pairing code…"}
+      </p>
       <p data-slot="expiry">{expiresAt !== undefined && <Countdown until={expiresAt} />}</p>
       <div data-slot="exits">
         <CopyButton slot="copy-uri" text={uri} announcement="Pairing link copied">

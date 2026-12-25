@@ -358,16 +358,15 @@ describe("the account", () => {
         expect(part.isShown).toBe(true);
         expect(part.offCenter).toBeLessThan(0.6);
       }
-      // A round portrait, with the logo on a disc that stands out from the pill around it.
+      // A square portrait, with the logo on a ground that stands out from the chip around it.
       const [portrait] = slot("portrait").children;
       const [badge] = control.children;
       if (!portrait || !badge) throw new Error("No portrait, or no logo on it");
-      expect(getComputedStyle(portrait).borderRadius).toBe("50%");
-      const disc = getComputedStyle(badge);
-      const pill = getComputedStyle(control, "::before");
-      expect(disc.borderRadius).toBe("50%");
-      expect(disc.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-      expect(disc.backgroundColor).not.toBe(pill.backgroundColor);
+      expect(getComputedStyle(portrait).borderRadius).toBe("0px");
+      const ground = getComputedStyle(badge);
+      const chip = getComputedStyle(control, "::before");
+      expect(ground.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(ground.backgroundColor).not.toBe(chip.backgroundColor);
       // Side by side, with as much room on the left as on the right.
       expect(chevron.left).toBeGreaterThanOrEqual(logo.right);
       expect(Math.abs(logo.left + chevron.right)).toBeLessThan(2.1);
