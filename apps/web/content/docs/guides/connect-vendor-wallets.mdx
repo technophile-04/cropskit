@@ -38,11 +38,11 @@ import type { ReactNode } from "react";
 import { createConfig, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 
-const privy = privyAdapter();
+const privy = privyAdapter(); // [!code focus]
 const queryClient = new QueryClient();
 const config = createConfig({
   chains: [mainnet, base],
-  connectors: [privy.connector],
+  connectors: [privy.connector], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http(), [base.id]: http() },
 });
@@ -55,10 +55,10 @@ export function Providers({ children }: { children: ReactNode }) {
     >
       <WagmiProvider config={config} reconnectOnMount={false}>
         <QueryClientProvider client={queryClient}>
-          <privy.Provider>
-            <CropsKitSession />
+          <privy.Provider> {/* [!code focus] */}
+            <CropsKitSession /> {/* [!code focus] */}
             {children}
-          </privy.Provider>
+          </privy.Provider> {/* [!code focus] */}
         </QueryClientProvider>
       </WagmiProvider>
     </PrivyProvider>
@@ -89,11 +89,11 @@ import type { ReactNode } from "react";
 import { createConfig, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 
-const dynamic = dynamicAdapter();
+const dynamic = dynamicAdapter(); // [!code focus]
 const queryClient = new QueryClient();
 const config = createConfig({
   chains: [mainnet, base],
-  connectors: [dynamic.connector],
+  connectors: [dynamic.connector], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http(), [base.id]: http() },
 });
@@ -103,10 +103,10 @@ export function Providers({ children }: { children: ReactNode }) {
     <DynamicContextProvider settings={{ environmentId: "YOUR_ENVIRONMENT_ID" }}>
       <WagmiProvider config={config} reconnectOnMount={false}>
         <QueryClientProvider client={queryClient}>
-          <dynamic.Provider>
-            <CropsKitSession />
+          <dynamic.Provider> {/* [!code focus] */}
+            <CropsKitSession /> {/* [!code focus] */}
             {children}
-          </dynamic.Provider>
+          </dynamic.Provider> {/* [!code focus] */}
         </QueryClientProvider>
       </WagmiProvider>
     </DynamicContextProvider>
@@ -138,13 +138,13 @@ import { ThirdwebProvider } from "thirdweb/react";
 import { createConfig, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 
-const thirdweb = thirdwebAdapter({
+const thirdweb = thirdwebAdapter({ // [!code focus:3]
   client: createThirdwebClient({ clientId: "YOUR_CLIENT_ID" }),
 });
 const queryClient = new QueryClient();
 const config = createConfig({
   chains: [mainnet, base],
-  connectors: [thirdweb.connector],
+  connectors: [thirdweb.connector], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http(), [base.id]: http() },
 });
@@ -154,10 +154,10 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThirdwebProvider>
       <WagmiProvider config={config} reconnectOnMount={false}>
         <QueryClientProvider client={queryClient}>
-          <thirdweb.Provider>
-            <CropsKitSession />
+          <thirdweb.Provider> {/* [!code focus] */}
+            <CropsKitSession /> {/* [!code focus] */}
             {children}
-          </thirdweb.Provider>
+          </thirdweb.Provider> {/* [!code focus] */}
         </QueryClientProvider>
       </WagmiProvider>
     </ThirdwebProvider>
@@ -188,11 +188,11 @@ import type { ReactNode } from "react";
 import { createConfig, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 
-const para = paraAdapter();
+const para = paraAdapter(); // [!code focus]
 const queryClient = new QueryClient();
 const config = createConfig({
   chains: [mainnet, base],
-  connectors: [para.connector],
+  connectors: [para.connector], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http(), [base.id]: http() },
 });
@@ -205,10 +205,10 @@ export function Providers({ children }: { children: ReactNode }) {
         config={{ appName: "My app" }}
       >
         <WagmiProvider config={config} reconnectOnMount={false}>
-          <para.Provider>
-            <CropsKitSession />
+          <para.Provider> {/* [!code focus] */}
+            <CropsKitSession /> {/* [!code focus] */}
             {children}
-          </para.Provider>
+          </para.Provider> {/* [!code focus] */}
         </WagmiProvider>
       </ParaProvider>
     </QueryClientProvider>
@@ -237,7 +237,7 @@ import { mainnet } from "wagmi/chains";
 
 export const config = createConfig({
   chains: [mainnet],
-  connectors: [safeWallet()],
+  connectors: [safeWallet()], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http() },
 });
@@ -262,7 +262,7 @@ import { base, mainnet } from "wagmi/chains";
 
 export const config = createConfig({
   chains: [base, mainnet],
-  connectors: [baseAccountWallet({ appName: "My app" })],
+  connectors: [baseAccountWallet({ appName: "My app" })], // [!code focus]
   ssr: true,
   transports: { [base.id]: http(), [mainnet.id]: http() },
 });

@@ -27,8 +27,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { createConfig, http, injected, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
-import { ConnectButton } from "@/components/cropskit-connect";
-import { NetworkSwitcher } from "@/components/cropskit-network";
+import { ConnectButton } from "@/components/cropskit-connect"; // [!code focus]
+import { NetworkSwitcher } from "@/components/cropskit-network"; // [!code focus]
 
 const config = createConfig({
   chains: [mainnet, base],
@@ -44,8 +44,8 @@ if (!root) throw new Error("Missing #root");
 createRoot(root).render(
   <WagmiProvider config={config} reconnectOnMount={false}>
     <QueryClientProvider client={queryClient}>
-      <ConnectButton />
-      <NetworkSwitcher chainId={base.id} />
+      <ConnectButton /> {/* [!code focus] */}
+      <NetworkSwitcher chainId={base.id} /> {/* [!code focus] */}
     </QueryClientProvider>
   </WagmiProvider>,
 );

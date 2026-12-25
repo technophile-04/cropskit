@@ -1,14 +1,15 @@
 /**
  * Folds: lines of an example that are not its point, such as imports, stay hidden until the reader
- * asks for them. Wrap them in `// [!fold]` and `// [!endfold]`.
+ * asks for them. Wrap them in `// [!fold]` and `// [!endfold]`. A long signature folds by itself.
  */
-import type { rehypeCodeDefaultOptions } from "fumadocs-core/mdx-plugins";
-import type { Code, Nodes, Root } from "mdast";
-
-type Transformer = NonNullable<(typeof rehypeCodeDefaultOptions)["transformers"]>[number];
+import type { Code, Root } from "mdast";
+import { isSignature } from "../../../../scripts/docs/examples";
+import { codeBlocks, metaOf, type Transformer } from "./code-blocks";
 
 const START = "// [!fold]";
 const END = "// [!endfold]";
+/** A signature with this many lines folds to its first one. */
+const LONG = 10;
 
 /** Takes the markers out, and notes in the block's meta which lines they were around. */
 function foldBlock(node: Code): void {
@@ -25,25 +26,19 @@ function foldBlock(node: Code): void {
   node.meta = `${node.meta ?? ""} fold="${folded.join(",")}"`.trim();
 }
 
-function visit(node: Nodes): void {
-  if (node.type === "code") foldBlock(node);
-  if ("children" in node) for (const child of node.children) visit(child);
-}
+export const remarkFold = () => (tree: Root) => codeBlocks(tree).forEach(foldBlock);
 
-export const remarkFold = () => (tree: Root) => visit(tree);
-
-const metaOf = (options: { meta?: { __raw?: string | undefined } | undefined }): string =>
-  // oxlint-disable-next-line no-underscore-dangle -- Shiki's name for the rest of the fence
-  options.meta?.__raw ?? "";
-
-/** Marks the folded lines, and the block that has them, for `Pre` in `components/code.tsx`. */
+/** Marks the folded lines, and the block that has them, for `Code` in `components/code.tsx`. */
 export const foldTransformer: Transformer = {
   name: "cropskit:fold",
-  line(node, line) {
-    const [, folded = ""] = /\bfold="([\d,]+)"/.exec(metaOf(this.options)) ?? [];
-    if (folded.split(",").includes(String(line))) this.addClassToHast(node, "folded");
-  },
-  pre(node) {
-    if (/\bfold="/.test(metaOf(this.options))) node.properties["data-folds"] = "";
+  code() {
+    const meta = metaOf(this.options);
+    const [, folded = ""] = /\bfold="([\d,]+)"/.exec(meta) ?? [];
+    const isLongType = isSignature({ meta }) && this.lines.length >= LONG;
+    if (folded === "" && !isLongType) return;
+    const numbers = new Set(folded.split(",").map(Number));
+    for (const [index, line] of this.lines.entries())
+      if (isLongType ? index > 0 : numbers.has(index + 1)) this.addClassToHast(line, "folded");
+    this.pre.properties["data-folds"] = isLongType ? "type" : "lines";
   },
 };

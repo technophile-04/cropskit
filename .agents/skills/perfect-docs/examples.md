@@ -6,6 +6,10 @@ The docs are code-heavy. Every example is concise: it shows the problem it solve
 
 Lines that are not the point (imports, setup, types the reader has met) are folded, not deleted. The reader sees the focus and can expand the rest. The full example, folds included, is what the examples check compiles.
 
+## Focus
+
+When a few lines are the point and the rest is setup that the reader still needs to see, mark those lines as the focus and the site dims the others. Use it only where setup surrounds the point. An example that is all point has no focus.
+
 ## The examples check
 
 Every code block is checked in CI by the project's own compiler or type checker, against the current source. A rename in the code then fails the docs build, not the reader.

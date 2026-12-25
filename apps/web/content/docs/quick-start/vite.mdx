@@ -24,7 +24,7 @@ import { mainnet, sepolia } from "wagmi/chains";
 const config = createConfig({
   chains: [mainnet, sepolia],
   connectors: [injected()],
-  ssr: true,
+  ssr: true, // [!code focus]
   transports: { [mainnet.id]: http(), [sepolia.id]: http() },
 });
 const queryClient = new QueryClient();
@@ -33,9 +33,9 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
 createRoot(root).render(
-  <WagmiProvider config={config} reconnectOnMount={false}>
+  <WagmiProvider config={config} reconnectOnMount={false}> {/* [!code focus] */}
     <QueryClientProvider client={queryClient}>
-      <ConnectButton />
+      <ConnectButton /> {/* [!code focus] */}
     </QueryClientProvider>
   </WagmiProvider>,
 );

@@ -65,8 +65,8 @@ import { useRef } from "react";
 export function Checkout() {
   const section = useRef<HTMLElement>(null);
   return (
-    <section ref={section} className="checkout">
-      <ConnectButton portalContainer={section} />
+    <section ref={section} className="checkout"> {/* [!code focus] */}
+      <ConnectButton portalContainer={section} /> {/* [!code focus] */}
     </section>
   );
 }

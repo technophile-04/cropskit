@@ -24,6 +24,15 @@ Subscribes to the projected `WalletState`. The first mounted instance triggers p
 
 Returns `{ status: "loading" }` during SSR, during hydration, and until passive restore settles.
 
+```tsx
+import { useWallet } from "@cropskit/react";
+
+export function Address() {
+  const wallet = useWallet();
+  return wallet.status === "connected" ? <code>{wallet.address}</code> : null;
+}
+```
+
 Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 
 ### `useDisconnectWallet` [#useDisconnectWallet]
@@ -33,6 +42,19 @@ function useDisconnectWallet(): () => ReturnType<typeof disconnectWallet>;
 ```
 
 Returns a stable async handler that atomically disconnects all active connectors. Never rejects; resolves with the same `{ failures }` result as `disconnectWallet`.
+
+```tsx
+import { useDisconnectWallet } from "@cropskit/react";
+
+export function DisconnectButton() {
+  const disconnect = useDisconnectWallet();
+  const onClick = async () => {
+    const { failures } = await disconnect();
+    for (const { error } of failures) console.warn(error.code, error.remediation);
+  };
+  return <button onClick={onClick}>Disconnect</button>;
+}
+```
 
 Concept: [Atomic disconnect](/docs/learn/connection-flow#disconnect).
 
@@ -57,6 +79,15 @@ function useWallets(): readonly WalletOption[];
 Returns the ordered, deduplicated list of available Wallets, updating reactively as EIP-6963 extensions announce themselves.
 
 Returns an empty array if no connectors are usable in the current environment. During SSR and hydration, returns only environment-independent connectors.
+
+```tsx
+import { useWallets } from "@cropskit/react";
+
+export const WalletNames = () =>
+  useWallets().map(({ connector, isRecent }) => (
+    <li key={connector.uid}>{isRecent ? `${connector.name} (last used)` : connector.name}</li>
+  ));
+```
 
 Concept: [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
@@ -102,6 +133,16 @@ function useConnectFlow(options?: ConnectFlowOptions): ConnectFlow;
 Manages a single connection attempt lifecycle with stale-attempt rejection, delayed hints, and timeouts. Call once per wallet picker instance.
 
 Late approvals arriving after cancellation or after switching to a different connector are discarded automatically.
+
+```tsx
+import { useConnectFlow, type WalletOption } from "@cropskit/react";
+
+export function ConnectTo({ connector }: WalletOption) {
+  const { attempt, connect, cancel } = useConnectFlow({ timeoutMs: 60_000 });
+  if (attempt.status === "pending") return <button onClick={cancel}>Cancel</button>;
+  return <button onClick={() => connect(connector)}>{connector.name}</button>;
+}
+```
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -154,6 +195,15 @@ function useConnectDialog(options?: ConnectDialogOptions): ConnectDialog;
 Headless state machine powering a complete connect dialog, including wallet grouping, QR pairing, mobile deep links, and external modal coordination. `@cropskit/ui` is built directly on this hook; it internally composes `useConnectFlow`, so do not call both for the same dialog.
 
 Performs zero pairing or network work until the dialog opens.
+
+```tsx
+import { useConnectDialog } from "@cropskit/react";
+
+export function ConnectTrigger() {
+  const { isOpen, setOpen, view } = useConnectDialog();
+  return <button onClick={() => setOpen(!isOpen)}>{isOpen ? view.name : "Connect"}</button>;
+}
+```
 
 Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 

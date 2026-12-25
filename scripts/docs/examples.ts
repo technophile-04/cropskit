@@ -55,8 +55,10 @@ type Source = {
 const lineCount = (code: string): number => code.split("\n").length;
 
 export const isExample = ({ language }: CodeBlock): boolean => /^tsx?$/.test(language);
-export const isSignature = ({ meta }: CodeBlock): boolean => /\bsignature\b/.test(meta);
-const titleOf = ({ meta }: CodeBlock): string | undefined => /\btitle="([^"]+)"/.exec(meta)?.[1];
+export const isSignature = ({ meta }: Pick<CodeBlock, "meta">): boolean =>
+  /\bsignature\b/.test(meta);
+export const titleOf = ({ meta }: Pick<CodeBlock, "meta">): string | undefined =>
+  /\btitle="([^"]+)"/.exec(meta)?.[1];
 
 function typeParameterCount(code: string, name: string): number {
   const start = code.search(new RegExp(`\\btype ${name}<`));
@@ -88,6 +90,20 @@ function comparisons(code: string, name: string): string[] | undefined {
   return [type, constructed.join(", ")];
 }
 
+/** Imports of the names that a signature uses without saying where they are from. */
+export function signatureImports(code: string, specifiers: ReadonlyMap<string, string>): string[] {
+  const used = new Set(code.match(/\b[A-Za-z_]\w*\b/g));
+  const declared = new Set(
+    [...code.matchAll(/^(?:function|const|type|class) (\w+)/gm)].map(([, name = ""]) => name),
+  );
+  const external = Object.entries(EXTERNAL).flatMap(([from, names]) =>
+    names.map((name) => [name, from] as const),
+  );
+  return [...external, ...specifiers]
+    .filter(([name]) => used.has(name) && !declared.has(name))
+    .map(([name, from]) => `import type { ${name} } from "${from}";`);
+}
+
 function signatureSource(
   page: Page,
   block: CodeBlock,
@@ -96,18 +112,8 @@ function signatureSource(
   const { entry = "", code, line } = block;
   const compared = comparisons(code, entry);
   if (!compared) return undefined;
-  const used = new Set(code.match(/\b[A-Za-z_]\w*\b/g));
-  const declared = new Set(
-    [...code.matchAll(/^(?:function|const|type|class) (\w+)/gm)].map(([, name = ""]) => name),
-  );
-  const external = Object.entries(EXTERNAL).flatMap(([from, names]) =>
-    names.map((name) => [name, from] as const),
-  );
-  const imports = [...external, ...specifiers]
-    .filter(([name]) => used.has(name) && !declared.has(name))
-    .map(([name, from]) => `import type { ${name} } from "${from}";`);
   const head = [
-    ...imports,
+    ...signatureImports(code, specifiers),
     `import type * as Real from "${page.specifier}";`,
     ...HELPERS,
     "declare namespace Doc {",
@@ -120,23 +126,29 @@ function signatureSource(
   return { text, file: page.file, line, offset: head.length, length: lineCount(code), entry };
 }
 
+/** What the examples compile with, on top of `tsconfig.base.json`. */
+export const exampleOptions = (root: string): Record<string, unknown> => ({
+  skipLibCheck: true,
+  declaration: false,
+  isolatedDeclarations: false,
+  jsx: "react-jsx",
+  types: ["node"],
+  // The blocks that `shadcn add` copies into an app.
+  paths: { "@/components/cropskit-*": [join(root, "registry/cropskit-*")] },
+});
+
+/** `ambient.d.ts`, for what a bundler lets an example import. */
+export const AMBIENT = 'declare module "*.css";\n';
+
 function writeProject(root: string, dir: string, sources: ReadonlyMap<string, Source>): void {
   for (const [path, { text }] of sources) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  writeFileSync(join(dir, "ambient.d.ts"), 'declare module "*.css";\n');
+  writeFileSync(join(dir, "ambient.d.ts"), AMBIENT);
   const tsconfig = {
     extends: join(root, "tsconfig.base.json"),
-    compilerOptions: {
-      skipLibCheck: true,
-      declaration: false,
-      isolatedDeclarations: false,
-      jsx: "react-jsx",
-      types: ["node"],
-      // The blocks that `shadcn add` copies into an app.
-      paths: { "@/components/cropskit-*": [join(root, "registry/cropskit-*")] },
-    },
+    compilerOptions: exampleOptions(root),
     include: ["ambient.d.ts", "examples"],
   };
   writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig));

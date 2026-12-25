@@ -47,3 +47,13 @@ export function publicExports(root: string, workDir: string): Map<string, string
     api.close();
   }
 }
+
+/** Where a signature can import each name from. The first entry point that has it will do. */
+export const specifiersOf = (
+  exported: ReadonlyMap<string, readonly string[]>,
+): Map<string, string> =>
+  new Map(
+    [...exported]
+      .toReversed()
+      .flatMap(([specifier, names]) => names.map((name) => [name, specifier] as const)),
+  );

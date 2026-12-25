@@ -116,7 +116,7 @@ import { foundry } from "wagmi/chains";
 
 export const config = createConfig({
   chains: [foundry],
-  connectors: [injected(), devWallet()],
+  connectors: [injected(), devWallet()], // [!code focus]
   ssr: true,
   transports: { [foundry.id]: http("http://127.0.0.1:8545") },
 });

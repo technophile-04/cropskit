@@ -1,7 +1,13 @@
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
 import { type ComponentProps, useState } from "react";
 
-type Props = ComponentProps<"pre"> & { "data-folds"?: string };
+/** What the button says for each kind of fold, while it is closed and while it is open. */
+const LABELS = {
+  lines: ["Show all lines", "Show fewer lines"],
+  type: ["Show full type", "Hide full type"],
+} as const;
+
+type Props = ComponentProps<"pre"> & { "data-folds"?: keyof typeof LABELS };
 
 /** A code block, with a button for the lines that it folds away. */
 export function Code({ "data-folds": folds, children, ...props }: Props) {
@@ -21,7 +27,7 @@ export function Code({ "data-folds": folds, children, ...props }: Props) {
         onClick={() => setOpen(!isOpen)}
         className="mt-1.5 text-xs text-fd-muted-foreground hover:text-fd-foreground"
       >
-        {isOpen ? "Show fewer lines" : "Show all lines"}
+        {LABELS[folds][isOpen ? 1 : 0]}
       </button>
     </div>
   );

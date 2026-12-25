@@ -3,7 +3,11 @@ import { pageSchema } from "fumadocs-core/source/schema";
 import { defineDocs } from "fumadocs-mdx/macro";
 import { z } from "zod";
 import { benchmarksAsMarkdown } from "./benchmarks";
+import { stripNotations } from "./notations";
 import { docsRoute } from "./shared";
+
+/** Components that show an example live. They add nothing that the text and code do not say. */
+const PREVIEWS = new Set(["ExamplePreview", "LivePreview"]);
 
 const docs = defineDocs({
   dir: "content/docs",
@@ -12,6 +16,12 @@ const docs = defineDocs({
       /** On a Reference page, the entry point whose exports it covers. */
       package: z.string().optional(),
     }),
+    postprocess: {
+      includeProcessedMarkdown: {
+        filterElement: (node) =>
+          "name" in node && PREVIEWS.has(node.name ?? "") ? "children-only" : true,
+      },
+    },
   },
 });
 
@@ -21,9 +31,10 @@ export const source = loader(docs.toFumadocsSource(), { baseUrl: docsRoute });
 
 export const docsLlms = llms(source, {
   renderPage: async (page) => {
-    const text = (await page.data.getText("processed"))
-      .replaceAll(/^\/\/ \[!(?:end)?fold\]\n/gm, "")
-      .replace("<Benchmarks />", benchmarksAsMarkdown());
+    const text = stripNotations(await page.data.getText("processed")).replace(
+      "<Benchmarks />",
+      benchmarksAsMarkdown(),
+    );
     return `# ${page.data.title} (${page.url})\n\n${page.data.description ?? ""}\n\n${text}`;
   },
 });

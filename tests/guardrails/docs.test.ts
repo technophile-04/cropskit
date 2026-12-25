@@ -1,7 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { isSignature } from "../../scripts/docs/examples.ts";
+import { readPages } from "../../scripts/docs/site.ts";
+import { type DocsSite, startDocsSite } from "../docs-site.ts";
 import { scratchDir } from "./scratch.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -326,5 +329,188 @@ describe("redirects", () => {
       ...before,
       "/docs/learn/waving": ["wave"],
     });
+  });
+});
+
+/** Every notation that is for the site's code blocks alone, in a page that has them all. */
+const NOTATED = `---
+title: Notated
+---
+
+Write \`// [!code focus]\` after a line, or wrap it in \`<ExamplePreview>\`.
+
+<ExamplePreview title="a > b" render={() => <b>live</b>}>
+
+\`\`\`tsx title="src/app.tsx"
+// @errors: 2322
+// ---cut-start---
+const hidden = 1;
+// ---cut-end---
+// [!fold]
+import { createElement } from "react";
+// [!endfold]
+
+// [!code highlight:2]
+const count: string = 1; // [!code focus]
+//    ^?
+const view = (
+  <p>
+    {/* [!code focus] */}
+    {count} {/* [!code ++] */}
+  </p>
+);
+// @ts-expect-error: a real directive stays
+createElement(7); // and so does a remark [!code --]
+\`\`\`
+
+</ExamplePreview>
+
+<LivePreview wallet="hung" />
+
+\`\`\`css
+.a { color: red; } /* [!code focus] */
+\`\`\`
+
+\`\`\`text
+// @noErrors is plain text here
+\`\`\`
+`;
+
+const PLAIN = `Write \`// [!code focus]\` after a line, or wrap it in \`<ExamplePreview>\`.
+
+\`\`\`tsx title="src/app.tsx"
+const hidden = 1;
+import { createElement } from "react";
+
+const count: string = 1;
+const view = (
+  <p>
+    {count}
+  </p>
+);
+// @ts-expect-error: a real directive stays
+createElement(7); // and so does a remark
+\`\`\`
+
+\`\`\`css
+.a { color: red; }
+\`\`\`
+
+\`\`\`text
+// @noErrors is plain text here
+\`\`\``;
+
+/** Two files that import each other, where one also folds lines. */
+const FILES = `---
+title: Files
+---
+
+\`\`\`ts title="src/name.ts"
+export const name = "Ada";
+\`\`\`
+
+\`\`\`ts title="src/main.ts"
+// [!fold]
+import { name } from "./name";
+// [!endfold]
+
+export const greeting: string = name;
+\`\`\`
+
+\`\`\`ts notwoslash
+const untyped: string = 1;
+\`\`\`
+`;
+
+const BROKEN = FILES.replace("greeting: string", "greeting: number");
+
+const fetchText = async (docs: DocsSite, path: string): Promise<string> => {
+  const response = await fetch(new URL(path, docs.url));
+  expect(response.status, path).toBe(200);
+  return response.text();
+};
+
+describe("Markdown for agents", () => {
+  let docs: DocsSite;
+  let rewritten: DocsSite;
+  beforeAll(async () => {
+    [docs, rewritten] = await Promise.all([
+      startDocsSite(".vite-guardrails"),
+      startDocsSite(".vite-guardrails-rewritten", { "learn/architecture.mdx": NOTATED }),
+    ]);
+  }, 60_000);
+  afterAll(() => Promise.all([docs.close(), rewritten.close()]));
+
+  test("has the code and prose of a page, without what is only for the site", async () => {
+    const markdown = await fetchText(rewritten, "/docs/learn/architecture.md");
+    expect(markdown.replaceAll(/\n{3,}/g, "\n\n").trim()).toBe(
+      `# Notated (/docs/learn/architecture)\n\n${PLAIN}`,
+    );
+  });
+
+  test("leaks no preview and no notation, and has every signature word for word", async () => {
+    const full = await fetchText(docs, "/llms-full.txt");
+    const texts = await Promise.all(
+      readPages(repo).map(async ({ url, blocks }) => ({
+        url,
+        signatures: blocks.filter(isSignature),
+        text: await fetchText(docs, `${url}.md`),
+      })),
+    );
+    const LEAK =
+      /<\/?(?:ExamplePreview|LivePreview)|\[!(?:code|fold|endfold)\b|---cut|^\s*\/\/\s*\^[?|]|^\/\/ ?@\w+(?::|$)/gm;
+    const leaks = [["/llms-full.txt", full], ...texts.map(({ url, text }) => [url, text])]
+      .map(([url, text = ""]) => ({ url, leaked: text.match(LEAK) }))
+      .filter(({ leaked }) => leaked !== null);
+    expect(leaks).toEqual([]);
+
+    const lost = texts.flatMap(({ url, signatures, text }) =>
+      signatures
+        .map(({ meta, code, entry }) => ({ entry, block: `\`\`\`ts ${meta}\n${code}\n\`\`\`` }))
+        .filter(({ block }) => !text.includes(block) || !full.includes(block))
+        .map(({ entry }) => `${url}#${entry}`),
+    );
+    expect(lost).toEqual([]);
+    expect(texts.flatMap(({ signatures }) => signatures)).not.toEqual([]);
+  });
+});
+
+/** The code blocks of a page's HTML as lines of text. A folded line starts with `~`. */
+const linesOf = (html: string): string[][] =>
+  [...html.matchAll(/<pre[^>]*>(.*?)<\/pre>/gs)].map(([, block = ""]) =>
+    block
+      .split(/(?=<span class="line)/)
+      .filter((line) => line.startsWith("<span"))
+      .map(
+        (line) =>
+          (line.startsWith('<span class="line folded"') ? "~" : "") +
+          line
+            .replaceAll(/<[^>]*>/g, "")
+            .replaceAll("&quot;", '"')
+            .trimEnd(),
+      ),
+  );
+
+describe("types on hover", () => {
+  let docs: DocsSite;
+  beforeAll(async () => {
+    docs = await startDocsSite(".vite-guardrails-types", {
+      "learn/architecture.mdx": FILES,
+      "learn/session-adapters.mdx": BROKEN,
+    });
+  }, 60_000);
+  afterAll(() => docs.close());
+
+  test("compile an example with its other files, and show it alone with its own folds", async () => {
+    expect(linesOf(await fetchText(docs, "/docs/learn/architecture"))).toEqual([
+      ['export const name = "Ada";'],
+      ['~import { name } from "./name";', "", "export const greeting: string = name;"],
+      ["const untyped: string = 1;"],
+    ]);
+  });
+
+  test("break the page of an example that does not typecheck", async () => {
+    const response = await fetch(new URL("/docs/learn/session-adapters", docs.url));
+    expect(response.status).toBe(500);
   });
 });
