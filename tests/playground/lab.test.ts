@@ -502,7 +502,7 @@ describe.concurrent("the playground", () => {
   test("pairs with a phone over the real SDK and an in-memory relay", async ({
     onTestFinished,
   }) => {
-    const { demo, press, says } = await openLab(onTestFinished);
+    const { page, demo, press, says } = await openLab(onTestFinished);
     await press("Show a pairing code");
     await slot(demo, "pairing-qr").waitFor();
     await press("Scan it for me");
@@ -518,6 +518,8 @@ describe.concurrent("the playground", () => {
     await sign.click();
     await prompt.getByRole("button", { name: "Confirm" }).click();
     await demo.getByText("Signed").waitFor();
+    // The SDK gives up on its frame after five seconds, and removes it whether or not it is there.
+    await page.waitForTimeout(5_500);
   });
 
   test("survives a change of theme while the demo is between two pages", async ({
