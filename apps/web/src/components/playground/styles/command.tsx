@@ -41,7 +41,7 @@ type Screen = {
 const useKeys = (): string =>
   useSyncExternalStore(
     () => () => undefined,
-    () => (/Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K"),
+    () => (/Mac|iP/.test(navigator.platform) ? "⌘ K" : "Ctrl K"),
     () => "Ctrl K",
   );
 /** What went wrong, and what to do about it. */
