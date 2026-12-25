@@ -16,7 +16,13 @@ export function QuietWireIllustration() {
         0 requests
       </text>
       <circle cx="46" cy="130" r="4" fill="var(--ck-green)" />
-      <path stroke="var(--ck-green)" d="M46 130h153" strokeWidth="2" />
+      <path
+        className="plot-idle"
+        pathLength="1"
+        stroke="var(--ck-green)"
+        d="M46 130h153"
+        strokeWidth="2"
+      />
       <path
         className="plot-traffic"
         d="M199 130h20l8-30 9 46 8-16h17l9-46 10 60 8-14h17l7-25 8 25h34"
@@ -39,7 +45,7 @@ export function QuietWireIllustration() {
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      <text x="352" y="188" textAnchor="end" color="var(--ck-violet)">
+      <text className="plot-relay" x="352" y="188" textAnchor="end" color="var(--ck-violet)">
         Relay
       </text>
     </Figure>

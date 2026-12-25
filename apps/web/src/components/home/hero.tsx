@@ -54,9 +54,18 @@ export function Hero({ description }: { description: string }): ReactNode {
           ))}
         </ul>
       </div>
-      <div className="px-4 pb-12 sm:px-8 lg:py-10 lg:ps-0">
+      <figure className="px-4 pb-12 sm:px-8 lg:py-10 lg:ps-0">
         <HeroStackIllustration />
-      </div>
+        <figcaption className="mt-2 px-[2%] text-sm text-fd-muted-foreground">
+          <a
+            href="https://eips.ethereum.org/EIPS/eip-6963"
+            className="underline underline-offset-4"
+          >
+            EIP-6963
+          </a>{" "}
+          lets browser wallets announce themselves to your app.
+        </figcaption>
+      </figure>
     </section>
   );
 }

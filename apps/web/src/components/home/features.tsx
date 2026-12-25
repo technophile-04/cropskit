@@ -15,7 +15,7 @@ const features: readonly Feature[] = [
     glyph: "chains",
     title: "Session Connectors",
     standard: "EIP-1193",
-    text: "A Wallet Session exposes the same Ethereum provider interface for requests and events as a browser wallet.",
+    text: "A Session Connector wraps a vendor’s Wallet Session (restore, login, logout and subscribe) as a wagmi Wallet using the Ethereum provider interface.",
   },
   {
     glyph: "standards",

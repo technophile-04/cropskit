@@ -6,7 +6,7 @@ The modern wallet kit for Ethereum. Customizable UI you can own, EIP-native reli
 
 ## Quickstart
 
-Requires `wagmi >=3` (3.x), `viem >=2` (2.x), `react >=19`, `react-dom >=19` and `@tanstack/react-query >=5`. See the [framework quick starts](https://cropskit.vercel.app/docs#start) for setup.
+Requires `wagmi ^3`, `viem ^2`, `react >=19`, `react-dom >=19` and `@tanstack/react-query >=5`. See the [framework quick starts](https://cropskit.vercel.app/docs#start) for setup.
 
 ```tsx
 import "@cropskit/ui/styles.css";
@@ -36,9 +36,9 @@ export function App() {
 ## Why `cropskit`
 
 - **Own the UI.** When a theme override can’t change the layout, copy the component source from the shadcn registry or use the same headless hooks. The drop-in components inherit shadcn/ui tokens through `@layer cropskit` and work under a strict style CSP.
-- **Test without extension prompts.** Manual approvals stall CI, so `devWallet` auto-approves on Anvil and Hardhat. Inspect the chain with `cropskit dev status --json`, check config with `cropskit doctor --json` and reproduce hangs or rejections with Hostile Wallets.
+- **Test without extension prompts.** Manual approvals stall CI. The built-in local burner wallet, `devWallet`, auto-approves on Anvil and Hardhat. Use `cropskit dev` to fund or impersonate accounts, `cropskit doctor --json` to check config and Hostile Wallets to reproduce hangs or rejections.
 - **Keep the header and transaction form in sync.** A cached address can outlive a connection, so both read one `wagmi` store. A Session Connector wraps a Wallet Session through the [EIP-1193](https://eips.ethereum.org/EIPS/eip-1193) Ethereum provider interface, letting you add email login without replacing browser or mobile connectors.
-- **Bound the wait on reload.** One unresponsive extension can stall a reload. cropskit deduplicates [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser wallet announcements and gives only the last-used wallet three seconds to restore. Disconnect clears every session so a different wallet can’t reconnect on refresh.
+- **Bound the wait on reload.** One unresponsive extension can stall a reload. cropskit deduplicates [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser wallet announcements. After Discovery, it reopens only the last-used Wallet by default, with a three-second deadline per Wallet. Disconnect clears every session so a different wallet can’t reconnect on refresh.
 - **Keep first visits quiet.** Rendering a connect button can start SDKs and relay sockets. With no saved session, cropskit makes zero network requests on load and waits for user intent to start pairing.
 
 [Wallet capabilities and sign-in](https://cropskit.vercel.app/docs/learn/capabilities-and-siwe) cover [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) atomic call batches, [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) paymaster sponsorship, [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation checks and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) Sign-In with Ethereum.
@@ -52,7 +52,7 @@ export function App() {
 | `@cropskit/ui`                                                           | Accessible light/dark UI on Base UI + `@layer cropskit` CSS, plus copy-in `shadcn` registry blocks in [registry.json](registry.json)              |
 | `@cropskit/walletconnect`                                                | Lazy WalletConnect `PairingTransport` (telemetry off, hover prefetch) + optional 15-wallet mobile deep-link `/catalog`                            |
 | `@cropskit/privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` | Isolated first-party adapters passing the Conformance Suite                                                                                       |
-| `@cropskit/dev`                                                          | Local ephemeral wallet for Anvil and Hardhat                                                                                                      |
+| `@cropskit/dev`                                                          | Built-in local burner wallet for Anvil and Hardhat (`devWallet`)                                                                                  |
 | `@cropskit/testing`                                                      | Deterministic `mockWallet`, Hostile Wallet presets, and `@cropskit/testing/conformance`                                                           |
 | `@cropskit/cli`                                                          | `cropskit dev`, `cropskit doctor --json`, and `cropskit add`                                                                                      |
 
@@ -77,9 +77,9 @@ pnpm bench                               # reproduce benchmarks/results.json
 
 ## Docs & decisions
 
-- [GLOSSARY.md](GLOSSARY.md) — shared domain names
-- [NON-GOALS.md](NON-GOALS.md) — what stays out of `cropskit`
-- [docs/adr/](docs/adr/) — architecture decisions (0001–0005)
-- [CODING_STANDARDS.md](CODING_STANDARDS.md) & [CONTRIBUTING.md](CONTRIBUTING.md) — code bar and DCO sign-off
+- [GLOSSARY.md](GLOSSARY.md) defines the shared domain terms.
+- [NON-GOALS.md](NON-GOALS.md) explains what stays out of `cropskit`.
+- [docs/adr/](docs/adr/) records architecture decisions (0001–0005).
+- [CODING_STANDARDS.md](CODING_STANDARDS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) cover code standards and DCO sign-off.
 
 Licensed under [MIT](LICENSE).

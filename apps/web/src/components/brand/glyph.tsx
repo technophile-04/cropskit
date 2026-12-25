@@ -9,6 +9,7 @@ const GLYPHS = {
   copy: "M8 8h12v12H8zM4 16V4h12",
   cross: "M5 5l14 14M19 5 5 19",
   gas: "M3 21h12M5 21V4h9v17M5 11h9m0 3h2v3a2 2 0 0 0 4 0V9l-3-3m3 6h-2V8",
+  pause: "M8 5v14M16 5v14",
   play: "M7 4v16l13-8z",
   signature: "M3 20h18M4 15c4 0 7-11 9-11s-2 11 0 11 2-4 4-4 1 4 4 4",
   standards: "M12 3 4 7v5c0 5 3 8 8 9 5-1 8-4 8-9V7zM9 12l2 2 4-4",

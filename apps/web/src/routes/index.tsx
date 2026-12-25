@@ -7,7 +7,7 @@ import { Install } from "@/components/home/install";
 import { Playground } from "@/components/playground/playground";
 import { Site } from "@/components/site";
 
-const pageTitle = "cropskit — The modern wallet kit for Ethereum";
+const pageTitle = "cropskit | The modern wallet kit for Ethereum";
 const pageDescription =
   "Customizable UI you can own, EIP-native reliability on wagmi and viem, and agent-friendly local tooling.";
 

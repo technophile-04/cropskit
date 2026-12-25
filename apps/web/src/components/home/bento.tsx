@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Glyph } from "@/components/brand/glyph";
 import {
   DevLoopIllustration,
   OwnableUiIllustration,
@@ -23,13 +24,15 @@ const tiles: readonly Tile[] = [
     illustration: <OwnableUiIllustration />,
   },
   {
-    title: "Local dev, testing & agent tooling",
+    title: "Local burner wallet, testing & agent tooling",
     text: (
       <>
-        Test without extension prompts using <code>devWallet</code> to auto-approve on Anvil or
-        Hardhat. Use <code>cropskit dev status --json</code> to inspect the chain and{" "}
-        <code>cropskit doctor --json</code> to check config. Reproduce hangs, locks and rejections
-        with <code>@cropskit/testing</code>. Agents can read the bundled <code>AGENTS.md</code> or{" "}
+        Develop without extension popups using <code>devWallet</code>, a built-in local burner
+        wallet. It creates an ephemeral account, auto-approves on Anvil or Hardhat and stays hidden
+        when no local chain is configured. Fund or impersonate accounts with{" "}
+        <code>cropskit dev</code> and reproduce hangs, locks and rejections with{" "}
+        <code>@cropskit/testing</code>. Agents can use <code>cropskit doctor --json</code>, the
+        bundled <code>AGENTS.md</code> and{" "}
         <Link to="/llms.txt" reloadDocument>
           /llms.txt
         </Link>
@@ -56,8 +59,9 @@ const tiles: readonly Tile[] = [
       <>
         A stalled extension can block reload, and a different wallet can reconnect after logout.
         cropskit deduplicates extensions discovered through{" "}
-        <a href="https://eips.ethereum.org/EIPS/eip-6963">EIP-6963</a>, gives only the last-used
-        wallet three seconds to restore and clears every session in one click.
+        <a href="https://eips.ethereum.org/EIPS/eip-6963">EIP-6963</a>. By default, it tries to
+        reopen only the last-used Wallet, with a three-second deadline per Wallet. One click clears
+        every session.
       </>
     ),
     illustration: <RestoreIllustration />,
@@ -87,9 +91,20 @@ function animateInView(node: HTMLDivElement) {
 }
 
 export function Bento(): ReactNode {
+  const [paused, setPaused] = useState(false);
+  const action = paused ? "Resume illustrations" : "Pause illustrations";
   return (
-    <section className="seam" aria-label="What you get">
-      <ul className="bento">
+    <section className="seam relative" aria-label="What you get">
+      <button
+        type="button"
+        className="absolute top-1 right-1 z-10 grid size-10 place-items-center rounded-md text-fd-muted-foreground hover:bg-fd-muted hover:text-fd-foreground motion-reduce:hidden"
+        aria-label={action}
+        title={action}
+        onClick={() => setPaused(!paused)}
+      >
+        <Glyph name={paused ? "play" : "pause"} />
+      </button>
+      <ul className="bento" data-paused={paused}>
         {tiles.map(({ title, text, illustration }) => (
           <li key={title}>
             <div ref={animateInView} className="mx-auto w-full max-w-[27rem]">

@@ -1,15 +1,16 @@
-import { useState } from "react";
-import { benchmarks, kilobytes } from "@/lib/benchmarks";
+import { Fragment, useId, useState } from "react";
+import { benchmarks, type Kit, kilobytes, metrics } from "../lib/benchmarks";
 import "./benchmarks.css";
 
 const { date, kits, idleSeconds, core, mobile, others } = benchmarks;
 const largest = Math.max(...kits.map(({ kitOnly }) => kitOnly.jsLoaded));
-type Kit = (typeof kits)[number];
 
 function InitialBytes({ setups }: { setups: Kit[] }) {
   const [selected, select] = useState(0);
-  const [preview, setPreview] = useState<number>();
-  const current = setups[preview ?? selected] ?? core;
+  const [hovered, setHovered] = useState<number>();
+  const [focused, setFocused] = useState<number>();
+  const preview = hovered ?? focused ?? selected;
+  const current = setups[preview] ?? core;
   return (
     <>
       <div className="bench-bars">
@@ -18,11 +19,14 @@ function InitialBytes({ setups }: { setups: Kit[] }) {
             type="button"
             key={name}
             aria-pressed={index === selected}
-            data-preview={index === (preview ?? selected)}
-            onPointerEnter={() => setPreview(index)}
-            onPointerLeave={() => setPreview(undefined)}
-            onFocus={() => setPreview(index)}
-            onBlur={() => setPreview(undefined)}
+            data-preview={index === preview}
+            onPointerEnter={() => setHovered(index)}
+            onPointerLeave={() => setHovered(undefined)}
+            onFocus={() => {
+              setFocused(index);
+              setHovered(undefined);
+            }}
+            onBlur={() => setFocused(undefined)}
             onClick={() => select(index)}
           >
             <span>{name}</span>
@@ -43,9 +47,7 @@ function InitialBytes({ setups }: { setups: Kit[] }) {
           {current.kitOnly.jsLoaded.toLocaleString("en-US")} bytes gzipped over{" "}
           {current.kitOnly.baseline}
         </span>
-        {(current === core || current === mobile) && (
-          <span>Includes Base UI dialogs, popovers and focus management.</span>
-        )}
+        {current.note && <span>{current.note}</span>}
       </div>
     </>
   );
@@ -111,24 +113,16 @@ function Measurements() {
   return (
     <details className="bench-raw">
       <summary>All measurements · {date}</summary>
-      {kits.map(({ name, kitOnly, idle, nodeModules }) => (
-        <div key={name}>
-          <strong>{name}</strong> · {kitOnly.baseline}
+      {kits.map((kit) => (
+        <div key={kit.name}>
+          <strong>{kit.name}</strong> · {kit.kitOnly.baseline}
           <dl>
-            <dt>Initial JS</dt>
-            <dd>{kitOnly.jsLoaded.toLocaleString("en-US")} B</dd>
-            <dt>JS including lazy chunks</dt>
-            <dd>{kitOnly.jsTotal.toLocaleString("en-US")} B</dd>
-            <dt>Initial CSS</dt>
-            <dd>
-              {kilobytes(kitOnly.cssLoaded)} ({kitOnly.cssLoaded} B)
-            </dd>
-            <dt>Installed packages</dt>
-            <dd>{nodeModules.packages}</dd>
-            <dt>HTTP requests / WebSockets</dt>
-            <dd>
-              {idle.requests} / {idle.webSockets}
-            </dd>
+            {metrics.map(({ label, value }) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>{value(kit)}</dd>
+              </Fragment>
+            ))}
           </dl>
         </div>
       ))}
@@ -137,13 +131,15 @@ function Measurements() {
 }
 
 export function Benchmarks() {
-  const [withWalletConnect, setWithWalletConnect] = useState(false);
+  const initialJs = useId();
+  const idleNetwork = useId();
+  const [withWalletConnect, setWithWalletConnect] = useState(true);
   const setups = [withWalletConnect ? mobile : core, ...others];
   return (
     <div className="not-prose bench">
-      <section aria-labelledby="initial-js">
+      <section aria-labelledby={initialJs}>
         <div className="bench-heading">
-          <h3 id="initial-js">Initial JavaScript</h3>
+          <h3 id={initialJs}>Initial JavaScript</h3>
           <div className="bench-toggle" role="group" aria-label="cropskit setup">
             <button
               type="button"
@@ -167,8 +163,8 @@ export function Benchmarks() {
         </p>
         <InitialBytes setups={setups} />
       </section>
-      <section aria-labelledby="idle-network">
-        <h3 id="idle-network">Requests before Connect</h3>
+      <section aria-labelledby={idleNetwork}>
+        <h3 id={idleNetwork}>Requests before Connect</h3>
         <p>
           External requests in {idleSeconds} seconds on an idle page. Select a kit to inspect each
           host.
