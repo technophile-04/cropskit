@@ -20,11 +20,11 @@ type Preview = {
 const PREVIEWS: Record<string, Preview> = {
   "quick-start": {
     Demo: lazy(() => import("./docs-demos/quick-start")),
-    height: "min-h-[11.25rem] sm:min-h-[10rem]",
+    height: "min-h-[8.75rem]",
   },
   "quick-start-network": {
     Demo: lazy(() => import("./docs-demos/quick-start-network")),
-    height: "min-h-[20.5rem] sm:min-h-[19.25rem]",
+    height: "min-h-[19.25rem] sm:min-h-[18rem]",
   },
   discovery: {
     Demo: lazy(() => import("./docs-demos/discovery")),
@@ -64,7 +64,7 @@ const PREVIEWS: Record<string, Preview> = {
   },
   "connect-button": {
     Demo: lazy(() => import("./docs-demos/connect-button")),
-    height: "min-h-[15rem] sm:min-h-[13.25rem] sm:pointer-coarse:min-h-[13.75rem]",
+    height: "min-h-[13.75rem] sm:min-h-[12rem] sm:pointer-coarse:min-h-[12.5rem]",
   },
   panels: {
     Demo: lazy(() => import("./docs-demos/panels")),

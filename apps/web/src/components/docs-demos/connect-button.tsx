@@ -27,7 +27,7 @@ export default function ConnectButtonDemo(): ReactNode {
           </Toggle>
         </>
       }
-      note="Press the button to open the account, where the balance is. Both answers come from a chain inside this page."
+      note="Press the button to open the account, where the balance is."
     >
       <Sandbox create={namedApp}>
         {() => (

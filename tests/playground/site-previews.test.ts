@@ -224,6 +224,8 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     await slot(demo, "connect-button").click();
     await page.getByRole("dialog").getByRole("button", { name: "Disconnect" }).click();
     await isIn("disconnected");
+    // The button changes some frames before the dialog is gone.
+    await demo.getByRole("dialog").waitFor({ state: "detached" });
   });
 
   test("an attempt on a locked Wallet can be left", async (context) => {

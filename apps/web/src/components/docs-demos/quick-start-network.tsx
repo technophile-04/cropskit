@@ -15,7 +15,7 @@ export default function QuickStartNetwork(): ReactNode {
       {({ scan }) => (
         <DemoStage
           ref={stage}
-          note="Shown with the packaged components, which the registry blocks mirror. Each Wallet connects on Ethereum, so the switcher asks for Base."
+          note="Connects to a mock Wallet on Ethereum, so the switcher asks for Base."
         >
           <ConnectButton portalContainer={stage} />
           <NetworkSwitcher chainId={base.id} />
