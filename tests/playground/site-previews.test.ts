@@ -105,6 +105,9 @@ async function open(
   const root = `[data-preview="${name}"]`;
   // Runs before the page closes, because the last one to sign up goes first.
   onTestFinished(async () => {
+    // The last click can leave the pointer on a word of the code, which then shows its type.
+    await page.mouse.move(0, 0);
+    await expect.poll(() => page.locator(".fd-twoslash-popover").count()).toBe(0);
     expect(await auditOf(page, root)).toEqual([]);
     const notes = await page.evaluate(() => window.previewNotes);
     expect(notes?.blocked.filter((one) => !blockedAnyway.includes(one))).toEqual([]);
