@@ -21,6 +21,10 @@
     color: var(--muted-foreground);
     font: inherit;
   }
+  /* Two keys, but one shortcut: closer than words are in this font. */
+  & kbd {
+    word-spacing: -0.25em;
+  }
   /* Whether there is a wallet, and on a network that works. */
   &::before {
     width: 8px;
