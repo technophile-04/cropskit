@@ -45,11 +45,15 @@ export async function visit(
   const page = await context.newPage();
   page.on("pageerror", (error) => complaints.push(error.message));
   await page.goto(url + path);
-  // The markup is there before React is, which only then hears of clicks.
-  await page.waitForFunction(() =>
-    Object.keys(document.querySelector("main button, main input") ?? {}).some((key) =>
-      key.startsWith("__react"),
-    ),
+  // The markup is there before React is, which only then hears of clicks. That takes a busy runner a
+  // while, and says nothing about what is under test.
+  await page.waitForFunction(
+    () =>
+      Object.keys(document.querySelector("main button, main input") ?? {}).some((key) =>
+        key.startsWith("__react"),
+      ),
+    undefined,
+    { timeout: 30_000 },
   );
   return { page, context, asked };
 }

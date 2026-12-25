@@ -5,7 +5,7 @@ import { type Config, type CreateConnectorFn, createConfig, createStorage, http 
 import { base, mainnet, sepolia } from "wagmi/chains";
 import { demoChain } from "./demo-chain";
 import { demoWallets } from "./demo-wallets";
-import type { EdgeCaseId } from "./states";
+import type { EdgeCaseId } from "./state-ids";
 
 /** Which wallets the stage offers: the visitor's own, or ones that live in this page. */
 export type Source = "yours" | "sandbox";

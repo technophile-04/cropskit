@@ -3,7 +3,7 @@ import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
-import { isEdgeCase, type StateId } from "./states";
+import { isEdgeCase, type StateId } from "./state-ids";
 import { CommandPalette } from "./styles/command";
 import { useSlot } from "./use-slot";
 

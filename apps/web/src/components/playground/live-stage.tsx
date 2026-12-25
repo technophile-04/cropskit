@@ -17,7 +17,7 @@ import { createPortal } from "react-dom";
 import { WagmiProvider } from "wagmi";
 import { Preview } from "./preview";
 import { type AppId, SETUPS } from "./setups";
-import type { StateId } from "./states";
+import type { StateId } from "./state-ids";
 import { CommandButton } from "./styles/command";
 import { useSlot } from "./use-slot";
 

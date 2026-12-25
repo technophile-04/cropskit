@@ -6,18 +6,14 @@ import {
   type Locator,
   type Page,
 } from "playwright";
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { type DocsSite, startDocsSite } from "../docs-site.ts";
+import { afterAll, beforeAll, describe, expect, inject, test } from "vite-plus/test";
 
-let docs: DocsSite;
+const site = inject("site");
 let browser: Browser;
 beforeAll(async () => {
-  [docs, browser] = await Promise.all([startDocsSite(".vite-test"), chromium.launch()]);
-  // The first visit has the dev server compile the whole app. That is not for a test to wait for.
-  const page = await open("/docs/reference/react", 80_000);
-  await page.close();
-}, 90_000);
-afterAll(() => Promise.all([docs.close(), browser.close()]));
+  browser = await chromium.launch();
+});
+afterAll(() => browser.close());
 
 /** Opens a page of the site, and waits until it reacts. */
 async function open(
@@ -27,7 +23,7 @@ async function open(
 ): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
   page.setDefaultTimeout(timeout);
-  await page.goto(new URL(path, docs.url).href);
+  await page.goto(new URL(path, site).href);
   // Hydrated once a control answers. A click before that is lost, so it takes another.
   const search = page.getByRole("dialog", { name: "Search" });
   const deadline = Date.now() + timeout;

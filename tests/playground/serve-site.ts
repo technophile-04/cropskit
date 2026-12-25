@@ -18,7 +18,7 @@ async function warmUp(site: string): Promise<void> {
   try {
     const page = await browser.newPage();
     // Slow while the other checks of `verify:fast` run next to it.
-    for (const path of ["/lab", "/"])
+    for (const path of ["/lab", "/", "/docs/reference/react"])
       await page.goto(site + path, { waitUntil: "networkidle", timeout: 120_000 });
   } finally {
     await browser.close();

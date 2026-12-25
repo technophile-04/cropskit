@@ -4,7 +4,8 @@ import { lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { Choice } from "@/components/choice";
 import type { StageRequest, Surface } from "./live-stage";
 import type { Source } from "./setups";
-import { isEdgeCase, type StateId, States } from "./states";
+import { isEdgeCase, type StateId } from "./state-ids";
+import { States } from "./states";
 import {
   ACCENTS,
   CORNERS,
