@@ -5,7 +5,7 @@ description: Wrap embedded authentication SDKs such as Privy, Dynamic, thirdweb,
 
 ## Wallet Session [#wallet-session]
 
-Embedded wallet vendors—Privy, Dynamic, thirdweb, and Para—authenticate users by email, OAuth, or passkey and manage signing keys behind their own React providers. Running a vendor SDK beside `wagmi` creates two conflicting definitions of who is signed in: logging out inside the vendor UI leaves `wagmi` connected, while vendor-provided `wagmi` wrappers often replace your entire config and drop unrelated Wallets.
+Embedded wallet vendors (Privy, Dynamic, thirdweb, and Para) authenticate users by email, OAuth, or passkey and manage signing keys behind their own React providers. Running a vendor SDK beside `wagmi` creates two conflicting definitions of who is signed in: logging out inside the vendor UI leaves `wagmi` connected, while vendor-provided `wagmi` wrappers often replace your entire config and drop unrelated Wallets.
 
 From `wagmi`'s perspective, an external authentication SDK only needs four operations. A **Wallet Session** captures that boundary:
 

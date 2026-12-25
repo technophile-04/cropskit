@@ -50,6 +50,8 @@ type Vocabulary = {
   names: readonly string[];
   /** Finds every use of such a name in the text of a page. */
   uses: (text: string) => string[];
+  /** The site's own source, where it shows such names outside of a page. */
+  shownIn?: readonly Pick<Page, "file" | "source">[];
 };
 
 const read = (root: string, path: string): string => readFileSync(join(root, path), "utf8");
@@ -69,6 +71,12 @@ function commandsIn(text: string): string[] {
     return [...(verb === "dev" ? [] : [verb]), ...(command.match(/--[a-z][\w-]*/g) ?? [])];
   });
 }
+
+/** The site's components, with a line break where the text of an element or a string ends. */
+const componentsOf = (root: string): Pick<Page, "file" | "source">[] =>
+  globSync("apps/web/src/**/*.tsx", { cwd: root })
+    .toSorted()
+    .map((file) => ({ file, source: read(root, file).replaceAll(/[<"'{}]/g, "\n") }));
 
 function vocabularies(root: string): Vocabulary[] {
   const found: Vocabulary[] = [];
@@ -94,6 +102,7 @@ function vocabularies(root: string): Vocabulary[] {
         ...matches(help, /--[a-z][a-z-]*/g),
       ],
       uses: commandsIn,
+      shownIn: componentsOf(root),
     });
     found.push({
       url: "/docs/reference/cli",
@@ -106,7 +115,7 @@ function vocabularies(root: string): Vocabulary[] {
 
 /** Style properties, commands, flags and codes: all are listed, and none is made up. */
 export function checkVocabularies(root: string, pages: readonly Page[]): string[] {
-  const problems = vocabularies(root).flatMap(({ url, names, uses }) => {
+  const problems = vocabularies(root).flatMap(({ url, names, uses, shownIn = [] }) => {
     const home = pages.find((page) => page.url === url);
     const missing = home
       ? names.filter((name) => !new RegExp(`${name}(?![\\w-])`).test(home.source))
@@ -114,7 +123,7 @@ export function checkVocabularies(root: string, pages: readonly Page[]): string[
     return [
       ...(home ? [] : [`${url} is missing`]),
       ...missing.map((name) => `${home?.file} does not mention \`${name}\``),
-      ...pages.flatMap(({ file, source }) =>
+      ...[...pages, ...shownIn].flatMap(({ file, source }) =>
         uses(source)
           .filter((name) => !names.includes(name))
           .map((name) => `${file} mentions \`${name}\`, which does not exist`),

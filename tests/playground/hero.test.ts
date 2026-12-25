@@ -17,6 +17,8 @@ test("the homepage previews each feature, remembers the picker style and respect
   page.setDefaultTimeout(10_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
+  // The homepage speaks to people who have yet to read the glossary.
+  expect(await page.locator("body").textContent()).not.toMatch(/Hostile Wallet/i);
   const hero = page.locator(".ck-crop");
   const button = (name: string) => hero.getByRole("button", { name, exact: true });
   // The server renders the default preview before the browser applies its motion preference.

@@ -59,6 +59,8 @@ export const CONTENT = "apps/web/content/docs";
 
 const processor = unified().use(remarkParse).use(remarkFrontmatter).use(remarkGfm).use(remarkMdx);
 
+export const parsePage = (source: string): Root => processor.parse(source);
+
 const textOf = (nodes: readonly PhrasingContent[]): string =>
   nodes
     .map((node) => ("value" in node ? node.value : "children" in node ? textOf(node.children) : ""))
@@ -89,7 +91,7 @@ function readPage(root: string, path: string): Page {
   };
 
   let entry: { name: string; depth: number } | undefined;
-  const tree: Root = processor.parse(source);
+  const tree = parsePage(source);
   visitParents(tree, (node, parents) => {
     const line = node.position?.start.line ?? 0;
     switch (node.type) {

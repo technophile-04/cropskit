@@ -64,7 +64,7 @@ cropskit restores only the single last-used Wallet, bounds the attempt with a th
 Every `wagmi` configuration using cropskit therefore sets two options:
 
 - **`reconnectOnMount={false}`** on `WagmiProvider` disables `wagmi`'s multi-wallet reconnect sweep.
-- **`ssr: true`** in `createConfig` preserves connection state across provider re-renders—even in client-only apps without a server.
+- **`ssr: true`** in `createConfig` preserves connection state across provider re-renders, even in client-only apps without a server.
 
 If a route never calls [`useWallet`](/docs/reference/react#useWallet), mount [`<CropsKitSession />`](/docs/reference/react#CropsKitSession) once to trigger passive restore without rendering any DOM nodes.
 
@@ -76,7 +76,7 @@ If a route never calls [`useWallet`](/docs/reference/react#useWallet), mount [`<
 
 ## Connection Attempt [#connection-attempt]
 
-Suppose a user clicks a slow extension, cancels, and picks a second Wallet—only for the first extension to resolve moments later and hijack the active session. A simple `isPending` boolean cannot tell which request a late promise belongs to.
+Suppose a user clicks a slow extension, cancels, and picks a second Wallet, only for the first extension to resolve moments later and hijack the active session. A simple `isPending` boolean cannot tell which request a late promise belongs to.
 
 A **Connection Attempt** assigns every user-initiated flow a unique identifier so stale resolutions are discarded automatically. [`useConnectFlow`](/docs/reference/react#useConnectFlow) exposes the active attempt along with cancellation and retry actions:
 
@@ -117,14 +117,14 @@ By default, an attempt sets `delayed` after 4 seconds and times out after 5 minu
 
 ## Normalized errors [#errors]
 
-User rejections arrive as error code `4001` in one Wallet, `ACTION_REJECTED` in another, and freeform strings in a third—further wrapped by `viem` and `wagmi`.
+User rejections arrive as error code `4001` in one Wallet, `ACTION_REJECTED` in another, and freeform strings in a third, all further wrapped by `viem` and `wagmi`.
 
 cropskit normalizes thrown values into [`CropsKitError`](/docs/reference/core/config#CropsKitError):
 
-- `code` — a stable member of the exhaustive error catalog for programmatic branching.
-- `message` — a concise, user-safe description.
-- `remediation` — actionable next steps for the user or developer.
-- `cause` — the original thrown value for diagnostics.
+- `code`: a stable member of the exhaustive error catalog for programmatic branching.
+- `message`: a concise, user-safe description.
+- `remediation`: actionable next steps for the user or developer.
+- `cause`: the original thrown value for diagnostics.
 
 Pass any caught error through [`normalizeError`](/docs/reference/core/config#normalizeError):
 
@@ -185,7 +185,7 @@ export function SendForm() {
 
 ## Headless connect dialog [#connect-dialog]
 
-Assembling a complete picker—installed groups, pending approval screen, error recovery, empty state, and mobile deep links—on top of individual hooks takes significant boilerplate.
+Assembling a complete picker (installed groups, pending approval screen, error recovery, empty state, and mobile deep links) on top of individual hooks takes significant boilerplate.
 
 [`useConnectDialog`](/docs/reference/react#useConnectDialog) coordinates the entire dialog state machine without rendering any DOM. Switch on `view.name` to render your own markup and call the returned action handlers:
 

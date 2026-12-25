@@ -45,7 +45,7 @@ export const auth = betterAuth({
 
 Pass one viem public client per chain your application supports so ERC-1271 and ERC-6492 smart account signatures verify against the chain declared in the message.
 
-Run Better Auth's database migration before accepting sign-ins—the `siwe` plugin adds its own schema table.
+Run Better Auth's database migration before accepting sign-ins, because the `siwe` plugin adds its own schema table.
 
 ## Create the Better Auth SIWE adapter [#adapter]
 
@@ -106,4 +106,4 @@ If a user dismisses the prompt, calling `signIn` re-triggers signature verificat
 
 ## Debug verification failures [#failures]
 
-Server rejections surface on the client as [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). Verify that `domain` matches the exact host and port in the browser address bar, and log the `reason` returned by [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) server-side—refusal diagnostics are intentionally withheld from client responses.
+Server rejections surface on the client as [`E_SIGN_IN_FAILED`](/docs/reference/core/errors#E_SIGN_IN_FAILED). Verify that `domain` matches the exact host and port in the browser address bar, and log the `reason` returned by [`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) server-side, because refusal diagnostics are intentionally withheld from client responses.
