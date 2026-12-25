@@ -130,9 +130,10 @@ Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 ### `ConnectPanelProps` [#ConnectPanelProps]
 
 ```ts signature
-type ConnectPanelProps = {
-  mobileWallets?: readonly MobileWallet[] | undefined;
-  dialog?: ConnectDialog | undefined;
+type ConnectPanelProps = (
+  | { mobileWallets?: readonly MobileWallet[] | undefined; dialog?: undefined }
+  | { dialog: ConnectDialog; mobileWallets?: never }
+) & {
   onClose?: (() => void) | undefined;
   className?: string | undefined;
 };
@@ -141,7 +142,7 @@ type ConnectPanelProps = {
 Optional props for `ConnectPanel`.
 
 - `mobileWallets`: Mobile wallet entries, offered behind an "Open a wallet app" button. The pairing relay is contacted only once the visitor presses it.
-- `dialog`: Controller returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog), for an app that reads or drives the view itself. Pass `mobileWallets` to the hook in that case.
+- `dialog`: Controller returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog), for an app that reads or drives the view itself. Pass `mobileWallets` to the hook in that case: the props accept one or the other. The links wait for the same button.
 - `onClose`: Adds a close button that cancels the active attempt, then calls this function.
 - `className`: Class for the root element. Unlayered rules override the kit's own.
 

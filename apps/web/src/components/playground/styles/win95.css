@@ -87,11 +87,12 @@
     :is(
       [data-slot="wallet-option"],
       [data-slot="pairing-option"],
+      [data-slot="show-links"],
       [data-slot="switch"],
       [data-slot="mobile-link"],
-      [data-slot="exits"] > button,
-      [data-slot="notice"] > button,
-      [data-slot="account-actions"] > *,
+      [data-slot="notice"] button,
+      [data-slot="exits"] button,
+      [data-slot="account-actions"] :is(a, button),
       [data-primary]
     ) {
     border: 0;

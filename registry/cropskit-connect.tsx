@@ -6,7 +6,6 @@ import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
   type MobileWallet,
-  linksFor,
   useConnectDialog,
   useWallet,
 } from "@cropskit/react";
@@ -192,11 +191,21 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
   );
 }
 
-type ConnectPanelProps = {
-  /** Wallet apps to open from a phone. With `dialog`, give them to `useConnectDialog` instead. */
-  mobileWallets?: readonly MobileWallet[];
-  /** What `useConnectDialog` returned, for an app that wants to know or decide what is on show. */
-  dialog?: ConnectDialogState;
+type ConnectPanelProps = (
+  | {
+      /** Wallet apps to open from a phone. */
+      mobileWallets?: readonly MobileWallet[];
+      dialog?: undefined;
+    }
+  | {
+      /**
+       * What `useConnectDialog` returned, for an app that wants to know or decide what is on show.
+       * The hook then takes the `mobileWallets`.
+       */
+      dialog: ConnectDialogState;
+      mobileWallets?: never;
+    }
+) & {
   /** Adds a close button. It calls off whatever is under way, then calls this. */
   onClose?: () => void;
   className?: string;
@@ -206,9 +215,7 @@ type ConnectPanelProps = {
 export function ConnectPanel(props: ConnectPanelProps) {
   const { mobileWallets, onClose, className } = props;
   const { status } = useWallet();
-  // Preparing the links asks a relay for a code. That can wait until someone wants them.
-  const [wantsLinks, setWantsLinks] = useState(false);
-  const own = useConnectDialog({ mobileWallets: wantsLinks ? mobileWallets : undefined });
+  const own = useConnectDialog({ mobileWallets });
   const dialog = props.dialog ?? own;
   const { view, isOpen } = dialog;
   const latest = useRef(dialog);
@@ -216,9 +223,9 @@ export function ConnectPanel(props: ConnectPanelProps) {
     latest.current = dialog;
   });
   useEffect(() => {
-    if (status === "disconnected" && (wantsLinks || !latest.current.isOpen))
-      latest.current.setOpen(true);
-  }, [status, wantsLinks]);
+    // Asks no relay for the links yet, unlike `setOpen(true)`.
+    if (status === "disconnected" && !latest.current.isOpen) latest.current.browse();
+  }, [status]);
 
   // It is closed for a moment before it opens, and while a wallet that has its own UI is in front.
   if (!isOpen && status !== "disconnected" && status !== "loading") return null;
@@ -244,8 +251,6 @@ export function ConnectPanel(props: ConnectPanelProps) {
   const state = STATES[view.name];
   return (
     <Panel
-      // A new one for what turns up by itself, which then leaves the focus where the page has it.
-      key={String(view.name === "empty")}
       slot="connect-panel"
       title={title}
       text={text}
@@ -257,15 +262,7 @@ export function ConnectPanel(props: ConnectPanelProps) {
       onClose={close}
       className={className}
     >
-      <Body
-        view={view}
-        dialog={dialog}
-        onWantLinks={
-          !props.dialog && !wantsLinks && mobileWallets && linksFor(mobileWallets, undefined)[0]
-            ? () => setWantsLinks(true)
-            : undefined
-        }
-      />
+      <Body view={view} dialog={dialog} />
     </Panel>
   );
 }
@@ -273,11 +270,9 @@ export function ConnectPanel(props: ConnectPanelProps) {
 type BodyProps = {
   view: ConnectView;
   dialog: ConnectDialogState;
-  /** Prepares the links to wallet apps, which are not there before. */
-  onWantLinks?: (() => void) | undefined;
 };
 
-function Body({ view, dialog, onWantLinks }: BodyProps) {
+function Body({ view, dialog }: BodyProps) {
   // The screen that waited for the wallet is also the one that says it worked.
   const isConnected = view.name === "connected";
   const shown = isConnected ? view.from : view;
@@ -285,7 +280,7 @@ function Body({ view, dialog, onWantLinks }: BodyProps) {
   const hasDeclined = shown.name === "error" && shown.error.code === "E_USER_REJECTED";
   switch (shown.name) {
     case "picker":
-      return <Picker view={shown} dialog={dialog} onWantLinks={onWantLinks} />;
+      return <Picker view={shown} dialog={dialog} />;
     case "pending":
     case "error":
       return (
@@ -428,7 +423,7 @@ const HEADINGS: Partial<Record<string, string>> = {
 
 type PickerProps = BodyProps & { view: ConnectView & { name: "picker" } };
 
-function Picker({ view: { groups, links, linksFailed }, dialog, onWantLinks }: PickerProps) {
+function Picker({ view: { groups, links, linksStatus }, dialog }: PickerProps) {
   // A phone is then the best way in.
   const isMissing =
     links.length === 0 && !groups.some(({ group }) => group === "installed" || group === "other");
@@ -451,7 +446,7 @@ function Picker({ view: { groups, links, linksFailed }, dialog, onWantLinks }: P
           <p className="text-xs font-medium text-muted-foreground" aria-hidden="true">
             {HEADINGS[group] ?? group}
           </p>
-          {group === "mobile" && linksFailed && (
+          {group === "mobile" && linksStatus === "failed" && (
             <Button
               variant="secondary"
               size="lg"
@@ -463,7 +458,7 @@ function Picker({ view: { groups, links, linksFailed }, dialog, onWantLinks }: P
             </Button>
           )}
           {group === "mobile" &&
-            !linksFailed &&
+            (linksStatus === "pending" || linksStatus === "ready") &&
             links.map(({ wallet, href }) => (
               // Without an `href` it is not a link yet, and cannot be tapped too early.
               <Link
@@ -478,13 +473,13 @@ function Picker({ view: { groups, links, linksFailed }, dialog, onWantLinks }: P
                 <span data-slot="wallet-name">{wallet.name}</span>
               </Link>
             ))}
-          {group === "mobile" && onWantLinks && (
+          {group === "mobile" && linksStatus === "idle" && links.length > 0 && (
             <Button
               variant="secondary"
               size="lg"
               className="h-14 justify-start gap-3 px-3"
               data-slot="show-links"
-              onClick={onWantLinks}
+              onClick={() => dialog.setOpen(true)}
             >
               <Wallet className="size-8 p-1.5" />
               Open a wallet app

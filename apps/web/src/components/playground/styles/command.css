@@ -65,7 +65,10 @@
     color: inherit;
     /* Any smaller, and iPhones zoom in. */
     font: 400 1rem var(--font-mono);
-    outline: 0;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--popover-foreground);
+    outline-offset: -2px;
   }
   & input::placeholder {
     color: var(--muted-foreground);

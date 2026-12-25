@@ -170,12 +170,17 @@ type AccountPanelProps = AccountOptions & {
 };
 
 /** The connected account right in the page. Renders nothing while disconnected. */
-export function AccountPanel({ onClose, className, ...options }: AccountPanelProps) {
+export function AccountPanel(props: AccountPanelProps) {
   const wallet = useWallet();
+  // Starts over for whoever connects next.
+  return "address" in wallet ? <ConnectedPanel {...props} wallet={wallet} /> : null;
+}
+
+type ConnectedPanelProps = AccountPanelProps & { wallet: Connected };
+
+function ConnectedPanel({ wallet, onClose, className, ...options }: ConnectedPanelProps) {
   const [view, setView] = useState<View>("account");
-  const connected = "address" in wallet ? wallet : undefined;
-  const identity = useIdentity(connected?.address, options);
-  if (!connected) return null;
+  const identity = useIdentity(wallet.address, options);
   return (
     <Panel
       slot="account-panel"
@@ -187,7 +192,7 @@ export function AccountPanel({ onClose, className, ...options }: AccountPanelPro
     >
       <Views
         view={view}
-        wallet={connected}
+        wallet={wallet}
         identity={identity}
         showBalance={options.showBalance}
         onView={setView}

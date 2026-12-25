@@ -51,11 +51,18 @@ export type AccountPanelProps = Omit<AccountOptions, "portalContainer"> & {
 };
 
 /** The connected account right in the page, such as in its settings. Renders nothing while disconnected. */
-export function AccountPanel({ onClose, className, ...options }: AccountPanelProps): ReactNode {
+export function AccountPanel(props: AccountPanelProps): ReactNode {
   const wallet = useWallet();
+  // Starts over for whoever connects next.
+  return "address" in wallet ? <ConnectedPanel {...props} wallet={wallet} /> : null;
+}
+
+type ConnectedPanelProps = AccountPanelProps & { wallet: ConnectedWallet };
+
+function ConnectedPanel(props: ConnectedPanelProps): ReactNode {
+  const { wallet, onClose, className, ...options } = props;
   const identity = useIdentity(wallet, options);
   const { place, goTo } = usePlace();
-  if (!("address" in wallet)) return null;
   return (
     <InlinePanel
       attributes={{ "data-slot": "account-panel", className }}
@@ -67,23 +74,20 @@ export function AccountPanel({ onClose, className, ...options }: AccountPanelPro
 
 type ConnectedWallet = Extract<WalletState, { address: unknown }>;
 type View = "account" | "receive" | "network";
-/** Which view is on show, and how the user got there. */
-type Place = {
-  view: View;
-  /** The view that the user came back from. Its button takes the focus. */
-  last?: View;
-  /** The browser refused to copy the address. */
-  isCopyRefused?: boolean;
-};
-type GoTo = (view: View, isCopyRefused?: boolean) => void;
+type Stop =
+  | { view: "account" | "network" }
+  /** The browser may have refused to copy the address. */
+  | { view: "receive"; isCopyRefused?: boolean };
+/** What is on show, and the view that the user came back from. Its button takes the focus. */
+type Place = Stop & { last?: View };
+type GoTo = (stop: Stop) => void;
 type Account = { wallet: ConnectedWallet; identity: Identity };
 
 const HOME: Place = { view: "account" };
 
 function usePlace() {
   const [place, setPlace] = useState(HOME);
-  const goTo: GoTo = (view, isCopyRefused) =>
-    setPlace({ view, last: place.view, isCopyRefused: isCopyRefused ?? false });
+  const goTo: GoTo = (stop) => setPlace({ ...stop, last: place.view });
   return { place, goTo, goHome: () => setPlace(HOME) };
 }
 
@@ -185,7 +189,7 @@ type ViewsProps = FrameProps & { account: Account };
 function frameOf(props: FrameProps) {
   const { place, goTo, account } = props;
   const { view } = place;
-  const goBack = view === "account" ? undefined : (): void => goTo("account");
+  const goBack = view === "account" ? undefined : (): void => goTo({ view: "account" });
   return {
     title: TITLES[view],
     view,
@@ -194,7 +198,7 @@ function frameOf(props: FrameProps) {
       account &&
       (view === "network" ? (
         <NetworkList wallet={account.wallet} onSwitched={goBack} />
-      ) : view === "receive" ? (
+      ) : place.view === "receive" ? (
         <Receive
           address={account.wallet.address}
           avatar={account.identity.avatar}
@@ -225,7 +229,7 @@ function Overview(props: ViewsProps): ReactNode {
             data-slot="network-button"
             data-return={returnFrom("network")}
             aria-label={`${chain?.name ?? "Unsupported network"}. Switch network`}
-            onClick={() => goTo("network")}
+            onClick={() => goTo({ view: "network" })}
           >
             <ChainBadge chain={chain} />
             <Icon name="down" />
@@ -236,14 +240,18 @@ function Overview(props: ViewsProps): ReactNode {
           slot="copy-address"
           text={address}
           announcement="Address copied"
-          onRefused={() => goTo("receive", true)}
+          onRefused={() => goTo({ view: "receive", isCopyRefused: true })}
         >
           <span data-visually-hidden="">Copy address </span>
           <span data-slot="fingerprint">{shorten(address)}</span>
         </CopyButton>
         {options.showBalance && <Balance address={address} chainId={chain?.id} />}
         {!chain && (
-          <button type="button" data-slot="switch-network" onClick={() => goTo("network")}>
+          <button
+            type="button"
+            data-slot="switch-network"
+            onClick={() => goTo({ view: "network" })}
+          >
             Unsupported network · <span>Switch</span>
           </button>
         )}
@@ -253,7 +261,7 @@ function Overview(props: ViewsProps): ReactNode {
           type="button"
           data-slot="receive"
           data-return={returnFrom("receive")}
-          onClick={() => goTo("receive")}
+          onClick={() => goTo({ view: "receive" })}
         >
           <Icon name="qr" />
           Receive address

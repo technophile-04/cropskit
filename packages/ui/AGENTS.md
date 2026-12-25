@@ -42,7 +42,7 @@ Props, all optional:
 - `accountActions`: your own buttons and links in the account. It stays open when they are pressed. To close it, pass a function: `accountActions={(close) => <button type="button" onClick={close}>…</button>}`.
 - `portalContainer`: where to mount the dialog or popover, `<body>` by default. The panels have none.
 - `onClose`, only on the panels: adds a close button. `className` goes on their root.
-- `dialog`, only on `<ConnectPanel />`: what `useConnectDialog` returned, to read or drive the view yourself. Then give `mobileWallets` to the hook.
+- `dialog`, only on `<ConnectPanel />`: what `useConnectDialog` returned, to read or drive the view yourself. Then `mobileWallets` goes to the hook, and the types refuse it here. Either way, a panel contacts no relay for the links before the user presses `show-links`.
 
 `resolveEns` and `showBalance` are off by default, because they make requests. A chain with an `iconUrl` shows that as its logo. The networks most apps start with have their official one built in, gray for a testnet, and any other shows its initial.
 
@@ -64,7 +64,8 @@ These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, 
 Select these in tests and CSS. Anything else may change.
 
 - `data-cropskit`: on the root of each component and surface.
-- `data-slot`: the part, such as `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `sign-in`, `back`, `close`, `disconnect`.
+- `data-slot`: the part. Surfaces: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, `network-switcher`. Layout: `header`, `title`, `view`, `label`, `notice`, `exits`, `account-actions`. Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, `disconnect`. Pictures: `wallet-icon`, `avatar`, `portrait`, `pairing-qr`, `progress`.
+- `data-primary`: on the main button of a view.
 - `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialogs, connect panel and switcher. The connect dialog and panel are also `connected` for a moment, before they close by themselves.
 - `data-view`: what a dialog, popover or panel shows. `data-error-code`: why it failed, an `E_*` code.
 - `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.

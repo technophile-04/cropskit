@@ -2,7 +2,7 @@ import "./playground.css";
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { Choice } from "@/components/choice";
-import type { Request, Surface } from "./live-stage";
+import type { StageRequest, Surface } from "./live-stage";
 import type { Source } from "./setups";
 import { isEdgeCase, type StateId, States } from "./states";
 import {
@@ -36,10 +36,11 @@ export function Playground(): ReactNode {
   /** Up to the visitor from the first thing that they do. Until then, a late extension may announce itself. */
   const [source = detected, setSource] = useState<Source>();
   const [found, setFound] = useState<readonly Surface[]>([]);
-  const [request, setRequest] = useState<Request & { needsSandbox: boolean }>();
+  const [request, setRequest] = useState<StageRequest>();
   /** Where the visitor is now. They may have gone on from the state that they asked for. */
   const [current, setCurrent] = useState<StateId>();
-  const isBorrowed = source === "yours" && request?.needsSandbox === true;
+  /** States run on wallets of the sandbox alone. The visitor's own stays as it is, and out of sight. */
+  const isBorrowed = source === "yours" && request !== undefined;
   const app = request && isEdgeCase(request.id) ? request.id : isBorrowed ? "sandbox" : source;
   const [look, setLook] = useState<Look>(FIRST_LOOK);
   /** The stage follows the page until the visitor chooses. */
@@ -50,10 +51,10 @@ export function Playground(): ReactNode {
   const portal = useRef<HTMLDivElement>(null);
   const states = useRef<HTMLDivElement>(null);
 
-  const show = (id: StateId, needsSandbox = isEdgeCase(id)): void => {
+  const show = (id: StateId): void => {
     setSource(source);
     setFound(["modal", "popover"]);
-    setRequest({ id, needsSandbox, count: (request?.count ?? 0) + 1 });
+    setRequest({ id, count: (request?.count ?? 0) + 1 });
     setCurrent(id);
   };
   const clear = (): void => {
@@ -132,7 +133,6 @@ export function Playground(): ReactNode {
                   }}
                   request={request}
                   onMove={setCurrent}
-                  onMissing={() => show("account", true)}
                   onClose={close}
                 />
               </Suspense>

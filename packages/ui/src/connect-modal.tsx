@@ -4,8 +4,6 @@ import { warmUp } from "@cropskit/core/pairing";
 import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
-  linksFor,
-  type MobileLink,
   type MobileWallet,
   useConnectDialog,
   useWallet,
@@ -82,14 +80,24 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
   );
 }
 
-export type ConnectPanelProps = {
-  /**
-   * Wallet apps to open from a phone, such as entries of `@cropskit/walletconnect/catalog`. They need
-   * a connector that pairs. With `dialog`, give them to `useConnectDialog` instead.
-   */
-  mobileWallets?: readonly MobileWallet[] | undefined;
-  /** What `useConnectDialog` returned, for an app that wants to know or decide what is on show. */
-  dialog?: ConnectDialogState | undefined;
+export type ConnectPanelProps = (
+  | {
+      /**
+       * Wallet apps to open from a phone, such as entries of `@cropskit/walletconnect/catalog`. They
+       * need a connector that pairs.
+       */
+      mobileWallets?: readonly MobileWallet[] | undefined;
+      dialog?: undefined;
+    }
+  | {
+      /**
+       * What `useConnectDialog` returned, for an app that wants to know or decide what is on show.
+       * The hook then takes the `mobileWallets`.
+       */
+      dialog: ConnectDialogState;
+      mobileWallets?: never;
+    }
+) & {
   /** Adds a close button. It calls off whatever is under way, then calls this. */
   onClose?: (() => void) | undefined;
   className?: string | undefined;
@@ -102,9 +110,7 @@ export type ConnectPanelProps = {
 export function ConnectPanel(props: ConnectPanelProps): ReactNode {
   const { mobileWallets, onClose, className } = props;
   const { status } = useWallet();
-  // Preparing the links asks a relay for a code. That can wait until someone wants them.
-  const [wantsLinks, setWantsLinks] = useState(false);
-  const own = useConnectDialog({ mobileWallets: wantsLinks ? mobileWallets : undefined });
+  const own = useConnectDialog({ mobileWallets });
   const dialog = props.dialog ?? own;
   const { view, isOpen } = dialog;
   const [last, setLast] = useState<string>();
@@ -114,17 +120,14 @@ export function ConnectPanel(props: ConnectPanelProps): ReactNode {
     latest.current = dialog;
   });
   useEffect(() => {
-    if (status === "disconnected" && (wantsLinks || !latest.current.isOpen))
-      latest.current.setOpen(true);
-  }, [status, wantsLinks]);
+    if (status === "disconnected" && !latest.current.isOpen) latest.current.browse();
+  }, [status]);
 
   // It is closed for a moment before it opens, and while a wallet that has its own UI is in front.
   if (!isOpen && status !== "disconnected" && status !== "loading") return null;
   const isReady = isOpen || !["empty", "connected"].includes(view.name);
   return (
     <InlinePanel
-      // A new one for what turns up by itself, which then leaves the focus where the page has it.
-      key={String([isReady, view.name === "empty"])}
       attributes={{ "data-slot": "connect-panel", className, ...(isReady && stateOf(view)) }}
       {...(isReady ? frameOf(dialog) : { title: VIEWS.picker[1], view: "loading" })}
       onClose={
@@ -136,17 +139,7 @@ export function ConnectPanel(props: ConnectPanelProps): ReactNode {
       }
     >
       {isReady ? (
-        <Body
-          view={view}
-          dialog={dialog}
-          last={last}
-          onLeave={setLast}
-          onWantLinks={
-            !props.dialog && !wantsLinks && mobileWallets && linksFor(mobileWallets, undefined)[0]
-              ? () => setWantsLinks(true)
-              : undefined
-          }
-        />
+        <Body view={view} dialog={dialog} last={last} onLeave={setLast} />
       ) : (
         <div data-slot="notice">
           <span data-slot="skeleton" />
@@ -214,8 +207,6 @@ type BodyProps = {
   /** The wallet to focus when the user comes back to the picker. */
   last: string | undefined;
   onLeave: (uid: string) => void;
-  /** Prepares the links to wallet apps, which are not there before. */
-  onWantLinks?: (() => void) | undefined;
 };
 
 function Body(props: BodyProps): ReactNode {
@@ -267,8 +258,8 @@ const HEADINGS: Partial<Record<string, string>> = {
 
 type PickerProps = BodyProps & { view: ConnectView & { name: "picker" } };
 
-function Picker({ view, dialog, last, onLeave, onWantLinks }: PickerProps): ReactNode {
-  const { groups, links, linksFailed } = view;
+function Picker({ view, dialog, last, onLeave }: PickerProps): ReactNode {
+  const { groups, links } = view;
   const isMissing =
     links.length === 0 && !groups.some(({ group }) => group === "installed" || group === "other");
   return (
@@ -277,20 +268,7 @@ function Picker({ view, dialog, last, onLeave, onWantLinks }: PickerProps): Reac
       {groups.map((group) => (
         <Group key={group.group} group={group}>
           {group.group === "mobile" && links.length > 0 && (
-            <MobileLinks
-              links={links}
-              hasFailed={linksFailed}
-              onRetry={dialog.retry}
-              onFollow={dialog.follow}
-            />
-          )}
-          {group.group === "mobile" && onWantLinks && (
-            <button type="button" data-slot="show-links" onClick={onWantLinks}>
-              <WalletIcon name="">
-                <Icon name="wallet" />
-              </WalletIcon>
-              Open a wallet app
-            </button>
+            <MobileLinks view={view} dialog={dialog} />
           )}
           {group.wallets.map((option) => (
             <Option
@@ -355,25 +333,30 @@ function Option({ option, group, isLast, onChoose }: OptionProps): ReactNode {
   );
 }
 
-type MobileLinksProps = {
-  links: readonly MobileLink[];
-  hasFailed: boolean;
-  onRetry: () => void;
-  onFollow: (walletId: string) => void;
-};
+type MobileLinksProps = Pick<PickerProps, "view" | "dialog">;
 
-function MobileLinks({ links, hasFailed, onRetry, onFollow }: MobileLinksProps): ReactNode {
-  if (hasFailed)
+function MobileLinks({ view, dialog }: MobileLinksProps): ReactNode {
+  const { links, linksStatus } = view;
+  if (linksStatus === "idle")
+    return (
+      <button type="button" data-slot="show-links" onClick={() => dialog.setOpen(true)}>
+        <WalletIcon name="">
+          <Icon name="wallet" />
+        </WalletIcon>
+        Open a wallet app
+      </button>
+    );
+  if (linksStatus === "failed")
     return (
       <div data-slot="links-failed">
         <p role="alert">Couldn’t prepare the links to your wallets.</p>
-        <button type="button" data-slot="retry" onClick={onRetry}>
+        <button type="button" data-slot="retry" onClick={dialog.retry}>
           Try again
         </button>
       </div>
     );
   return (
-    <div data-slot="mobile-links" aria-busy={links.some(({ href }) => href === undefined)}>
+    <div data-slot="mobile-links" aria-busy={linksStatus === "pending"}>
       {links.map(({ wallet, href }) => (
         // Without an `href` it is not a link yet, and cannot be tapped too early.
         <a
@@ -382,7 +365,7 @@ function MobileLinks({ links, hasFailed, onRetry, onFollow }: MobileLinksProps):
           data-slot="mobile-link"
           data-availability={href === undefined ? "preparing" : "available"}
           onClick={() => {
-            if (href !== undefined) onFollow(wallet.id);
+            if (href !== undefined) dialog.follow(wallet.id);
           }}
         >
           <WalletIcon {...wallet} />

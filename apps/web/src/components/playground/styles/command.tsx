@@ -1,4 +1,7 @@
+"use client";
+
 import "./command.css";
+import { CropsKitError, normalizeError } from "@cropskit/core";
 import { encodeQr, renderQrSvg } from "@cropskit/core/pairing";
 import {
   type ConnectDialog,
@@ -15,6 +18,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useChains, useEnsName, useSwitchChain } from "wagmi";
 
@@ -24,13 +28,28 @@ type Command = {
   icon?: string | undefined;
   run: () => unknown;
 };
-type Screen = { view: string; status: string; commands: Command[]; uri?: string | undefined };
+type Screen = {
+  view: string;
+  /** Another one starts with an empty search. By default, each view is one. */
+  place?: string;
+  status: string;
+  commands: Command[];
+  uri?: string | undefined;
+};
 
-const KEYS = /Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+/** As the keyboard of this device has them. A server does not know, and nor does the first render. */
+const useKeys = (): string =>
+  useSyncExternalStore(
+    () => () => undefined,
+    () => (/Mac|iP/.test(navigator.platform) ? "⌘K" : "Ctrl K"),
+    () => "Ctrl K",
+  );
+/** What went wrong, and what to do about it. */
+const explain = ({ message, remediation }: CropsKitError): string => `${message} ${remediation}`;
 const shorten = (address: string): string => `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 /** The wallet, and what it is called. */
-function useAccount() {
+function useHolder() {
   const wallet = useWallet();
   const address = "address" in wallet ? wallet.address : undefined;
   const { data: ens } = useEnsName({ address, chainId: 1 });
@@ -39,12 +58,41 @@ function useAccount() {
   return { status: wallet.status, address, name, chain };
 }
 
+/** When to stop waiting for the wallet. As long as a Connection Attempt gets. */
+const SWITCH_MS = 5 * 60_000;
+
+/** One request at a time to change network, and what became of it. */
+function useNetwork(current: number | undefined) {
+  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
+  const [overdue, setOverdue] = useState<number>();
+  const isPending = status === "pending";
+  useEffect(() => {
+    if (!isPending) return undefined;
+    const timer = setTimeout(() => setOverdue(submittedAt), SWITCH_MS);
+    return () => clearTimeout(timer);
+  }, [isPending, submittedAt]);
+  // The wallet has the last word: it may have moved without answering us.
+  const isMet = variables?.chainId === current;
+  const isOverdue = isPending && overdue === submittedAt;
+  const reason = isOverdue
+    ? new CropsKitError("E_CONNECT_TIMEOUT")
+    : error && normalizeError(error);
+  const failure = isMet ? undefined : (reason ?? undefined);
+  return {
+    isWaiting: isPending && !isMet && !failure,
+    failure,
+    switchTo: (chainId: number) => mutate({ chainId }),
+    /** Stops waiting. If the user still approves in the wallet, we follow. */
+    cancel: reset,
+  };
+}
+
 /** What to say, and what can be done, for wherever the user is. */
 function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen {
-  const { address, name, chain } = useAccount();
+  const { address, name, chain } = useHolder();
   const wallets = useWallets();
   const chains = useChains();
-  const network = useSwitchChain();
+  const network = useNetwork(chain?.id);
   const disconnect = useDisconnectWallet();
   const [copied, setCopied] = useState<{ text: string; hint: string }>();
   const copy = (label: string, text: string): Command => ({
@@ -58,18 +106,25 @@ function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen
   });
 
   if (address && !isOpen) {
+    // A wallet that gets a second request while it shows the first stacks its prompts.
+    if (network.isWaiting)
+      return {
+        view: "account",
+        place: "switching",
+        status: "Confirm the network in your wallet…",
+        commands: [{ label: "Stop waiting", run: network.cancel }],
+      };
+    const { failure } = network;
     const others = chains.filter(({ id }) => id !== chain?.id);
+    const where = chain?.name ?? "an unsupported network";
     return {
       view: "account",
-      status: network.isPending
-        ? "Confirm in your wallet…"
-        : network.isError
-          ? "The network did not change."
-          : `${name} on ${chain?.name ?? "an unsupported network"}`,
+      place: `account on ${where}`,
+      status: failure ? `Still on ${where}. ${explain(failure)}` : `${name} on ${where}`,
       commands: [
         ...others.map(({ id, name: to }) => ({
           label: `Switch to ${to}`,
-          run: () => network.mutate({ chainId: id }),
+          run: () => network.switchTo(id),
         })),
         copy("Copy address", address),
         { label: "Disconnect", run: disconnect },
@@ -94,7 +149,7 @@ function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen
       const isDeclined = view.error.code === "E_USER_REJECTED";
       const status = isDeclined
         ? "You declined the request."
-        : `${view.connector.name} did not connect.`;
+        : `${view.connector.name} did not connect. ${explain(view.error)}`;
       const again = { label: "Try again", hint: view.error.code, run: retry };
       return { view: view.name, status, commands: [again, goBack] };
     }
@@ -124,10 +179,10 @@ type PaletteProps = { dialog: ConnectDialog; onClose: () => void };
 
 /** Everything that a wallet can do, as a list to type into. */
 export function CommandPalette({ dialog, onClose }: PaletteProps): ReactNode {
-  const { view, status, commands, uri } = useScreen(dialog);
-  const [typed, setTyped] = useState({ view, query: "", index: 0 });
-  // Each screen starts out with nothing typed.
-  const { query, index } = typed.view === view ? typed : { query: "", index: 0 };
+  const { view, place = view, status, commands, uri } = useScreen(dialog);
+  const [typed, setTyped] = useState({ place, query: "", index: 0 });
+  if (typed.place !== place) setTyped({ place, query: "", index: 0 });
+  const { query, index } = typed;
   const found = commands.filter(({ label }) =>
     label.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -137,7 +192,7 @@ export function CommandPalette({ dialog, onClose }: PaletteProps): ReactNode {
   const onKeyDown = (event: KeyboardEvent): void => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step !== undefined && found.length > 0)
-      setTyped({ view, query, index: (active + step + found.length) % found.length });
+      setTyped({ place, query, index: (active + step + found.length) % found.length });
     else if (event.key === "Enter") found[active]?.run();
     else if (event.key === "Escape") onClose();
     else return;
@@ -168,7 +223,7 @@ export function CommandPalette({ dialog, onClose }: PaletteProps): ReactNode {
         aria-activedescendant={found[active] && `${id}-${active}`}
         placeholder="Type a command"
         value={query}
-        onChange={(event) => setTyped({ view, query: event.target.value, index: 0 })}
+        onChange={(event) => setTyped({ place, query: event.target.value, index: 0 })}
         onKeyDown={onKeyDown}
       />
       <button type="button" onClick={onClose}>
@@ -181,7 +236,7 @@ export function CommandPalette({ dialog, onClose }: PaletteProps): ReactNode {
             id={`${id}-${at}`}
             role="option"
             aria-selected={at === active}
-            onPointerMove={() => at !== active && setTyped({ view, query, index: at })}
+            onPointerMove={() => at !== active && setTyped({ place, query, index: at })}
             onClick={run}
           >
             {icon && <img src={icon} alt="" />}
@@ -202,7 +257,8 @@ function showModal(node: HTMLDialogElement | null): (() => void) | undefined {
 
 /** One button for all of it. It says who is connected, and opens the palette. */
 export function CommandButton(): ReactNode {
-  const { status, name, chain } = useAccount();
+  const { status, name, chain } = useHolder();
+  const keys = useKeys();
   const dialog = useConnectDialog();
   const [isMenuOpen, setMenuOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -238,7 +294,7 @@ export function CommandButton(): ReactNode {
       >
         {name ?? "Connect wallet"}
         {isConnected && <span>{chain?.name ?? "Unsupported network"}</span>}
-        <kbd>{KEYS}</kbd>
+        <kbd>{keys}</kbd>
       </button>
       {(dialog.isOpen || isMenuOpen) && (
         <dialog ref={showModal} aria-label="Wallet" onCancel={close}>

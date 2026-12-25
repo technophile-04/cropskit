@@ -7,7 +7,7 @@
       "name": "cropskit-connect",
       "type": "registry:block",
       "title": "Connect wallet",
-      "description": "A connect button, dialog and account popover to own and edit, on the cropskit hooks.",
+      "description": "A connect button, dialog, account popover, and connect and account panels for the page, to own and edit, on the cropskit hooks.",
       "dependencies": ["@cropskit/core", "@cropskit/react", "lucide-react", "viem@^2", "wagmi@^3"],
       "registryDependencies": ["button", "dialog", "popover", "separator", "skeleton"],
       "files": [

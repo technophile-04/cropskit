@@ -45,7 +45,7 @@ export default function LabRun({ id, recorder, portal }: Props): ReactNode {
             <strong>Your app</strong>
             <ConnectButton showBalance portalContainer={portal} />
           </header>
-          <Wallet />
+          <WalletPanels />
           <NetworkSwitcher chainId={mainnet.id} />
           {id === "capabilities" && <Abilities />}
         </div>
@@ -55,7 +55,7 @@ export default function LabRun({ id, recorder, portal }: Props): ReactNode {
 }
 
 /** The dialog and the account of the kit, laid out in the page, where a visitor sees every step. */
-function Wallet(): ReactNode {
+function WalletPanels(): ReactNode {
   const dialog = useConnectDialog();
   return (
     <>
