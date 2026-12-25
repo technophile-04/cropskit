@@ -1,25 +1,23 @@
 ---
 title: Introduction
-description: EIP-native wallet connection for wagmi v3, viem v2, and React 19 with zero duplicate state and a replaceable UI surface.
+description: Customizable wallet UI, agent-friendly local tooling and Ethereum wallet connections built on wagmi and viem.
 ---
 
-cropskit is a wallet-connection layer built directly on `wagmi` v3, `viem` v2, and React 19. It keeps connection state inside a single `wagmi` store, isolates vendor SDKs behind standard connectors, and ships deterministic testing tools so both developers and coding agents can modify the surface layer safely.
+Start with a [`ConnectButton`](/docs/reference/ui#ConnectButton) that inherits your shadcn/ui theme. When your design calls for a different layout, copy the source into your app or build your own dialog over the same headless hooks. All three approaches read the connection from `wagmi`.
 
 <Callout title="Pre-release">Packages are currently `0.1.0` candidates and have not been published to npm yet.</Callout>
 
 ## Architecture at a glance [#architecture]
 
-cropskit separates wallet infrastructure along three explicit boundaries so you can customize the interface without disturbing connection invariants:
+- **[Replaceable surface](/docs/learn/architecture#replaceable-surface)** — In a shadcn project, copy the markup with `cropskit add ui` or use [`useConnectDialog`](/docs/reference/react#useConnectDialog) directly. Add a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport) or [Session Connector](/docs/learn/session-adapters#session-connector) without replacing your config.
+- **[Verification perimeter](/docs/learn/architecture#verification-perimeter)** — Test a stalled connection with a [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet), auto-approve on Anvil or Hardhat with a [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and check your setup with `cropskit doctor --json`.
+- **[Solid core](/docs/learn/architecture#single-store)** — Keep the header and transaction form in sync with one store. The core deduplicates extensions announced through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser discovery and limits how long a restore can wait.
 
-- **Solid core** (`@cropskit/core`, `@cropskit/react`) — `wagmi` v3 remains the only state store, paired with EIP-native primitives (EIP-6963, EIP-5792, ERC-7677, EIP-7702, ERC-4361), a bounded `Connection Attempt` state machine, an exhaustive [`CropsKitError`](/docs/reference/core/config#CropsKitError) catalog, and zero pre-intent network egress.
-- **Replaceable surface** (`@cropskit/ui`, `cropskit add ui`, [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`PairingTransport`](/docs/reference/core/pairing#PairingTransport), isolated vendor adapters) — styling tokens, shadcn registry source copies, headless hooks, mobile relays, and authentication adapters can be restyled, forked, or swapped independently.
-- **Verification perimeter** (`@cropskit/testing`, five `Hostile Wallets`, `Conformance Suite`, `@cropskit/dev`, `cropskit doctor --json`) — deterministic test harnesses and local-chain tooling verify reconnect safety, cancellation recovery, logout guarantees, and setup hygiene automatically.
-
-Read [Architecture](/docs/learn/architecture) for the full design and package boundaries.
+[Capabilities & SIWE](/docs/learn/capabilities-and-siwe) covers [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) atomic call batches, [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) gas sponsorship, [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) account delegation and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) Sign-In with Ethereum.
 
 ## Quick starts [#start]
 
-Pick your stack. Each quick start ends with a working [`ConnectButton`](/docs/reference/ui#ConnectButton).
+Use `wagmi` 3.x, `viem` 2.x, React 19 or later and TanStack Query 5 or later. Each quick start ends with a working [`ConnectButton`](/docs/reference/ui#ConnectButton).
 
 <Cards>
   <Card title="Next.js" href="/docs/quick-start/nextjs" />
@@ -31,7 +29,7 @@ Pick your stack. Each quick start ends with a working [`ConnectButton`](/docs/re
 ## Documentation map [#sections]
 
 - **Learn** explains the architecture and concepts in dependency order, starting with [Architecture](/docs/learn/architecture).
-- **Guides** walk through one concrete task each, such as [Migrate from RainbowKit](/docs/guides/migrate-from-rainbowkit).
+- **Guides** walk through one concrete task each, including [Compare & Benchmarks](/docs/guides/benchmarks) and [Migrate from RainbowKit](/docs/guides/migrate-from-rainbowkit).
 - **Reference** documents every public export with its TypeScript signature and links back to Learn, starting with [`@cropskit/react`](/docs/reference/react).
 
 ## Agent access [#agents]

@@ -1,43 +1,53 @@
 ---
-title: Bundle & Idle-Network Benchmarks
-description: Standardized gzipped bundle size and idle network request measurements across wallet kits.
+title: Compare & Benchmarks
+description: Compare wallet integration choices, then inspect the JavaScript and outbound requests each kit adds before anyone clicks Connect.
 ---
 
-Compare gzipped bundle delta, dependency footprint, and idle network activity across five wallet-kit setups, measured against an identical baseline app.
+## Capabilities & architecture [#capabilities]
 
-See [Zero pre-intent egress](/docs/learn/architecture#zero-pre-intent-egress) for the architectural constraint behind idle request counts.
+Use these questions to compare [cropskit’s architecture](/docs/learn/architecture) with the integration you’re considering. The measurements below cover specific kit versions.
 
-## Comparison matrix [#numbers]
+<div className="kit-matrix">
+
+| Decision | cropskit | What to check elsewhere |
+| --- | --- | --- |
+| UI ownership | [Drop-in UI](/docs/learn/architecture#replaceable-surface) with `@layer` CSS, shadcn source copies or headless hooks. | Can you change the modal’s markup or only its theme object? |
+| State & config | Your app owns `createConfig`. Every hook reads the [same wagmi store](/docs/learn/architecture#single-store). | Does a second store track the account? Can you supply your own config? |
+| Auth & mobile | [Wallet Sessions](/docs/learn/session-adapters#wallet-session) and [mobile pairing](/docs/learn/pairing-and-mobile) use opt-in packages. Unused SDKs add no peers. | Does adding auth replace browser connectors or include a relay SDK? |
+| Local dev & agents | [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet), [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet), `--json` commands, bundled `AGENTS.md` and [/llms.txt](/llms.txt). | Can CI reproduce a locked or unresponsive Wallet without manual extension prompts? |
+| Ethereum standards | [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) [extension discovery](/docs/learn/wallets-and-discovery#discovery), [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) call batches, [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) gas sponsorship, [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation checks and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) Sign-In with Ethereum. | Are [Capabilities](/docs/learn/capabilities-and-siwe#capability) checked for each account and chain or inferred from wallet names? |
+| License & telemetry | MIT, DCO sign-off and no telemetry. | Do proprietary terms restrict distribution? Can you disable telemetry? |
+
+</div>
+
+## Measured page-load footprint [#numbers]
 
 <Benchmarks />
 
-JS and CSS figures are minified and gzipped deltas over a bare wagmi baseline (**Runs on** specifies the React/wagmi baseline). **JS on load** measures bytes shipped on initial page render; **JS in total** includes lazily loaded chunks such as WalletConnect SDKs; **Packages** counts total installed `node_modules` entries.
-
-All figures are generated directly from `benchmarks/results.json`, which also records pinned dependency versions and every idle network host contacted.
-
 ## Tradeoffs and overhead [#losses]
 
-- `@cropskit/ui` ships a larger static CSS file than RainbowKit; ConnectKit and AppKit report 0.0 kB CSS because their styles are inlined inside JavaScript bundles.
-- Most of `@cropskit/ui`'s initial JS payload comes from Base UI's accessible dialog, focus-trap, and popover primitives.
+`@cropskit/ui` ships more static CSS than RainbowKit. ConnectKit and AppKit ship their styles in JavaScript, so the harness records no separate stylesheet for either kit.
 
-Using `@cropskit/react` without `@cropskit/ui` eliminates both costs—render your own markup directly over [`useConnectDialog`](/docs/reference/react#useConnectDialog).
+Base UI’s dialog, popover and focus management account for much of the initial JavaScript in the UI setup. To use your own components, render the views from [`useConnectDialog`](/docs/reference/react#useConnectDialog) in `@cropskit/react` and omit `@cropskit/ui`.
 
 ## Methodology [#method]
 
-Each kit is wired into an identical minimal Vite application and built for production. Headless Chromium loads the built page and stays idle for 10 seconds while every outbound network request is recorded.
+<details>
+<summary>How the harness measures each setup</summary>
 
-- cropskit packages are packed into tarballs and installed identically to npm consumers.
-- ConnectKit is pinned to React 18 because it does not support React 19.
-- A placeholder WalletConnect project ID is used, so remote relay/config endpoints reject certain requests.
-- Idle request counts can vary by 1–2 requests between runs due to retry timing.
+The harness installs packed cropskit tarballs and builds a minimal Vite production app for each setup. It subtracts a matching React and wagmi build without a kit from the minified, gzipped JS and CSS sizes. ConnectKit uses React 18. Total JS includes lazy chunks, while installed packages count the entire `node_modules` tree before installing Vite.
+
+Headless Chromium opens each page in a fresh profile without wallets or a saved session. The harness records external HTTP requests and WebSockets from navigation through the idle period. A placeholder WalletConnect project ID causes some services to reject requests. Retries and unpinned transitive dependencies can change results between runs.
+
+See [network activity on first load](/docs/learn/architecture#zero-pre-intent-egress) for how restoring a saved session differs.
+
+</details>
 
 ## Reproduce locally [#run]
 
-From the repository root:
+Run the harness from the repository root to update `benchmarks/results.json` with dependency versions, byte counts and requests by host.
 
 ```sh
 pnpm install
 pnpm bench
 ```
-
-This runs the full harness and writes updated measurements to `benchmarks/results.json`.

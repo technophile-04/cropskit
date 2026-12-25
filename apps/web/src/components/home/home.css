@@ -11,6 +11,10 @@
   & > li + li {
     border-block-start: 1px solid var(--color-fd-border);
   }
+  & a,
+  & code {
+    white-space: nowrap;
+  }
   & code {
     color: var(--color-fd-foreground);
     font-size: 0.875em;
@@ -61,5 +65,15 @@
 @media (min-width: 1024px) {
   .adapters {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.bento a,
+.features li a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--color-fd-primary);
+  &:hover {
+    color: var(--color-fd-primary);
   }
 }

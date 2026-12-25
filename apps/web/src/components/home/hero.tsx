@@ -13,7 +13,7 @@ const frameworks: readonly { logo: LogoId; page: string }[] = [
   { logo: "shadcn", page: "quick-start/shadcn" },
 ];
 
-export function Hero(): ReactNode {
+export function Hero({ description }: { description: string }): ReactNode {
   return (
     <section className="grid items-center lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 pt-14 pb-10 sm:px-8 lg:py-24">
@@ -21,7 +21,7 @@ export function Hero(): ReactNode {
           The modern wallet kit for Ethereum.
         </h1>
         <p className="mt-6 max-w-[42ch] text-lg text-fd-muted-foreground text-pretty">
-          Solid wallet invariants, ownable UI, and agent-ready local tooling.
+          {description}
         </p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <Link

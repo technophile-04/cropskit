@@ -9,7 +9,7 @@ import { Site } from "@/components/site";
 
 const pageTitle = "cropskit — The modern wallet kit for Ethereum";
 const pageDescription =
-  "Solid wallet invariants, ownable UI, and agent-ready local tooling. Built directly on wagmi and viem.";
+  "Customizable UI you can own, EIP-native reliability on wagmi and viem, and agent-friendly local tooling.";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   return (
     <Site>
-      <Hero />
+      <Hero description={pageDescription} />
       <Playground />
       <Bento />
       <Features />

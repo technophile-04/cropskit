@@ -1,73 +1,51 @@
-import type { ReactNode } from "react";
 import { Figure } from "./Figure";
 
-const loop = "M80 146V150L109 179H291L320 150V146";
+const loop = "M286 204h58l17-17V63l-17-17H315";
 
-export function DevLoopIllustration(): ReactNode {
+export function DevLoopIllustration() {
   return (
-    <Figure label="Agents follow AGENTS.md and invoke cropskit dev to drive the ephemeral devWallet signer on Anvil or Hardhat.">
-      <path d={loop} stroke="var(--ck-rule)" />
-      <path d={loop} className="ck-flow" pathLength="100" stroke="var(--ck-violet)" />
-      <path d="M320 68H80" stroke="var(--ck-rule)" />
-      <path d="M320 68H80" className="ck-flow" pathLength="100" stroke="var(--ck-violet)" />
-      <path d="M214 62l-6 6 6 6m-10-12-6 6 6 6m-10-12-6 6 6 6" stroke="var(--ck-violet)" />
-      <g textAnchor="middle">
-        <text x="80" y="17" className="ck-caption">
-          LOCAL CHAIN
-        </text>
-        <text x="320" y="17" className="ck-caption">
-          TEMPORARY KEY
-        </text>
-        <text className="ck-caption" x="200" y="50">
-          SIGN
-        </text>
-        <text x="80" y="137">
-          Anvil / Hardhat
-        </text>
-        <text className="ck-mono" x="320" y="137">
-          devWallet
-        </text>
+    <Figure label="The local chain returns JSON. Hostile Wallet tests pass for hung, locked and rejected connections, then the run repeats.">
+      <path className="plot-back" d="M39 35h272l10 10v96H39z" />
+      <path className="plot-panel" d="M33 29h272l10 10v96H33z" />
+      <path stroke="var(--ck-line)" d="M33 62h282" />
+      <path stroke="var(--ck-violet)" strokeWidth="2" d="m49 40 7 6-7 6m12 0h9" />
+      <text x="82" y="51" className="ck-mono">
+        localhost
+      </text>
+      <g fill="var(--ck-rule)">
+        <circle cx="265" cy="46" r="3" />
+        <circle cx="277" cy="46" r="3" />
+        <circle cx="289" cy="46" r="3" />
       </g>
-      {[86, 69, 52].map((y) => (
-        <g
-          key={y}
-          transform={`translate(80 ${y})`}
-          stroke="var(--ck-rule)"
-          className={y === 52 ? "ck-block" : undefined}
-        >
-          <path d="M-40 0V12L0 32 40 12V0" fill="var(--ck-wash)" />
-          <path d="M0 20V32L40 12V0Z" fill="var(--ck-tint)" />
-          <path d="M-40 0 0-20 40 0 0 20Z" fill="var(--ck-paper)" />
-          <path d="M-20 0 0-10 20 0 0 10Z" stroke="var(--ck-violet)" fill="var(--ck-tint)" />
-          <path d="M-33 10l8 4" stroke="var(--ck-green)" strokeWidth="3" />
+      <g className="ck-mono">
+        <text x="48" y="86">
+          cropskit dev status --json
+        </text>
+        <text x="48" y="112" color="var(--ck-green)">
+          {'{ "ok": true, … }'}
+        </text>
+        <path className="plot-caret" d="M219 99v16" stroke="var(--ck-violet)" strokeWidth="7" />
+      </g>
+      <path d={loop} stroke="var(--ck-rule)" />
+      <path d={loop} className="plot-packet" pathLength="100" stroke="var(--ck-violet)" />
+      <path d="m326 40-6 6 6 6M59 135v36l18 18h12" stroke="var(--ck-rule)" />
+      <path className="plot-panel" d="M86 128h192l10 10v91H86z" />
+      <text x="102" y="151" fontWeight="650">
+        Hostile Wallets
+      </text>
+      {["Hung", "Locked", "Rejected"].map((name, i) => (
+        <g key={name} transform={`translate(103 ${174 + i * 21})`}>
+          <text className="ck-mono">{name}</text>
+          <path d="M92-5h45" stroke="var(--ck-line)" strokeDasharray="2 4" />
+          <path
+            className="plot-pass"
+            d="m151-5 5 5 10-12"
+            pathLength="1"
+            stroke="var(--ck-green)"
+            strokeWidth="2.5"
+          />
         </g>
       ))}
-      <g transform="translate(320 68)">
-        <path
-          d="M-39-21 0-42 39-21V21L0 42-39 21Z"
-          fill="var(--ck-tint)"
-          stroke="var(--ck-violet)"
-        />
-        <path
-          d="M-32-17 0-34 32-17V17L0 34-32 17Z"
-          fill="var(--ck-paper)"
-          stroke="var(--ck-rule)"
-          strokeDasharray="3 3"
-        />
-        <g transform="rotate(-42)" stroke="var(--ck-violet)" strokeWidth="2.5">
-          <path d="M-1-4H25V6H19V2H13V6H7V3H-1A11 11 0 1 1-1-4Z" fill="var(--ck-tint)" />
-          <circle cx="-14" r="3" />
-        </g>
-      </g>
-      <path d="M118 159H272L282 169V199H118Z" stroke="var(--ck-violet)" fill="var(--ck-paper)" />
-      <path d="m134 174 6 5-6 5m10 0h8" stroke="var(--ck-violet)" strokeWidth="2" />
-      <text x="164" y="184" className="ck-mono">
-        cropskit dev
-      </text>
-      <path d="M200 199V215" stroke="var(--ck-rule)" />
-      <text x="200" y="232" textAnchor="middle" className="ck-mono" color="var(--ck-muted)">
-        AGENTS.md
-      </text>
     </Figure>
   );
 }
