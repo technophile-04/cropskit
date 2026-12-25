@@ -1,5 +1,5 @@
 import "./choice.css";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 type ChoiceProps<Id extends string> = {
   label: string;
@@ -22,23 +22,24 @@ export function Choice<Id extends string>({
   colorOf,
   onChange,
 }: ChoiceProps<Id>): ReactNode {
+  const name = useId();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `Object.entries` forgets the keys.
   const entries = Object.entries(options) as [Id, { name: string }][];
   return (
     <fieldset className="choice" data-kind={kind} disabled={isDisabled}>
       <legend>{label}</legend>
       <div>
-        {entries.map(([id, { name }]) => (
+        {entries.map(([id, option]) => (
           <label key={id}>
             <input
               type="radio"
-              name={label}
+              name={name}
               value={id}
               checked={id === value}
               onChange={() => onChange(id)}
             />
             {colorOf && <i style={{ backgroundColor: colorOf(id) }} />}
-            <span>{name}</span>
+            <span>{option.name}</span>
           </label>
         ))}
       </div>

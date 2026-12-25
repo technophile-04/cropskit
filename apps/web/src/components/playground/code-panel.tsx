@@ -1,12 +1,13 @@
 import { DynamicCodeBlock } from "fumadocs-ui/components/dynamic-codeblock";
 import { type ReactNode, useState } from "react";
+import { cssOf, type Scheme } from "@/lib/sandbox/themes";
 // The files that the stage runs on, as they are.
 import commandCss from "./styles/command.css?raw";
 // oxlint-disable-next-line import/default -- Vite adds one, with the text of the file.
 import commandSource from "./styles/command.tsx?raw";
 import slopCss from "./styles/slop.css?raw";
 import win95Css from "./styles/win95.css?raw";
-import { cssOf, type Look, type Scheme, type StyleId } from "./themes";
+import { type Look, type StyleId, variablesOf } from "./themes";
 
 type Snippet = { name: string; about: string; lang: string; code: string };
 
@@ -49,7 +50,7 @@ const tokensOf = (look: Look, scheme: Scheme): Snippet[] => [
     name: "CSS tokens",
     about: "Set them in your stylesheet, and every surface follows.",
     lang: "css",
-    code: cssOf(look, scheme),
+    code: cssOf(variablesOf(look, scheme), scheme),
   },
   {
     name: "shadcn registry",

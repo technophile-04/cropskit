@@ -13,6 +13,8 @@ npm install @cropskit/ui @cropskit/react @cropskit/core wagmi viem @tanstack/rea
 
 ## Configure wagmi and mount ConnectButton [#app]
 
+<ExamplePreview demo="quick-start" title="Try the result">
+
 ```tsx title="src/main.tsx"
 import "@cropskit/ui/styles.css";
 import { ConnectButton } from "@cropskit/ui";
@@ -40,6 +42,8 @@ createRoot(root).render(
   </WagmiProvider>,
 );
 ```
+
+</ExamplePreview>
 
 [`ConnectButton`](/docs/reference/ui#ConnectButton) discovers injected browser [Wallets](/docs/learn/wallets-and-discovery#wallet) via EIP-6963 and switches to the account trigger once connected.
 

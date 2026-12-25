@@ -79,6 +79,8 @@ Both `ssr: true` and `reconnectOnMount={false}` are required so cropskit owns bo
 
 Mount [`ConnectButton`](/docs/reference/ui#ConnectButton) inside any route or layout component:
 
+<ExamplePreview demo="quick-start" title="Try the result">
+
 ```tsx title="src/header.tsx"
 import { ConnectButton } from "@cropskit/ui";
 
@@ -90,6 +92,8 @@ export function Header() {
   );
 }
 ```
+
+</ExamplePreview>
 
 [`ConnectButton`](/docs/reference/ui#ConnectButton) discovers injected browser [Wallets](/docs/learn/wallets-and-discovery#wallet) via EIP-6963 and switches to the account trigger once connected.
 

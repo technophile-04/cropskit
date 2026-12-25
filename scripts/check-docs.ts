@@ -38,23 +38,37 @@ const readJson = <T>(path: string, fallback: T): T =>
 const OTHER_LANGUAGES = new Set(["sh", "npm", "json", "text", "css", "html", "diff"]);
 
 const checkLanguages = (pages: readonly Page[]): string[] =>
-  pages.flatMap(({ file, blocks }) =>
+  pages.flatMap(({ blocks }) =>
     blocks
       .filter((block) => !isExample(block) && !OTHER_LANGUAGES.has(block.language))
       .map(
-        ({ language, line }) =>
+        ({ language, file, line }) =>
           `${file}:${line} "${language}" is not checked. Use ts or tsx, or one of ${[...OTHER_LANGUAGES].join(", ")}`,
       ),
   );
 
 /** What `apps/web/src/components/mdx.tsx` gives to a page. The build renders nothing for others. */
-const COMPONENTS = new Set(["Aside", "Benchmarks", "Callout", "Card", "Cards", "Tab", "Tabs"]);
+const COMPONENTS = new Set([
+  "Aside",
+  "Benchmarks",
+  "Callout",
+  "Card",
+  "Cards",
+  "ExamplePreview",
+  "Tab",
+  "Tabs",
+]);
 
 const checkComponents = (pages: readonly Page[]): string[] =>
   pages.flatMap(({ file, components }) =>
     components
       .filter(({ name }) => !COMPONENTS.has(name))
       .map(({ name, line }) => `${file}:${line} <${name}> is not a component of the site`),
+  );
+
+const checkIncludes = (pages: readonly Page[]): string[] =>
+  pages.flatMap(({ file, missing }) =>
+    missing.map(({ path, line }) => `${file}:${line} includes ${path}, which does not exist`),
   );
 
 function check(pages: readonly Page[]): Record<string, string[]> {
@@ -67,6 +81,7 @@ function check(pages: readonly Page[]): Record<string, string[]> {
     examples: [
       ...checkLanguages(pages),
       ...checkComponents(pages),
+      ...checkIncludes(pages),
       ...checkExamples(root, workDir, pages, specifiersOf(exported)),
     ],
     coverage: [...checkCoverage(pages, exported), ...checkVocabularies(root, pages, sources)],

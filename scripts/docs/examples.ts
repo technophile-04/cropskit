@@ -104,7 +104,7 @@ function signatureSource(
   block: CodeBlock,
   specifiers: ReadonlyMap<string, string>,
 ): Source | undefined {
-  const { entry = "", code, line } = block;
+  const { entry = "", code, file, line } = block;
   const compared = comparisons(code, entry);
   if (!compared) return undefined;
   const head = [
@@ -118,7 +118,7 @@ function signatureSource(
     (pair, index) => `export const same${index}: ${relation}<${pair}> = true;`,
   );
   const text = [...head, code, "}", ...checks].join("\n");
-  return { text, file: page.file, line, offset: head.length, length: lineCount(code), entry };
+  return { text, file, line, offset: head.length, length: lineCount(code), entry };
 }
 
 /** What the examples compile with, on top of `tsconfig.base.json`. */
@@ -175,10 +175,9 @@ export function checkExamples(
   const problems: string[] = [];
   const sources = new Map<string, Source>();
   for (const page of pages) {
-    const { file } = page;
     const dir = join("examples", page.url.slice(1));
     for (const [index, block] of page.blocks.filter(isExample).entries()) {
-      const { code, line } = block;
+      const { code, file, line } = block;
       if (isSignature(block)) {
         const source = signatureSource(page, block, specifiers);
         if (source) sources.set(join(dir, `signature-${index}.ts`), source);

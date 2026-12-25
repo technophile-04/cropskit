@@ -1,7 +1,7 @@
 /** Reads the docs site's pages into what the checks need: headings, links, code and mentions. */
-import { globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Heading as HeadingNode, Link, PhrasingContent, Root } from "mdast";
+import { existsSync, globSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { Heading as HeadingNode, Link, Nodes, Root } from "mdast";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 import remarkMdx from "remark-mdx";
@@ -19,6 +19,8 @@ export type CodeBlock = {
   language: string;
   meta: string;
   code: string;
+  /** Relative to the root of the repo. The page, unless it includes the code from elsewhere. */
+  file: string;
   /** The line of its first line of code. */
   line: number;
   /** The entry it is part of. */
@@ -53,6 +55,8 @@ export type Page = {
   mentions: Mention[];
   /** The React components that it renders. */
   components: { name: string; line: number }[];
+  /** The files that it includes, but that do not exist. */
+  missing: { path: string; line: number }[];
 };
 
 export const CONTENT = "apps/web/content/docs";
@@ -61,10 +65,19 @@ const processor = unified().use(remarkParse).use(remarkFrontmatter).use(remarkGf
 
 export const parsePage = (source: string): Root => processor.parse(source);
 
-const textOf = (nodes: readonly PhrasingContent[]): string =>
+const textOf = (nodes: readonly Nodes[]): string =>
   nodes
     .map((node) => ("value" in node ? node.value : "children" in node ? textOf(node.children) : ""))
     .join("");
+
+/** The value of an attribute that is a plain string. */
+function attributeOf(node: Nodes, name: string): string | undefined {
+  if (!("attributes" in node)) return undefined;
+  for (const attribute of node.attributes)
+    if (attribute.type === "mdxJsxAttribute" && attribute.name === name)
+      if (typeof attribute.value === "string") return attribute.value;
+  return undefined;
+}
 
 /** Fumadocs reads a trailing `[#id]` as the anchor. */
 function readHeading(node: HeadingNode): Heading {
@@ -88,9 +101,27 @@ function readPage(root: string, path: string): Page {
     links: [],
     mentions: [],
     components: [],
+    missing: [],
   };
 
   let entry: { name: string; depth: number } | undefined;
+  /** `<include lang="tsx">../file.tsx</include>`, which Fumadocs turns into a code block. */
+  const include = (node: Nodes, line: number): void => {
+    const link = "children" in node ? textOf(node.children).trim() : "";
+    const target = join(dirname(file), link);
+    if (!existsSync(join(root, target))) {
+      page.missing.push({ path: link, line });
+      return;
+    }
+    page.blocks.push({
+      language: attributeOf(node, "lang") ?? "",
+      meta: attributeOf(node, "meta") ?? "",
+      code: readFileSync(join(root, target), "utf8").trimEnd(),
+      file: target,
+      line: 1,
+      entry: entry?.name,
+    });
+  };
   const tree = parsePage(source);
   visitParents(tree, (node, parents) => {
     const line = node.position?.start.line ?? 0;
@@ -116,6 +147,7 @@ function readPage(root: string, path: string): Page {
           language: node.lang ?? "",
           meta: node.meta ?? "",
           code: node.value,
+          file,
           line: line + 1,
           entry: entry?.name,
         });
@@ -124,14 +156,17 @@ function readPage(root: string, path: string): Page {
         page.links.push({ href: node.url, line, entry: entry?.name });
         return undefined;
       case "mdxJsxFlowElement":
-      case "mdxJsxTextElement":
+      case "mdxJsxTextElement": {
+        if (node.name === "include") {
+          include(node, line);
+          return SKIP;
+        }
         if (node.name !== null && /^[A-Z]/.test(node.name))
           page.components.push({ name: node.name, line });
-        for (const attribute of node.attributes)
-          if (attribute.type === "mdxJsxAttribute" && attribute.name === "href")
-            if (typeof attribute.value === "string")
-              page.links.push({ href: attribute.value, line, entry: entry?.name });
+        const href = attributeOf(node, "href");
+        if (href !== undefined) page.links.push({ href, line, entry: entry?.name });
         return undefined;
+      }
       case "inlineCode":
         page.mentions.push({
           text: node.value,

@@ -1,6 +1,7 @@
 import type { Locator, Page } from "playwright";
 import { describe, test } from "vite-plus/test";
-import { type Scheme, STYLES } from "../../apps/web/src/components/playground/themes.ts";
+import { STYLES } from "../../apps/web/src/components/playground/themes.ts";
+import type { Scheme } from "../../apps/web/src/lib/sandbox/themes.ts";
 import { auditOf, visit } from "./site.ts";
 
 const EXTENSION = { name: "Fern", rdns: "org.example.fern", allFrames: true };

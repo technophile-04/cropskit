@@ -74,6 +74,8 @@ Create a `projectId` at `https://dashboard.reown.com` and allowlist every origin
 
 Once the relay emits a pairing URI on a pending [Connection Attempt](/docs/learn/connection-flow#connection-attempt), desktop users need a scannable QR code. [`encodeQr`](/docs/reference/core/pairing#encodeQr) and [`renderQrSvg`](/docs/reference/core/pairing#renderQrSvg) encode and render the matrix with no external QR dependency:
 
+<ExamplePreview demo="pairing" title="Pair with a phone">
+
 ```tsx
 import { encodeQr, renderQrSvg } from "@cropskit/core/pairing";
 
@@ -82,6 +84,8 @@ export function PairingCode({ uri }: { uri: string }) {
   return <img src={image} alt="Scan this code with your phone" />;
 }
 ```
+
+</ExamplePreview>
 
 The SVG stays dark-on-light even in dark mode because many mobile camera scanners fail to decode inverted QR codes. [`<ConnectButton />`](/docs/reference/ui#ConnectButton) renders this code automatically.
 

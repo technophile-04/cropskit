@@ -3,10 +3,10 @@ import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
+import { useSlot } from "@/lib/sandbox/use-slot";
 import { MODAL } from "./on-stage";
 import type { StateId } from "./state-ids";
 import { CommandPalette } from "./styles/command";
-import { useSlot } from "./use-slot";
 
 type PreviewProps = {
   /** The state that the visitor asked for. */
