@@ -9,6 +9,7 @@ import {
   useDisconnectWallet,
   useWallet,
   useWallets,
+  type WalletOption,
 } from "@cropskit/react";
 import {
   type KeyboardEvent,
@@ -91,15 +92,12 @@ function useNetwork(current: number | undefined, account: string | undefined) {
   };
 }
 
-/** What to say, and what can be done, for wherever the user is. */
-function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen {
-  const { address, name, chain } = useHolder();
-  const wallets = useWallets();
-  const chains = useChains();
-  const network = useNetwork(chain?.id, address);
-  const disconnect = useDisconnectWallet();
+type Copy = (label: string, text: string) => Command;
+
+/** Makes commands that copy, and say so. */
+function useCopy(): Copy {
   const [copied, setCopied] = useState<{ text: string; hint: string }>();
-  const copy = (label: string, text: string): Command => ({
+  return (label, text) => ({
     label,
     hint: copied?.text === text ? copied.hint : undefined,
     run: () =>
@@ -108,33 +106,47 @@ function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen
         () => setCopied({ text, hint: "Couldn’t copy" }),
       ),
   });
+}
 
-  if (address && !isOpen) {
-    // A wallet that gets a second request while it shows the first stacks its prompts.
-    if (network.isWaiting)
-      return {
-        view: "account",
-        place: "switching",
-        status: "Confirm the network in your wallet…",
-        commands: [{ label: "Stop waiting", run: network.cancel }],
-      };
-    const { failure } = network;
-    const others = chains.filter(({ id }) => id !== chain?.id);
-    const where = chain?.name ?? "an unsupported network";
+/** For whoever is connected. */
+function useAccountScreen(copy: Copy): Screen | undefined {
+  const { address, name, chain } = useHolder();
+  const chains = useChains();
+  const network = useNetwork(chain?.id, address);
+  const disconnect = useDisconnectWallet();
+  if (!address) return undefined;
+  // A wallet that gets a second request while it shows the first stacks its prompts.
+  if (network.isWaiting)
     return {
       view: "account",
-      place: `account on ${where}`,
-      status: failure ? `Still on ${where}. ${explain(failure)}` : `${name} on ${where}`,
-      commands: [
-        ...others.map(({ id, name: to }) => ({
-          label: `Switch to ${to}`,
-          run: () => network.switchTo(id),
-        })),
-        copy("Copy address", address),
-        { label: "Disconnect", run: disconnect },
-      ],
+      place: "switching",
+      status: "Confirm the network in your wallet…",
+      commands: [{ label: "Stop waiting", run: network.cancel }],
     };
-  }
+  const { failure } = network;
+  const others = chains.filter(({ id }) => id !== chain?.id);
+  const where = chain?.name ?? "an unsupported network";
+  return {
+    view: "account",
+    place: `account on ${where}`,
+    status: failure ? `Still on ${where}. ${explain(failure)}` : `${name} on ${where}`,
+    commands: [
+      ...others.map(({ id, name: to }) => ({
+        label: `Switch to ${to}`,
+        run: () => network.switchTo(id),
+      })),
+      copy("Copy address", address),
+      { label: "Disconnect", run: disconnect },
+    ],
+  };
+}
+
+/** For whoever is on the way to a wallet. */
+function connectScreen(
+  { view, choose, retry, back }: ConnectDialog,
+  wallets: readonly WalletOption[],
+  copy: Copy,
+): Screen {
   const goBack = { label: "Choose another wallet", run: back };
   switch (view.name) {
     case "pending": {
@@ -177,6 +189,14 @@ function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen
         })),
       };
   }
+}
+
+/** What to say, and what can be done, for wherever the user is. */
+function useScreen(dialog: ConnectDialog): Screen {
+  const wallets = useWallets();
+  const copy = useCopy();
+  const account = useAccountScreen(copy);
+  return account && !dialog.isOpen ? account : connectScreen(dialog, wallets, copy);
 }
 
 type PaletteProps = { dialog: ConnectDialog; onClose: () => void };

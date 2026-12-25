@@ -49,6 +49,10 @@
     color: #ffffff;
     font-weight: 700;
   }
+  /* It only has to clip while it folds, and would cut the glow of its button off. */
+  & [data-slot="network-switcher"]:not([data-notice="folding"]) > * {
+    overflow: visible;
+  }
   & [data-slot="connect-button"][data-state="disconnected"] [data-slot="label"]::before {
     content: "✨";
     margin-inline-end: 0.375em;
