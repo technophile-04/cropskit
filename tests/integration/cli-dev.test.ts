@@ -1,4 +1,5 @@
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
+import { FUND_SAMPLE } from "../../apps/web/src/components/illustrations/fund-sample.ts";
 import { run, runJson } from "../../packages/cli/test/run.ts";
 import {
   ACCOUNTS,
@@ -58,6 +59,18 @@ describe("cropskit dev", () => {
       address: STRANGER,
       balance: "10.000000000000000001",
     });
+  });
+
+  test("fund answers with everything that the homepage shows of it", async () => {
+    const { url } = await standIn("anvil");
+    const { json } = await runJson(["dev", "fund", "--rpc", url, "--address", STRANGER]);
+    /** Such as `node` and `node.kind`. */
+    const keysOf = (value: object): string[] =>
+      Object.entries(value).flatMap(([key, inner]) => [
+        key,
+        ...(typeof inner === "object" ? keysOf(inner).map((name) => `${key}.${name}`) : []),
+      ]);
+    expect(keysOf(json)).toEqual(expect.arrayContaining(keysOf(FUND_SAMPLE)));
   });
 
   test("impersonate lets the node send for an account, until reset --address", async () => {

@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Glyph } from "@/components/brand/glyph";
-import { Logo, type LogoId } from "@/components/brand/logos";
+import type { LogoId } from "@/components/brand/logo-paths";
+import { Logo } from "@/components/brand/logos";
 
 type Feature = {
   glyph: ComponentProps<typeof Glyph>["name"];

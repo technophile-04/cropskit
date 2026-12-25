@@ -520,6 +520,21 @@ describe.concurrent("the playground", () => {
     await demo.getByText("Signed").waitFor();
   });
 
+  test("survives a change of theme while the demo is between two pages", async ({
+    onTestFinished,
+  }) => {
+    const { page, press } = await openLab(onTestFinished);
+    // What a browser may return in the middle of a navigation: a document without an element.
+    await page.evaluate(() =>
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+        get: () => new Document(),
+      }),
+    );
+    await press("Dark");
+    await page.locator("html.dark").waitFor();
+    expect(await page.getByRole("heading", { level: 1 }).count()).toBe(1);
+  });
+
   test("restyles a running demo without touching its draft", async ({
     expect: check,
     onTestFinished,
