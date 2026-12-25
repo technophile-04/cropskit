@@ -1,24 +1,42 @@
 import { resolve } from "node:path";
-import { chromium } from "playwright";
-import { expect, test } from "vite-plus/test";
+import { type Browser, chromium } from "playwright";
+import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import { serve } from "../tarball/browser.ts";
+
+const cleanUps: (() => void | Promise<void>)[] = [];
+let browser: Browser;
+let url: string;
+
+beforeAll(async () => {
+  url = await serve(
+    resolve(import.meta.dirname, "../../apps/web"),
+    ["vite", "dev", "--strictPort", "--bypass-lock"],
+    (cleanUp) => cleanUps.push(cleanUp),
+  );
+  browser = await chromium.launch();
+  cleanUps.push(() => browser.close());
+}, 60_000);
+afterAll(async () => {
+  await Promise.all(cleanUps.map(async (cleanUp) => cleanUp()));
+});
+
+test("the homepage does not rely on a term that only the glossary explains", async ({
+  onTestFinished,
+}) => {
+  const page = await browser.newPage();
+  onTestFinished(() => page.close());
+  await page.goto(url);
+  expect(await page.locator("body").innerText()).not.toMatch(/Hostile Wallet/i);
+});
 
 test("the homepage previews each feature, remembers the picker style and respects motion preferences", async ({
   onTestFinished,
 }) => {
-  const url = await serve(
-    resolve(import.meta.dirname, "../../apps/web"),
-    ["vite", "dev", "--strictPort", "--bypass-lock"],
-    onTestFinished,
-  );
-  const browser = await chromium.launch();
-  onTestFinished(() => browser.close());
   const page = await browser.newPage();
+  onTestFinished(() => page.close());
   page.setDefaultTimeout(10_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(url);
-  // The homepage speaks to people who have yet to read the glossary.
-  expect(await page.locator("body").textContent()).not.toMatch(/Hostile Wallet/i);
   const hero = page.locator(".ck-crop");
   const button = (name: string) => hero.getByRole("button", { name, exact: true });
   // The server renders the default preview before the browser applies its motion preference.

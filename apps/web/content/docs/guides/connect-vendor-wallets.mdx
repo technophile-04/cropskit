@@ -165,7 +165,7 @@ export function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-- Restrict login methods via `connect: { wallets: [inAppWallet()] }`; browser extensions already appear via EIP-6963 discovery.
+- Restrict login methods via `connect: { wallets: [inAppWallet()] }`; browser extensions already appear via [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 - Omit thirdweb's `<AutoConnect>` component, because `thirdweb.Provider` renders it automatically with matching options.
 - Note that thirdweb's SDK reports connections to `c.thirdweb.com`; disclose this in your privacy policy.
 
@@ -218,7 +218,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
 - Import `@getpara/react-sdk/styles.css` once at your app entry point for Para's modal styling.
 - Enable EVM wallets for your API key in the Para developer portal.
-- Omit `externalWalletConfig`, because browser extensions already appear via EIP-6963 discovery.
+- Omit `externalWalletConfig`, because browser extensions already appear via [EIP-6963 Discovery](/docs/learn/wallets-and-discovery#discovery).
 
 See [`paraAdapter`](/docs/reference/para#paraAdapter) for all options.
 

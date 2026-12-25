@@ -229,9 +229,9 @@ describe("coverage", () => {
 describe("commands", () => {
   const cli = {
     "packages/cli/src/bin.ts":
-      'console.log("cropskit doctor\\ncropskit dev fund --address <address>\\n  --json");',
+      'console.log("cropskit doctor\\ncropskit add <kit|ui> [--dry-run]\\ncropskit dev fund --address <address>\\n  --json");',
     [page("reference/cli")]:
-      "---\ntitle: CLI\n---\n\n`cropskit doctor`, `cropskit dev fund --address <address> --json`\n",
+      "---\ntitle: CLI\n---\n\n`cropskit doctor`, `cropskit add <kit|ui> --dry-run`, `cropskit dev fund --address <address> --json`\n",
     "apps/web/docs-urls.json": JSON.stringify({ ...URLS, "/docs/reference/cli": [] }),
   };
   const illustration = (jsx: string): Record<string, string> => ({
@@ -240,20 +240,57 @@ describe("commands", () => {
   });
 
   test("accepts what the CLI has, whatever the markup around it", () => {
-    const jsx = `<><b title="cropskit doctor">cropskit doctor</b> --quiet
-      <i>$ </i>cropskit dev fund --address 0xd8dA…6045 --json <code>cropskit dev</code></>`;
+    const jsx = `<><code title="cropskit doctor">cropskit doctor</code> --quiet
+      <i>$ </i>cropskit dev fund --address 0xd8dA…6045 --json <code>cropskit dev</code>
+      <p>cropskit groups wallets. Then cropskit dev, or <code>cropskit add {"<kit|ui>"} --dry-run</code></p>
+      <i>$ </i>cropskit dev {name} {/* cropskit doctro --json */}</>`;
     expect(run(site(illustration(jsx))).output).toContain("✓ coverage");
   });
 
   test.each([
     ["a command", "<text>cropskit dev --json</text>", "`dev --json`"],
     ["a flag", "<text>cropskit doctor --quiet</text>", "`--quiet`"],
+    ["a misspelled command", "<text>cropskit doctro --json</text>", "`doctro`"],
+    ["a command without flags", "<p>Run <code>cropskit wallets</code></p>", "`wallets`"],
+    ["a command after a prompt", "<text><tspan>$ </tspan>cropskit wallets</text>", "`wallets`"],
+    ["a flag in an element", "<text>cropskit doctor <tspan>--quiet</tspan></text>", "`--quiet`"],
+    ["a flag after a placeholder", "<p>cropskit add {'<kit|ui>'} --quiet</p>", "`--quiet`"],
+    ["a flag after an entity", "<p>cropskit add &lt;kit&gt; --quiet</p>", "`--quiet`"],
+    ["a flag on the next line", "<p>\n  cropskit doctor\n  --quiet\n</p>", "`--quiet`"],
   ])("reports %s that an illustration made up", (_, jsx, name) => {
     const { status, output } = run(site(illustration(jsx)));
     expect(output).toContain(
       `apps/web/src/components/terminal.tsx mentions ${name}, which does not exist`,
     );
     expect(output).toContain("✗ coverage");
+    expect(status).toBe(1);
+  });
+});
+
+describe("commands outside of components", () => {
+  const cli = {
+    "packages/cli/src/bin.ts": 'console.log("cropskit doctor\\ncropskit add <kit|ui>");',
+    [page("reference/cli")]: "---\ntitle: CLI\n---\n\n`cropskit doctor`, `cropskit add <kit|ui>`\n",
+    "apps/web/docs-urls.json": JSON.stringify({ ...URLS, "/docs/reference/cli": [] }),
+  };
+
+  test.each<[string, string, string, string]>([
+    [
+      "a data module",
+      "apps/web/src/lib/sample.ts",
+      'export const SAMPLE = { command: "npx @cropskit/cli wallets" };\n',
+      "`wallets`",
+    ],
+    ["a page", page("guides/greet"), `${GUIDE}\nRun \`cropskit doctro\`.\n`, "`doctro`"],
+    [
+      "a page's code block",
+      page("guides/greet"),
+      `${GUIDE}\n\`\`\`sh\nnpx cropskit add <kit|ui> --quiet\n\`\`\`\n`,
+      "`--quiet`",
+    ],
+  ])("reports one that %s made up", (_, path, text, name) => {
+    const { status, output } = run(site({ ...cli, [path]: text }));
+    expect(output).toContain(`${path} mentions ${name}, which does not exist`);
     expect(status).toBe(1);
   });
 });
@@ -311,6 +348,20 @@ describe("prose", () => {
       { "apps/web/src/routes/index.tsx": "export const Home = () => (\n  <p>Hi — you</p>\n);\n" },
       "apps/web/src/routes/index.tsx:2",
     ],
+    ["an entity", guide("Wave first &mdash; then greet."), `${page("guides/greet")}:7`],
+    [
+      "an entity in the site's source",
+      { "apps/web/src/routes/index.tsx": "export const Home = () => <p>Hi &mdash; you</p>;\n" },
+      "apps/web/src/routes/index.tsx:1",
+    ],
+    [
+      "an attribute or string",
+      {
+        "apps/web/src/lib/text.ts": 'export const TITLE =\n  "Hi — you";\n',
+        "apps/web/src/routes/index.tsx": 'export const Home = () => <p title="Hi — you" />;\n',
+      },
+      "apps/web/src/lib/text.ts:2",
+    ],
   ])("reports an em dash in %s", (_, changes, place) => {
     const { status, output } = run(site(changes));
     expect(output).toContain(`${place} has an em dash`);
@@ -319,8 +370,37 @@ describe("prose", () => {
   });
 
   test("lets code have one, and a table cell that is empty", () => {
-    const text = "Write `a — b`.\n\n```text\na — b\n```\n\n| a | b |\n| - | - |\n| — | `—` |\n";
-    const changes = { ...guide(text), "README.md": text };
+    const text = `Write \`a — b\` or <code>a — b</code>. \`&mdash;\` is \`<code>\` too.
+
+\`\`\`text
+a — b
+\`\`\`
+
+| a | b |
+| - | - |
+| — | \`—\` |
+| &mdash; | b |
+
+<table><tbody><tr><td>—</td></tr></tbody></table>
+`;
+    const source = `// Not shown — at all.
+const DASH = /—/;
+export const Row = ({ name }: { name?: string }) => (
+  <tr title={name?.replace(DASH, "-")}>
+    {/* Nor is this — ever. */}
+    <td>—</td>
+    <td>{name ?? "—"}</td>
+    <td>
+      <code>a — b</code>
+    </td>
+  </tr>
+);
+`;
+    const changes = {
+      ...guide(text),
+      "README.md": `<!-- Not shown — at all. -->\n\n${text}`,
+      "apps/web/src/components/row.tsx": source,
+    };
     expect(run(site(changes))).toMatchObject({
       status: 0,
       output: expect.stringContaining("✓ prose"),

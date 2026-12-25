@@ -20,7 +20,10 @@ type Report = { ok: boolean; projects: { diagnostics: Diagnostic[] }[] };
 const doctor = resolve(import.meta.dirname, "../node_modules/.bin/react-doctor");
 const flags = ["--json", "--yes", "--blocking", "warning", "--no-telemetry", "--no-supply-chain"];
 
-/** React Doctor also reads what a local build left behind, where CI has nothing. */
+/**
+ * React Doctor also reads what a local build left behind, where CI has nothing. Delete this once it
+ * skips the files that Git ignores.
+ */
 const isBuilt = ({ filePath }: Diagnostic): boolean =>
   /^(?:dist|\.output|\.vercel)\//.test(filePath);
 

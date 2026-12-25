@@ -10,20 +10,27 @@ const PAGE = `<!DOCTYPE html><html><body><p>Hi</p><script type="module" async=""
 
 type Options = {
   env?: Record<string, string>;
-  /** The anchors on record. */
-  urls?: Record<string, string[]>;
+  /** The anchors on record, or `null` if there is no record. */
+  urls?: Record<string, string[]> | null;
+  /** The headings in the source of each page. */
+  source?: string;
 };
 
+const pageWith = (headings: string): string => PAGE.replace("<p>Hi</p>", headings);
+
 /** Checks a site whose build wrote these docs pages, or for `undefined` left one out. */
-function check(pages: Record<string, string | undefined>, { env = {}, urls = {} }: Options = {}) {
+function check(
+  pages: Record<string, string | undefined>,
+  { env = {}, urls = {}, source = "" }: Options = {},
+) {
   const output = env["VERCEL"] ? "apps/web/.vercel/output/static" : "apps/web/.output/public";
-  const files = {
-    "apps/web/docs-urls.json": JSON.stringify(urls),
+  const files: Record<string, string> = {
+    ...(urls && { "apps/web/docs-urls.json": JSON.stringify(urls) }),
     [`${output}/assets/index.js`]: "",
     [`${output}/index.html`]: PAGE,
   };
   for (const [name, html] of Object.entries(pages)) {
-    files[`apps/web/content/docs/learn/${name}.mdx`] = `---\ntitle: ${name}\n---\n`;
+    files[`apps/web/content/docs/learn/${name}.mdx`] = `---\ntitle: ${name}\n---\n\n${source}`;
     if (html !== undefined) files[`${output}/docs/learn/${name}/index.html`] = html;
   }
   const { status, stdout, stderr } = spawnSync(process.execPath, [script, scratchDir(files)], {
@@ -64,12 +71,37 @@ test("fails for a heading whose anchor is not on record, wherever the build got 
   const headings = `<h2 class="a" id="greeting">Greeting</h2>
 <h3 id="toc-title">On this page</h3><h3 id="_R_2ckqqj6H1_">Size</h3><h2
  id="from-a-component">More</h2><p id="note">Not a heading</p><h2>No anchor</h2>`;
-  const page = PAGE.replace("<p>Hi</p>", headings);
+  const page = pageWith(headings);
   const urls = { "/docs/learn/hello": ["greeting"], "/docs/learn/other": ["from-a-component"] };
   expect(check({ hello: page, other: PAGE }, { urls })).toEqual({
     status: 1,
     lines: [
       "✗ /docs/learn/hello renders a heading #from-a-component that is not in apps/web/docs-urls.json. Write it in the page, or drop its id",
+    ],
+  });
+});
+
+test("fails without a record of the anchors", () => {
+  expect(check({ greeting: PAGE }, { urls: null })).toEqual({
+    status: 1,
+    lines: ["✗ apps/web/docs-urls.json is missing. Restore it, or run `pnpm docs:urls`"],
+  });
+});
+
+test("fails for a heading that a page renders twice, or not at all", () => {
+  const urls = { "/docs/learn/hello": ["greeting", "waving", "gone"] };
+  const source = "## Greeting [#greeting]\n\n## Waving [#waving]\n";
+  const both = pageWith('<h2 id="greeting">Greeting</h2><h2 id="waving">Waving</h2>');
+  // An anchor that is only on record has moved, and `check:docs` asks for its redirect.
+  expect(check({ hello: both }, { urls, source }).status).toBe(0);
+  const twice = pageWith(
+    '<h2 id="greeting">Greeting</h2><!-- <h2 id="waving">Waving</h2> --><h3 id="greeting">Hi</h3>',
+  );
+  expect(check({ hello: twice }, { urls, source })).toEqual({
+    status: 1,
+    lines: [
+      "✗ /docs/learn/hello renders more than one heading #greeting",
+      "✗ /docs/learn/hello does not render its heading #waving",
     ],
   });
 });

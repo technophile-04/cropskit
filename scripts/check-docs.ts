@@ -23,6 +23,7 @@ import {
 } from "./docs/links.ts";
 import { checkProse } from "./docs/prose.ts";
 import { type Page, readPages, urlsOf } from "./docs/site.ts";
+import { readSource } from "./docs/source.ts";
 
 const flags = process.argv.slice(2).filter((argument) => argument.startsWith("--"));
 const [given = "."] = process.argv.slice(2).filter((argument) => !argument.startsWith("--"));
@@ -61,13 +62,14 @@ function check(pages: readonly Page[]): Record<string, string[]> {
   mkdirSync(workDir, { recursive: true });
   const exported = publicExports(root, workDir);
   const urls = urlsOf(pages);
+  const sources = readSource(root);
   return {
     examples: [
       ...checkLanguages(pages),
       ...checkComponents(pages),
       ...checkExamples(root, workDir, pages, specifiersOf(exported)),
     ],
-    coverage: [...checkCoverage(pages, exported), ...checkVocabularies(root, pages)],
+    coverage: [...checkCoverage(pages, exported), ...checkVocabularies(root, pages, sources)],
     "cross-links": checkCrossLinks(pages),
     links: checkLinks(pages, urls),
     redirects: checkUrls(
@@ -75,7 +77,7 @@ function check(pages: readonly Page[]): Record<string, string[]> {
       urls,
       readJson<Redirects>(redirectsFile, {}),
     ),
-    prose: checkProse(root, pages),
+    prose: checkProse(root, pages, sources),
   };
 }
 

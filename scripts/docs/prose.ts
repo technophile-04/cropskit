@@ -1,5 +1,5 @@
 /** The checks on wording that need no judgement. The rest is in `perfect-docs/style.md`. */
-import { existsSync, globSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Root } from "mdast";
 import remarkGfm from "remark-gfm";
@@ -7,45 +7,68 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { SKIP, visitParents } from "unist-util-visit-parents";
 import { type Page, parsePage } from "./site.ts";
-
-type Text = Pick<Page, "file" | "source">;
+import { CODE_ELEMENTS, type SourceFile } from "./source.ts";
 
 const markdown = unified().use(remarkParse).use(remarkGfm);
 
-const DASH = "—";
+/** The character, and each way to write it in HTML or in a string. */
+const DASH = "(?:—|&(?:mdash|#0*8212|#x0*2014);|\\\\u\\{?2014\\}?)";
+const hasDash = (text: string): boolean => new RegExp(DASH, "i").test(text);
+/** An empty cell shows a lone dash, in Markdown between pipes and in JavaScript as a string. */
+const isEmptyCell = (text: string): boolean =>
+  new RegExp(`^[|\\s]*${DASH}[|\\s]*$`, "i").test(text);
 
-/** The same text with as many spaces where code is, and where a table cell holds nothing but a dash. */
-function withoutCode(source: string, tree: Root): string {
+const names = [...CODE_ELEMENTS].join("|");
+const NOT_PROSE = [
+  // Comments, in HTML and in MDX.
+  /<!--[\s\S]*?-->|\{\s*\/\*[\s\S]*?\*\/\s*\}/g,
+  new RegExp(`<(${names})\\b[^>]*>[\\s\\S]*?</\\1>`, "g"),
+  new RegExp(`<(t[dh])\\b[^>]*>\\s*${DASH}\\s*</\\1>`, "gi"),
+];
+
+/** As many spaces, on as many lines. */
+const blank = (text: string): string => text.replaceAll(/[^\n]/g, " ");
+
+/** The same text with spaces where code, comments and empty table cells are. */
+function proseOf(source: string, tree: Root): string {
   let text = source;
+  // Code first: what looks like a tag or a comment in there is none.
   visitParents(tree, ["code", "inlineCode", "tableCell"], (node) => {
     const [start, end] = [node.position?.start.offset ?? 0, node.position?.end.offset ?? 0];
     const inner = source.slice(start, end);
-    if (node.type === "tableCell" && inner.replaceAll(/[|\s]/g, "") !== DASH) return undefined;
-    text = text.slice(0, start) + inner.replaceAll(DASH, " ") + text.slice(end);
+    if (node.type === "tableCell" && !isEmptyCell(inner)) return undefined;
+    text = text.slice(0, start) + blank(inner) + text.slice(end);
     return SKIP;
   });
-  return text;
+  return NOT_PROSE.reduce((rest, pattern) => rest.replaceAll(pattern, blank), text);
 }
 
-const dashesIn = ({ file, source }: Text): string[] =>
-  source
-    .split("\n")
-    .flatMap((line, index) =>
-      line.includes(DASH)
-        ? [`${file}:${index + 1} has an em dash. Use a comma, a period or parentheses`]
-        : [],
-    );
+type Line = { file: string; line: number; text: string };
+
+const linesOf = (file: string, text: string, first = 1): Line[] =>
+  text.split("\n").map((line, index) => ({ file, line: first + index, text: line }));
 
 /** No em dash in what the site and the README say. */
-export function checkProse(root: string, pages: readonly Page[]): string[] {
-  const read = (file: string): Text => ({ file, source: readFileSync(join(root, file), "utf8") });
-  const readme = existsSync(join(root, "README.md")) ? [read("README.md")] : [];
-  return [
-    ...pages.map(({ file, source }) => ({ file, source: withoutCode(source, parsePage(source)) })),
-    ...readme.map(({ file, source }) => ({
-      file,
-      source: withoutCode(source, markdown.parse(source)),
-    })),
-    ...globSync("apps/web/src/**/*.{ts,tsx,css}", { cwd: root }).toSorted().map(read),
-  ].flatMap(dashesIn);
+export function checkProse(
+  root: string,
+  pages: readonly Page[],
+  sources: readonly SourceFile[],
+): string[] {
+  const readmeFile = join(root, "README.md");
+  const readme = existsSync(readmeFile) ? readFileSync(readmeFile, "utf8") : "";
+  const lines = [
+    ...pages.flatMap(({ file, source }) => linesOf(file, proseOf(source, parsePage(source)))),
+    ...linesOf("README.md", proseOf(readme, markdown.parse(readme))),
+    ...sources.flatMap(({ file, runs }) =>
+      runs
+        .filter(({ text, isCode, isCell }) => !isCode && !(isCell && isEmptyCell(text)))
+        .flatMap(({ parts }) => parts.flatMap(({ raw, line }) => linesOf(file, raw, line))),
+    ),
+  ];
+  return lines
+    .filter(({ text }) => hasDash(text))
+    .map(
+      ({ file, line }) =>
+        `${file}:${line} has an em dash. Use a comma, a period or parentheses instead`,
+    );
 }
