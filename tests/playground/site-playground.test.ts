@@ -452,6 +452,8 @@ describe.concurrent("View code", () => {
     await page.getByRole("radio", { name: "Jade" }).check({ force: true });
     await shows("--cropskit-radius: 16px;");
     await shows("--cropskit-primary: #096450;");
+    // Until it has its colors, the code has no line breaks to copy.
+    await code.locator("pre .line span").first().waitFor();
     await code.getByRole("button", { name: "Copy Text" }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       ":root {\n  --cropskit-primary: #096450;\n  --cropskit-primary-foreground: #ffffff;\n  --cropskit-radius: 16px;\n}",

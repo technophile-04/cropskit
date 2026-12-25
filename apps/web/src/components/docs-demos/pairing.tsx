@@ -1,6 +1,6 @@
 import "@cropskit/ui/styles.css";
 import { useConnectDialog } from "@cropskit/react";
-import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { useConnectors } from "wagmi";
 import { DemoStage } from "@/components/demo-stage";
 import { WalletPanels } from "@/components/wallet-panels";
@@ -24,7 +24,7 @@ export default function Pairing(): ReactNode {
           ref={stage}
           note="The code is real, but its URI leads nowhere. The button stands in for a phone that scans it and approves."
         >
-          <PairingPanels />
+          <PairingPanels stage={stage} />
           <ScanButton stage={stage} onScan={scan}>
             Simulate phone scan
           </ScanButton>
@@ -34,11 +34,25 @@ export default function Pairing(): ReactNode {
   );
 }
 
-/** Asks for a code at once, instead of when the user picks the phone. */
-function PairingPanels(): ReactNode {
+/** Asks for a code once it is in view, because each code expires. The user picks nothing. */
+function PairingPanels({ stage }: { stage: RefObject<HTMLElement | null> }): ReactNode {
   const dialog = useConnectDialog();
   const [phone] = useConnectors();
-  const pair = useEffectEvent(() => phone && dialog.choose(phone));
-  useEffect(() => pair(), []);
+  const pair = useEffectEvent(() => {
+    if (phone && dialog.view.name === "picker") dialog.choose(phone);
+  });
+  useEffect(() => {
+    if (!stage.current) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        observer.disconnect();
+        pair();
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(stage.current);
+    return () => observer.disconnect();
+  }, [stage]);
   return <WalletPanels dialog={dialog} />;
 }

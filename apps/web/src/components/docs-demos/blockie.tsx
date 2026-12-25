@@ -1,9 +1,9 @@
 import "@cropskit/ui/styles.css";
-import { Blockie } from "@cropskit/ui";
 import { type ReactNode, useState } from "react";
 import { Choice } from "@/components/choice";
 import { DemoStage } from "@/components/demo-stage";
 import { LOCAL_ACCOUNT, PHONE_ACCOUNT, VITALIK } from "@/lib/sandbox/demo-chain";
+import { Avatar } from "./avatar";
 
 const ADDRESSES = {
   [VITALIK]: { name: "0xd8dA…6045" },
@@ -21,9 +21,7 @@ export default function BlockieDemo(): ReactNode {
       }
       note="The same address always gives the same picture."
     >
-      <span className="avatar">
-        <Blockie address={address} />
-      </span>
+      <Avatar address={address} />
     </DemoStage>
   );
 }

@@ -5,7 +5,7 @@ type ChoiceProps<Id extends string> = {
   label: string;
   /** How the options look. They are radio buttons in any case. */
   kind?: "segments" | "list" | "swatches";
-  options: Record<Id, { name: string }>;
+  options: { [Each in Id]?: { name: string } };
   value: Id;
   isDisabled?: boolean;
   colorOf?: (id: Id) => string;

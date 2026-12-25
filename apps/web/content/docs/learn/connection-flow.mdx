@@ -84,7 +84,7 @@ Suppose a user clicks a slow extension, cancels, and picks a second Wallet, only
 
 A **Connection Attempt** assigns every user-initiated flow a unique identifier so stale resolutions are discarded automatically. [`useConnectFlow`](/docs/reference/react#useConnectFlow) exposes the active attempt along with cancellation and retry actions:
 
-<ExamplePreview demo="connection-attempt" title="Two attempts without a yes">
+<ExamplePreview demo="connection-attempt" title="Locked and declined attempts">
 
 ```tsx
 import { useConnectFlow, useWallets } from "@cropskit/react";

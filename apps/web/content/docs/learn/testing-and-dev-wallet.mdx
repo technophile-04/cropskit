@@ -41,7 +41,7 @@ A **Hostile Wallet** reproduces one exact failure mode every time it runs:
 | [`wrongChainWallet`](/docs/reference/testing#wrongChainWallet)             | connects on a chain missing from the config      |
 | [`delayedDiscoveryWallet`](/docs/reference/testing#delayedDiscoveryWallet) | announces via EIP-6963 after a delay             |
 
-<ExamplePreview demo="hostile-wallets" title="Five Wallets that misbehave" />
+<ExamplePreview demo="hostile-wallets" title="Five Hostile Wallets" />
 
 Each helper accepts standard [`mockWallet`](/docs/reference/testing#mockWallet) options. The following Vitest test proves that a hung extension cannot stall passive session restore:
 

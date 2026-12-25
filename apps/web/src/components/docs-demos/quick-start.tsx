@@ -14,7 +14,7 @@ export default function QuickStart(): ReactNode {
       {({ scan }) => (
         <DemoStage
           ref={stage}
-          note="Scripted wallets on a chain inside this page. Your extensions stay out of it, and no request leaves the page."
+          note="Scripted Wallets on a chain inside this page. Your extensions stay out of it, and no request leaves the page."
         >
           <ConnectButton portalContainer={stage} />
           <ScanButton stage={stage} onScan={scan}>

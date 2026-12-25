@@ -10,7 +10,7 @@ import { Sandbox } from "@/lib/sandbox/sandbox";
 const namedApp = () => returningApp({ accounts: [VITALIK] });
 
 /** The two props that look something up. */
-export default function ConnectButtonProps(): ReactNode {
+export default function ConnectButtonDemo(): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
   const [resolveEns, setResolveEns] = useState(true);
   const [showBalance, setShowBalance] = useState(true);

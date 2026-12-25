@@ -12,6 +12,13 @@ export const icon = (color: string, path: string): string =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="${color}" d="M0 0h32v32H0z"/><path fill="none" stroke="#fff" stroke-width="2" d="${path}"/></svg>`,
   )}`;
 
+/** The Wallet of most previews, whatever it is scripted to do. */
+export const SANDBOX_BROWSER = {
+  id: "sandbox",
+  name: "Sandbox Browser",
+  icon: icon("#0f6e6e", "M7 8h18v16H7zm0 5h18M10 10.5h1.5m2 0h1.5"),
+};
+
 /** As long as a code of WalletConnect, and nothing that a real phone would open. */
 function pairingCode(): string {
   const expiry = Math.floor(Date.now() / 1_000) + 5 * 60;
@@ -60,9 +67,7 @@ export function demoWallets() {
     connectDelayMs: 1_100,
   });
   const browser = mockWallet({
-    id: "sandbox",
-    name: "Sandbox Browser",
-    icon: icon("#0f6e6e", "M7 8h18v16H7zm0 5h18M10 10.5h1.5m2 0h1.5"),
+    ...SANDBOX_BROWSER,
     accounts: [LOCAL_ACCOUNT],
     connectDelayMs: 1_100,
   });

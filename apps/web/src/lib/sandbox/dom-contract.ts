@@ -45,7 +45,7 @@ const SURFACES: Record<string, readonly string[]> = {
 };
 
 /** What changes when a surface does. Pass it to `useStage`. */
-export const CONTRACT = ["data-state", "data-view", "data-error-code", "data-network-status"];
+export const CONTRACT = [...new Set(Object.values(SURFACES).flat())];
 
 /** A selector for each surface inside `root`, as it is right now. One per line. */
 export const surfacesIn = (root: HTMLElement): string =>

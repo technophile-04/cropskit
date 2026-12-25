@@ -4,7 +4,7 @@ import { useWallet } from "@cropskit/react";
 import type { MockWallet } from "@cropskit/testing";
 import { NetworkSwitcher } from "@cropskit/ui";
 import { type ReactNode, useState } from "react";
-import { base, mainnet } from "wagmi/chains";
+import { base, mainnet, sepolia } from "wagmi/chains";
 import { Choice } from "@/components/choice";
 import { DemoStage } from "@/components/demo-stage";
 import { returningApp } from "@/lib/sandbox/demo-app";
@@ -13,6 +13,7 @@ import { Sandbox } from "@/lib/sandbox/sandbox";
 const NETWORKS = {
   [mainnet.id]: { name: "Ethereum" },
   [base.id]: { name: "Base" },
+  [sepolia.id]: { name: "Sepolia" },
   999_999: { name: "Chain 999999" },
 };
 
@@ -51,14 +52,16 @@ function Demo({ wallet }: { wallet: MockWallet }): ReactNode {
 
 type NetworkId = keyof typeof NETWORKS;
 
-/** One of the three that the wallet can be on here. */
+const isOffered = (chainId: number): chainId is NetworkId => chainId in NETWORKS;
+
+/** Where the Wallet is. It starts on Ethereum, and says so once its session is back. */
 function chainOf(state: WalletState): NetworkId {
   if (state.status === "unsupported-chain") return 999_999;
-  return state.status === "connected" && state.chain.id === base.id ? base.id : mainnet.id;
+  return state.status === "connected" && isOffered(state.chain.id) ? state.chain.id : mainnet.id;
 }
 
 function noteOn(needsBase: boolean, isOnBase: boolean): string {
-  if (!needsBase) return "Every chain of the config, with the current one marked.";
+  if (!needsBase) return "Every configured chain, with the current one marked.";
   return isOnBase
     ? "The Wallet is on the chain that this view needs, so there is nothing to show."
     : "The Wallet is on another chain than this view needs, so it offers to switch.";

@@ -1,17 +1,16 @@
 import "@cropskit/ui/styles.css";
 import { disconnectWallet, type WalletState } from "@cropskit/core";
-import { useWallet } from "@cropskit/react";
-import { hungAuthorizedWallet, type MockWallet } from "@cropskit/testing";
+import { hungAuthorizedWallet } from "@cropskit/testing";
 import { ConnectButton } from "@cropskit/ui";
-import { type ReactNode, useRef, useState } from "react";
-import { useConfig } from "wagmi";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { connect } from "wagmi/actions";
 import { mainnet } from "wagmi/chains";
 import { Choice } from "@/components/choice";
 import { DemoStage } from "@/components/demo-stage";
 import { sandboxConfig } from "@/lib/sandbox/config";
-import { icon } from "@/lib/sandbox/demo-wallets";
+import { SANDBOX_BROWSER } from "@/lib/sandbox/demo-wallets";
 import { Sandbox } from "@/lib/sandbox/sandbox";
+import { useStage } from "@/lib/sandbox/use-slot";
 
 type Status = WalletState["status"];
 
@@ -22,7 +21,7 @@ const STATES: Record<Status, { name: Status; note: string }> = {
   },
   disconnected: {
     name: "disconnected",
-    note: "There is no session. The button opens the wallet list.",
+    note: "There is no session. The button opens the connect dialog.",
   },
   connected: {
     name: "connected",
@@ -34,45 +33,38 @@ const STATES: Record<Status, { name: Status; note: string }> = {
   },
 };
 
-const newWallet = (): MockWallet =>
-  hungAuthorizedWallet({
-    id: "sandbox",
-    name: "Sandbox Browser",
-    icon: icon("#0f6e6e", "M7 8h18v16H7zm0 5h18M10 10.5h1.5m2 0h1.5"),
-  });
-
-function firstVisit() {
-  const wallet = newWallet();
-  return { wallet, config: sandboxConfig({ connectors: [wallet] }) };
+/** The Wallet was used before if `isReturning`, and does not say whether it still knows the site. */
+function visit(isReturning: boolean) {
+  const wallet = hungAuthorizedWallet(SANDBOX_BROWSER);
+  const recent = isReturning ? { recent: SANDBOX_BROWSER.id } : {};
+  return { wallet, config: sandboxConfig({ connectors: [wallet], ...recent }) };
 }
-/** The Wallet was used before, and does not say whether it still knows the site. */
-function returnVisit() {
-  const wallet = newWallet();
-  return { wallet, config: sandboxConfig({ connectors: [wallet], recent: "sandbox" }) };
+
+const STATE = ["data-state"];
+const isStatus = (state: string | undefined): state is Status =>
+  state !== undefined && state in STATES;
+/** What the button says about its app, which starts over without the controls. */
+function statusIn(stage: HTMLElement): Status | undefined {
+  const button = stage.querySelector<HTMLElement>('[data-slot="connect-button"]');
+  const state = button?.dataset.state;
+  return isStatus(state) ? state : undefined;
 }
 
 /** Takes an app to each of the four states of `useWallet`. */
 export default function WalletStateDemo(): ReactNode {
-  const [reloads, setReloads] = useState(0);
-  return (
-    <Sandbox key={reloads} create={reloads === 0 ? firstVisit : returnVisit}>
-      {({ wallet }) => <States wallet={wallet} onReload={() => setReloads(reloads + 1)} />}
-    </Sandbox>
-  );
-}
-
-type StatesProps = { wallet: MockWallet; onReload: () => void };
-
-function States({ wallet, onReload }: StatesProps): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
-  const config = useConfig();
-  const { status } = useWallet();
+  const app = useRef<ReturnType<typeof visit>>(undefined);
+  const [reloads, setReloads] = useState(0);
+  const create = useCallback(() => (app.current = visit(reloads > 0)), [reloads]);
+  const status = useStage(stage, statusIn, STATE) ?? (reloads === 0 ? "disconnected" : "loading");
 
   const goTo = async (next: Status): Promise<void> => {
     if (next === "loading") {
-      onReload();
+      setReloads(reloads + 1);
       return;
     }
+    if (!app.current) return;
+    const { config, wallet } = app.current;
     if (next === "disconnected") {
       await disconnectWallet(config);
       return;
@@ -94,7 +86,9 @@ function States({ wallet, onReload }: StatesProps): ReactNode {
       }
       note={STATES[status].note}
     >
-      <ConnectButton portalContainer={stage} />
+      <Sandbox key={reloads} create={create}>
+        {() => <ConnectButton portalContainer={stage} />}
+      </Sandbox>
     </DemoStage>
   );
 }
