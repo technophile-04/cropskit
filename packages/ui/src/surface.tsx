@@ -51,6 +51,11 @@ export function Panel(props: PanelProps): ReactNode {
     const surface = titleRef.current?.closest("[data-cropskit]");
     (surface?.querySelector<HTMLElement>("[data-return]") ?? titleRef.current)?.focus();
   }, [view, titleRef, hasFocus]);
+  useEffect(() => {
+    // The pressed button made way for something else in the same view.
+    if (hasFocus?.current && document.activeElement === document.body)
+      titleRef.current?.focus({ preventScroll: true });
+  });
 
   return (
     <>
