@@ -33,6 +33,8 @@ function demoPhone() {
             .then(() => resolve(phone.provider), reject);
         onUri(pairingCode());
       }),
+    // It has no account to offer until a scan, nor after a disconnect.
+    restore: async () => phone.provider,
     disconnect: async () => phone.emitAccountsChanged([]),
   };
   return { transport, scan: () => approve?.() };
