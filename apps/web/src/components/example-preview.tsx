@@ -25,7 +25,7 @@ const PREVIEWS: Record<string, Preview> = {
   },
   discovery: {
     Demo: lazy(() => import("./docs-demos/discovery")),
-    height: "min-h-[49rem] sm:min-h-[38rem]",
+    height: "min-h-[55.5rem] sm:min-h-[45rem]",
   },
   "wallet-state": {
     Demo: lazy(() => import("./docs-demos/wallet-state")),
@@ -46,6 +46,38 @@ const PREVIEWS: Record<string, Preview> = {
   "hostile-wallets": {
     Demo: lazy(() => import("./docs-demos/hostile-wallets")),
     height: "min-h-[56rem] sm:min-h-[46.5rem]",
+  },
+  customizer: {
+    Demo: lazy(() => import("./docs-demos/customizer")),
+    height: "min-h-[90rem] sm:min-h-[56rem]",
+  },
+  "dom-inspector": {
+    Demo: lazy(() => import("./docs-demos/dom-inspector")),
+    height: "min-h-[64rem] sm:min-h-[52rem]",
+  },
+  "connect-button": {
+    Demo: lazy(() => import("./docs-demos/connect-button")),
+    height: "min-h-64 sm:min-h-60",
+  },
+  panels: {
+    Demo: lazy(() => import("./docs-demos/panels")),
+    height: "min-h-[46rem] sm:min-h-[42.5rem]",
+  },
+  blockie: {
+    Demo: lazy(() => import("./docs-demos/blockie")),
+    height: "min-h-80 sm:min-h-[17rem]",
+  },
+  "network-switcher": {
+    Demo: lazy(() => import("./docs-demos/network-switcher")),
+    height: "min-h-[30.5rem] sm:min-h-[24.5rem]",
+  },
+  "surface-map": {
+    Demo: lazy(() => import("./docs-demos/surface-map")),
+    height: "min-h-[69.5rem] sm:min-h-[56rem]",
+  },
+  "wallet-controls": {
+    Demo: lazy(() => import("./docs-demos/headless")),
+    height: "min-h-[48rem] sm:min-h-[35.5rem]",
   },
 };
 

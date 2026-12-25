@@ -50,7 +50,7 @@ const tokensOf = (look: Look, scheme: Scheme): Snippet[] => [
     name: "CSS tokens",
     about: "Set them in your stylesheet, and every surface follows.",
     lang: "css",
-    code: cssOf(variablesOf(look, scheme), scheme),
+    code: cssOf(variablesOf(look, scheme), scheme === "dark" ? ".dark" : ":root"),
   },
   {
     name: "shadcn registry",

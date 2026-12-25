@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
+import { SLOTS } from "../../apps/web/src/lib/sandbox/dom-contract.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const read = (path: string): string => readFileSync(resolve(repo, path), "utf8");
@@ -54,4 +55,8 @@ describe.each(Object.entries(LISTS))("the slots that %s promises", (_, slots) =>
 test("the reference and the guide for agents promise the same slots", () => {
   const [reference, guide] = Object.values(LISTS);
   expect([...(reference ?? [])].toSorted()).toEqual([...(guide ?? [])].toSorted());
+});
+
+test("the live map in the reference offers the slots that the reference promises", () => {
+  expect([...SLOTS].toSorted()).toEqual([...LISTS["the reference"]].toSorted());
 });

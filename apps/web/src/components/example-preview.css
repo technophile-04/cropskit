@@ -38,6 +38,11 @@
     )
     0 0 / 16px 16px var(--color-fd-muted);
 }
+/* A stage that has a scheme of its own, on a page with the other one. */
+.preview-stage.light {
+  --color-fd-foreground: #15151d;
+  --color-fd-muted: #f5f5f8;
+}
 .preview-scene {
   flex: 1;
   display: grid;
@@ -47,7 +52,25 @@
   gap: 1rem;
   padding: 1.5rem 1rem;
 }
-.preview-form {
+/* The app of someone who is new, next to that of someone who is connected. */
+.preview-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 1rem;
+  width: 100%;
+
+  & > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 1rem;
+  }
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.preview-column {
   width: 100%;
   max-width: 24rem;
 
@@ -70,6 +93,22 @@
     font-weight: 400;
   }
 }
+.preview-button {
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: var(--color-fd-card);
+  font-weight: 500;
+  cursor: pointer;
+}
+/* What the examples of the pages call these. */
+.preview-scene .avatar {
+  overflow: hidden;
+  width: 72px;
+  height: 72px;
+  border-radius: 0.5rem;
+}
 .preview-controls {
   display: flex;
   flex-wrap: wrap;
@@ -82,12 +121,12 @@
     margin-block-end: 0.375rem;
   }
   /* Rows of loose options, because five of them do not fit next to each other on a phone. */
-  & .choice > div {
+  & .choice[data-kind="segments"] > div {
     gap: 2px;
     padding: 2px;
     border-radius: 0.5rem;
   }
-  & .choice[data-kind] label {
+  & .choice[data-kind="segments"] label {
     flex: 0 1 auto;
     min-height: 32px;
     padding-inline: 0.625rem;
@@ -96,8 +135,25 @@
     font-size: 0.8125rem;
     white-space: nowrap;
   }
-  & .choice input {
+  & .choice[data-kind="segments"] input {
     border-radius: inherit;
+  }
+  & > .toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 38px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+
+    & input {
+      width: 1rem;
+      height: 1rem;
+      margin: 0;
+      accent-color: var(--color-fd-foreground);
+      cursor: inherit;
+    }
   }
   & > button {
     min-height: 38px;
@@ -115,9 +171,57 @@
   }
 }
 @media (pointer: coarse) {
-  .preview-controls .choice[data-kind] label,
-  .preview-controls > button {
+  .preview-controls .choice[data-kind="segments"] label,
+  .preview-controls > :is(button, .toggle) {
     min-height: 44px;
+  }
+}
+/* What a visitor looks for on a map of the kit. Focus has a solid line. */
+.preview-stage [data-outlined] {
+  outline: 2px dashed var(--color-fd-foreground);
+  outline-offset: 2px;
+}
+/* The buttons of an app without the kit. */
+.preview-plain {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+
+  & button {
+    min-height: 44px;
+    padding-inline: 1rem;
+    border: 1px solid currentColor;
+    background: var(--color-fd-card);
+    cursor: pointer;
+  }
+}
+@media (min-width: 640px) {
+  .preview-readouts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.preview-readout {
+  padding: 0.75rem 1rem;
+  border-block-start: 1px solid var(--color-fd-border);
+
+  & > p {
+    margin-block-end: 0.375rem;
+    color: var(--color-fd-muted-foreground);
+    font-size: 0.8125rem;
+  }
+  & > pre {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.125rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* A line breaks between two of these, and inside one only if it does not fit by itself. */
+  & > pre > span {
+    display: inline-block;
+    max-width: 100%;
   }
 }
 .preview-note {

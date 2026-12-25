@@ -48,3 +48,11 @@ export const HOSTILE_APPS = {
 } satisfies Record<string, () => SandboxApp>;
 
 export type HostileId = keyof typeof HOSTILE_APPS;
+
+export const HOSTILE_NAMES: Record<HostileId, { name: string }> = {
+  hung: { name: "Hung" },
+  locked: { name: "Locked" },
+  rejecting: { name: "Rejecting" },
+  wrongChain: { name: "Wrong chain" },
+  delayed: { name: "Delayed" },
+};
