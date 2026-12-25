@@ -8,9 +8,29 @@
 .lab-stage {
   min-height: 31rem;
 }
-/* Twice, to win over the width that the playground gives it. */
-.pg-app.lab-app {
+/* The small app on the stage. */
+.lab-app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
   max-width: 27rem;
+  margin-inline: auto;
+  padding: 1.25rem 1rem 2.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+
+  & > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+  & > header strong {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
 }
 .lab-report {
   display: flex;
@@ -143,6 +163,13 @@
 @media (min-width: 768px) {
   .lab {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lab-app {
+    padding: 3rem 2rem;
+
+    & > header {
+      margin-block-end: 1rem;
+    }
   }
   .lab-list {
     grid-column: 1 / -1;

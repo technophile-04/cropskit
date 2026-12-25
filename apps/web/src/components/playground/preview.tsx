@@ -1,0 +1,95 @@
+import { useConnectDialog, useDisconnectWallet, useWallet } from "@cropskit/react";
+import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { useConnect, useConnectors } from "wagmi";
+import { mainnet } from "wagmi/chains";
+import { isEdgeCase, type StateId } from "./states";
+
+type Options = Parameters<typeof useConnectDialog>[0];
+
+type PreviewProps = {
+  /** The state that the visitor asked for. */
+  id: StateId;
+  options: Options;
+  /** The user of the sandbox approved this page before, so that connecting takes no time. */
+  approve: (() => void) | undefined;
+  /** The visitor went on to another state from here. */
+  onMove: (id: StateId) => void;
+  /** There is no account to show, and nobody asked for the visitor’s own wallet to prompt them. */
+  onMissing: () => void;
+  onClose: () => void;
+};
+
+/** One state of the kit, right on the stage. Give it another `key` for each time that it is asked for. */
+export function Preview(props: PreviewProps): ReactNode {
+  const { id, onClose } = props;
+  const { showsAccount, dialog } = useStaged(props);
+  return (
+    <>
+      {id === "wrong-network" && <NetworkSwitcher chainId={mainnet.id} />}
+      {showsAccount ? (
+        <AccountPanel showBalance resolveEns onClose={onClose} />
+      ) : (
+        <ConnectPanel dialog={dialog} onClose={onClose} />
+      )}
+    </>
+  );
+}
+
+/** Brings the app to a state, and then follows wherever the visitor takes it. */
+function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
+  const wallet = useWallet();
+  const dialog = useConnectDialog(options);
+  const connectors = useConnectors();
+  const { mutateAsync: connect } = useConnect();
+  const disconnect = useDisconnectWallet();
+  const [hasArrived, setHasArrived] = useState(false);
+
+  const isConnected = "address" in wallet;
+  const needsAccount = id === "account" || id === "wrong-network";
+
+  const arrive = useEffectEvent(async (visit: AbortSignal) => {
+    const [first] = connectors;
+    if (needsAccount && !isConnected) {
+      if (!first || (id === "account" && !approve)) {
+        onMissing();
+        return;
+      }
+      approve?.();
+      await connect({ connector: first });
+    } else if (!needsAccount) {
+      if (isConnected) await disconnect();
+      // The visitor was faster, and nobody would call off what starts now.
+      if (visit.aborted) return;
+      const wanted = id === "qr" ? connectors.find(({ type }) => type === "pairing") : first;
+      if (id === "connect" || !wanted) dialog.setOpen(true);
+      else dialog.choose(wanted);
+    }
+    setHasArrived(true);
+  });
+  const leave = useEffectEvent(() => dialog.setOpen(false));
+  const isLoading = wallet.status === "loading";
+  useEffect(() => {
+    if (isLoading) return undefined;
+    const visit = new AbortController();
+    void arrive(visit.signal);
+    return () => {
+      visit.abort();
+      leave();
+    };
+  }, [isLoading]);
+
+  // The dialog first says that it worked.
+  const showsAccount = hasArrived ? isConnected && !dialog.isOpen : needsAccount;
+  const current =
+    !hasArrived || isEdgeCase(id)
+      ? id
+      : showsAccount
+        ? "account"
+        : dialog.view.name === "qr"
+          ? "qr"
+          : "connect";
+  const move = useEffectEvent(onMove);
+  useEffect(() => move(current), [current]);
+  return { showsAccount, dialog };
+}
