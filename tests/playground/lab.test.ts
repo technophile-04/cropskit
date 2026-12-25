@@ -523,16 +523,33 @@ describe.concurrent("the playground", () => {
   test("survives a change of theme while the demo is between two pages", async ({
     onTestFinished,
   }) => {
-    const { page, press } = await openLab(onTestFinished);
+    const { page, demo, press } = await openLab(onTestFinished);
+    await demo.getByRole("button", { name: "Connect wallet" }).waitFor();
     // What a browser may return in the middle of a navigation: a document without an element.
-    await page.evaluate(() =>
-      Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", {
+    const original = await page.evaluateHandle(() => {
+      const { prototype } = HTMLIFrameElement;
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, "contentDocument");
+      Object.defineProperty(prototype, "contentDocument", {
+        configurable: true,
         get: () => new Document(),
-      }),
-    );
+      });
+      return descriptor;
+    });
     await press("Dark");
     await page.locator("html.dark").waitFor();
     expect(await page.getByRole("heading", { level: 1 }).count()).toBe(1);
+    expect(await demo.locator("html.dark").count()).toBe(0);
+
+    // The next page gets the theme as soon as it has loaded.
+    await page.evaluate((descriptor) => {
+      if (!descriptor) throw new Error("Nothing to restore");
+      Object.defineProperty(HTMLIFrameElement.prototype, "contentDocument", descriptor);
+      // A report from the demo renders the lab again, which would apply the theme as well. The lab
+      // ignores those that come from elsewhere.
+      Object.defineProperty(MessageEvent.prototype, "source", { get: () => null });
+    }, original);
+    await press("Reload the page");
+    await demo.locator("html.dark").waitFor();
   });
 
   test("restyles a running demo without touching its draft", async ({

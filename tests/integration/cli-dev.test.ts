@@ -68,9 +68,17 @@ describe("cropskit dev", () => {
     const keysOf = (value: object): string[] =>
       Object.entries(value).flatMap(([key, inner]) => [
         key,
-        ...(typeof inner === "object" ? keysOf(inner).map((name) => `${key}.${name}`) : []),
+        ...(inner !== null && typeof inner === "object"
+          ? keysOf(inner).map((name) => `${key}.${name}`)
+          : []),
       ]);
     expect(keysOf(json)).toEqual(expect.arrayContaining(keysOf(FUND_SAMPLE)));
+    // The sample's address is cut short, and its block is made up.
+    expect(json).toMatchObject({
+      ok: FUND_SAMPLE.ok,
+      node: { kind: FUND_SAMPLE.node.kind, blockNumber: expect.any(Number) },
+      account: { address: STRANGER, balance: FUND_SAMPLE.account.balance },
+    });
   });
 
   test("impersonate lets the node send for an account, until reset --address", async () => {

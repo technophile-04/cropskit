@@ -3,7 +3,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isSignature } from "./blocks.ts";
+import { commandsOfPage, commandsOfSource } from "./commands.ts";
 import type { Page } from "./site.ts";
+import type { SourceFile } from "./source.ts";
 
 const packageOf = (specifier: string): string => specifier.split("/").slice(0, 2).join("/");
 
@@ -48,10 +50,10 @@ export function checkCoverage(
 type Vocabulary = {
   url: string;
   names: readonly string[];
-  /** Finds every use of such a name in the text of a page. */
-  uses: (text: string) => string[];
-  /** The site's own source, where it shows such names outside of a page. */
-  shownIn?: readonly Pick<Page, "file" | "source">[];
+  /** Finds every use of such a name in a page. */
+  uses: (page: Page) => string[];
+  /** The same in the site's own source, if it shows such names outside of a page. */
+  usesInSource?: (source: SourceFile) => string[];
 };
 
 const read = (root: string, path: string): string => readFileSync(join(root, path), "utf8");
@@ -61,22 +63,6 @@ const matches = (text: string, pattern: RegExp): string[] => [
 
 const VARIABLE = /--cropskit-[a-z](?:[a-z-]*[a-z])?/g;
 const CODE = /\b[DEW]_[A-Z]+(?:_[A-Z]+)*\b/g;
-const COMMAND = /(?:\bcropskit|@cropskit\/cli) ((?:add|doctor|dev)\b[^`\n|]*|--\w+)/g;
-
-function commandsIn(text: string): string[] {
-  return [...text.matchAll(COMMAND)].flatMap(([, command = ""]) => {
-    const [name = "", subcommand = ""] = command.trim().split(/\s+/);
-    const verb = name === "dev" ? `dev ${subcommand}`.trim() : name;
-    // `cropskit dev` alone stands for all of its commands.
-    return [...(verb === "dev" ? [] : [verb]), ...(command.match(/--[a-z][\w-]*/g) ?? [])];
-  });
-}
-
-/** The site's components, with a line break where the text of an element or a string ends. */
-const componentsOf = (root: string): Pick<Page, "file" | "source">[] =>
-  globSync("apps/web/src/**/*.tsx", { cwd: root })
-    .toSorted()
-    .map((file) => ({ file, source: read(root, file).replaceAll(/[<"'{}]/g, "\n") }));
 
 function vocabularies(root: string): Vocabulary[] {
   const found: Vocabulary[] = [];
@@ -84,7 +70,7 @@ function vocabularies(root: string): Vocabulary[] {
     found.push({
       url: "/docs/reference/ui/styles",
       names: matches(read(root, "packages/ui/src/styles.css"), VARIABLE),
-      uses: (text) => matches(text, VARIABLE),
+      uses: ({ source }) => matches(source, VARIABLE),
     });
   if (existsSync(join(root, "packages/cli/src/bin.ts"))) {
     const { stdout: help } = spawnSync(
@@ -95,14 +81,13 @@ function vocabularies(root: string): Vocabulary[] {
     const source = globSync("packages/cli/src/**/*.ts", { cwd: root })
       .map((path) => read(root, path))
       .join("\n");
+    const commands = matches(help, /^cropskit (dev \w+|[a-z][\w-]*)/gm);
+    const verbs = new Set(commands.flatMap((command) => command.split(" ").slice(0, 1)));
     found.push({
       url: "/docs/reference/cli",
-      names: [
-        ...matches(help, /^cropskit (doctor|add|dev \w+)/gm),
-        ...matches(help, /--[a-z][a-z-]*/g),
-      ],
-      uses: commandsIn,
-      shownIn: componentsOf(root),
+      names: [...commands, ...matches(help, /--[a-z][a-z-]*/g)],
+      uses: (page) => commandsOfPage(page, verbs),
+      usesInSource: (file) => commandsOfSource(file, verbs),
     });
     found.push({
       url: "/docs/reference/cli",
@@ -114,8 +99,12 @@ function vocabularies(root: string): Vocabulary[] {
 }
 
 /** Style properties, commands, flags and codes: all are listed, and none is made up. */
-export function checkVocabularies(root: string, pages: readonly Page[]): string[] {
-  const problems = vocabularies(root).flatMap(({ url, names, uses, shownIn = [] }) => {
+export function checkVocabularies(
+  root: string,
+  pages: readonly Page[],
+  sources: readonly SourceFile[],
+): string[] {
+  const problems = vocabularies(root).flatMap(({ url, names, uses, usesInSource }) => {
     const home = pages.find((page) => page.url === url);
     const missing = home
       ? names.filter((name) => !new RegExp(`${name}(?![\\w-])`).test(home.source))
@@ -123,8 +112,11 @@ export function checkVocabularies(root: string, pages: readonly Page[]): string[
     return [
       ...(home ? [] : [`${url} is missing`]),
       ...missing.map((name) => `${home?.file} does not mention \`${name}\``),
-      ...[...pages, ...shownIn].flatMap(({ file, source }) =>
-        uses(source)
+      ...[
+        ...pages.map((page) => ({ file: page.file, used: uses(page) })),
+        ...sources.map((source) => ({ file: source.file, used: usesInSource?.(source) ?? [] })),
+      ].flatMap(({ file, used }) =>
+        used
           .filter((name) => !names.includes(name))
           .map((name) => `${file} mentions \`${name}\`, which does not exist`),
       ),

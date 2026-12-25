@@ -4,7 +4,7 @@ Write direct, authoritative TypeScript and Ethereum engineering prose, builder t
 
 ## Architectural & prose register
 
-- **Use exact domain terms.** Name concepts with the terms in `GLOSSARY.md`, spelled and cased identically everywhere, with one meaning per term. Learn builds its narrative from those concepts without mirroring the glossary one-for-one.
+- **Use exact domain terms.** Name concepts with the terms in `GLOSSARY.md`, spelled and cased identically everywhere, with one meaning per term. Learn builds its narrative from those concepts without mirroring the glossary one-for-one. The homepage is the exception for **Hostile Wallet**: its readers have yet to meet the term, so say what the wallet does (hangs, stays locked, rejects) instead.
 - **Name technical mechanisms plainly.** Use concrete engineering nouns (`headless`, `QR code`, `non-interactive`, `static analysis`, `hydration mismatch`, `reverse-DNS identifier`) rather than figurative stand-ins, metaphors, or cutesy riddles.
 - **Write concrete headings.** Title sections with the engineering mechanism, invariant, or task the reader is looking up, never clever puzzles or defensive complaints about other tools.
 - **Avoid awkward `"X of Y"` genitives.** Prefer natural English possessives or compound nouns (`cropskit provider`, `every cropskit Wallet`, `last-used Wallet`, `SDK license`) over stiff constructions like `"the provider of cropskit"` or `"the wallet of the last visit"`.

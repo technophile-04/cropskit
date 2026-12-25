@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Urls } from "./docs/links.ts";
-import { readPages } from "./docs/site.ts";
+import { type Page, readPages } from "./docs/site.ts";
 
 const root = resolve(process.argv[2] ?? ".");
 /** Where Nitro puts what the host serves as files. */
@@ -18,45 +18,61 @@ const output = join(
 );
 
 const urlsFile = "apps/web/docs-urls.json";
-const recorded: Urls = existsSync(join(root, urlsFile))
-  ? JSON.parse(readFileSync(join(root, urlsFile), "utf8"))
-  : {};
 
 /** The table of contents has the first on every page, and React's `useId` makes the others. */
 const isGenerated = (id: string): boolean => id === "toc-title" || id.startsWith("_R_");
 
-/**
- * The heading that `check:docs` cannot see, because a component renders it: a link to it would not
- * pass there, and nothing would ask for a redirect when it goes.
- */
-function strayAnchor(url: string, html: string): string | undefined {
-  if (!url.startsWith("/docs")) return undefined;
-  return [...html.matchAll(/<h[1-6]\b[^>]*?\sid="([^"]+)"/g)]
-    .map(([, id = ""]) => id)
-    .find((id) => !isGenerated(id) && !recorded[url]?.includes(id));
-}
-
-/** What is wrong with the page at `url`, if anything. */
-function problemWith(url: string): string | undefined {
-  const file = join(output, url, "index.html");
-  if (!existsSync(file)) return "was not built";
-  const html = readFileSync(file, "utf8");
-  if (!html.trimEnd().endsWith("</html>")) return `is cut off after ${html.length} characters`;
+/** What is wrong with the page at `url` as a file, if anything. */
+function brokenPage(url: string, html: string | undefined): string | undefined {
+  if (html === undefined) return `${url} was not built`;
+  if (!html.trimEnd().endsWith("</html>"))
+    return `${url} is cut off after ${html.length} characters`;
   const scripts = [...html.matchAll(/<script type="module"[^>]* src="([^"]+)"/g)];
-  if (scripts.length === 0) return "has no script to hydrate it";
+  if (scripts.length === 0) return `${url} has no script to hydrate it`;
   const lost = scripts.map(([, src = ""]) => src).find((src) => !existsSync(join(output, src)));
-  if (lost !== undefined) return `loads ${lost}, which was not built`;
-  const stray = strayAnchor(url, html);
-  return stray === undefined
-    ? undefined
-    : `renders a heading #${stray} that is not in ${urlsFile}. Write it in the page, or drop its id`;
+  return lost === undefined ? undefined : `${url} loads ${lost}, which was not built`;
 }
 
-const urls = ["/", ...readPages(root).map(({ url }) => url)];
-const problems = urls.flatMap((url) => {
-  const problem = problemWith(url);
-  return problem === undefined ? [] : [`${url} ${problem}`];
-});
+/**
+ * The anchors of a page as a browser gets them. `check:docs` reads the source alone: it cannot see a
+ * heading that a component renders, or that one went missing on the way.
+ */
+function anchorProblems({ url, headings }: Page, html: string, recorded: Urls): string[] {
+  const visible = html.replaceAll(/<!--[\s\S]*?-->/g, "");
+  const rendered = [...visible.matchAll(/<h[1-6]\b[^>]*?\sid="([^"]+)"/g)]
+    .map(([, id = ""]) => id)
+    .filter((id) => !isGenerated(id));
+  const written = headings.flatMap(({ id }) => id ?? []);
+  const repeated = rendered.filter((id, index) => rendered.indexOf(id) !== index);
+  return [
+    ...rendered
+      .filter((id) => !recorded[url]?.includes(id))
+      .map(
+        (id) =>
+          `${url} renders a heading #${id} that is not in ${urlsFile}. Write it in the page, or drop its id`,
+      ),
+    ...repeated.map((id) => `${url} renders more than one heading #${id}`),
+    ...written
+      .filter((id) => !rendered.includes(id))
+      .map((id) => `${url} does not render its heading #${id}`),
+  ];
+}
+
+function checkSite(recorded: Urls): string[] {
+  return [undefined, ...pages].flatMap((page) => {
+    const url = page?.url ?? "/";
+    const file = join(output, url, "index.html");
+    const html = existsSync(file) ? readFileSync(file, "utf8") : undefined;
+    const broken = brokenPage(url, html);
+    if (broken !== undefined) return [broken];
+    return page && html !== undefined ? [...new Set(anchorProblems(page, html, recorded))] : [];
+  });
+}
+
+const pages = readPages(root);
+const problems = existsSync(join(root, urlsFile))
+  ? checkSite(JSON.parse(readFileSync(join(root, urlsFile), "utf8")))
+  : [`${urlsFile} is missing. Restore it, or run \`pnpm docs:urls\``];
 for (const problem of problems) console.error(`✗ ${problem}`);
 if (problems.length > 0) process.exitCode = 1;
-else console.log(`✓ ${urls.length} pages are whole`);
+else console.log(`✓ ${pages.length + 1} pages are whole`);
