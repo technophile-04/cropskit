@@ -4,6 +4,8 @@ export type FakeExtension = {
   prompts: { method: string; params: unknown }[];
   /** How the user answers the next ones, in order. Without an answer the window stays open. */
   answers: ("approve" | "reject")[];
+  /** The user picks another account in the wallet. */
+  changeAccount: (address: string) => void;
 };
 declare global {
   interface Window {
@@ -24,12 +26,24 @@ type Options = {
  */
 export function installExtension({ name, rdns, allFrames }: Options): void {
   if (!allFrames && window !== window.top) return;
-  const state: FakeExtension = { prompts: [], answers: [] };
-  const account = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+  let account = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+  const listeners = new Set<(accounts: string[]) => void>();
+  const state: FakeExtension = {
+    prompts: [],
+    answers: [],
+    changeAccount(address) {
+      account = address;
+      for (const listener of listeners) listener([address]);
+    },
+  };
   let isConnected = false;
   const provider = {
-    on() {},
-    removeListener() {},
+    on(event: string, listener: (accounts: string[]) => void) {
+      if (event === "accountsChanged") listeners.add(listener);
+    },
+    removeListener(_event: string, listener: (accounts: string[]) => void) {
+      listeners.delete(listener);
+    },
     async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
       if (method === "eth_chainId") return "0x1";
       if (method === "eth_accounts") return isConnected ? [account] : [];
