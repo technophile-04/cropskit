@@ -239,6 +239,7 @@ Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 type ConnectDialog = {
   isOpen: boolean;
   setOpen: (isOpen: boolean) => void;
+  browse: () => void;
   view: ConnectView;
   choose: (connector: Connector) => void;
   follow: (walletId: string) => void;
@@ -251,7 +252,8 @@ type ConnectDialog = {
 Controller object returned by `useConnectDialog`.
 
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
-- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt. Opening prepares the mobile links, which contacts the pairing relay on a phone.
+- `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `setOpen(true)`.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
 - `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.
 - `follow`: Call inside a mobile deep link's `onClick` handler without calling `preventDefault()`, allowing the browser to navigate to the wallet app.
@@ -269,7 +271,7 @@ type ConnectView =
       name: "picker";
       groups: readonly WalletGroup[];
       links: readonly MobileLink[];
-      linksFailed: boolean;
+      linksStatus: "idle" | "pending" | "ready" | "failed";
     }
   | { name: "empty" }
   | { name: "pending"; connector: Connector; delayed: boolean }
@@ -291,7 +293,7 @@ type ConnectView =
 
 Discriminated view state machine for custom connect dialogs:
 
-- `picker`: Grouped wallet list and mobile deep `links`. When `linksFailed` is `true`, calling `retry()` re-prepares mobile pairing URIs.
+- `picker`: Grouped wallet list and mobile deep `links`. A link has an `href` once `linksStatus` is `ready`. Call `setOpen(true)` to prepare `idle` links, and `retry()` to prepare `failed` ones again.
 - `empty`: No connectors are available in this browser.
 - `pending`: Waiting for user approval in the selected Wallet.
 - `qr`: Pairing QR view (`uri` populates once the pairing relay responds).

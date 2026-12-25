@@ -85,6 +85,19 @@ describe("the account panel", () => {
     await expect.element(panel("Account")).toBeVisible();
   });
 
+  test("starts over with the next account after a disconnect", async () => {
+    const { config } = await connected(<AccountPanel />);
+    await button("Receive address").click();
+    await expect.element(panel("Receive")).toBeVisible();
+    const { connect, disconnect } = await import("wagmi/actions");
+    await disconnect(config);
+    await expect.poll(() => hasSlot("account-panel")).toBe(false);
+    const [only] = config.connectors;
+    if (!only) throw new Error("No connector");
+    await connect(config, { connector: only });
+    await expect.element(panel("Account")).toBeVisible();
+  });
+
   test("leads off an unsupported network", async () => {
     await connected(<AccountPanel />, wrongChainWallet());
     await button("Unsupported network · Switch").click();

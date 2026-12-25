@@ -131,6 +131,59 @@ describe.concurrent("the playground of the homepage", () => {
     expect(asked).toEqual([]);
   });
 
+  test("leaves the visitor’s own wallet connected, whichever state they look at", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished, extensions: [EXTENSION] });
+    const button = page.locator('[data-slot="connect-button"]');
+    await button.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Fern" }).click();
+    await button.getByText("0x7099…79C8").waitFor();
+    for (const [name, sign] of [
+      ["Connect", '[data-slot="connect-panel"][data-view="picker"]'],
+      ["QR", '[data-slot="connect-panel"][data-view="qr"]'],
+      ["Account", '[data-slot="account-panel"]'],
+      ["Declined", '[data-slot="connect-panel"][data-view="error"]'],
+    ] as const) {
+      await pill(page, name).click();
+      await page.locator(sign).waitFor();
+      await page.getByText("Your wallet is not used here").waitFor();
+      await pill(page, name).click();
+      await button.getByText("0x7099…79C8").waitFor();
+      expect(await isChosen(page, "Your wallet")).toBe(true);
+    }
+  });
+
+  test("shows one code at a time, in the page or in the dialog of the button", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { page, asked } = await visit("/", { onFinished: onTestFinished });
+    const panel = page.locator('[data-slot="connect-panel"]');
+    await page.locator('[data-slot="connect-button"]').waitFor();
+    await pill(page, "QR").click();
+    await panel.getByRole("button", { name: "Simulate scan" }).waitFor();
+
+    const button = page.locator('[data-slot="connect-button"]');
+    await button.click();
+    const modal = page.getByRole("dialog");
+    await modal.getByRole("button", { name: "Phone QR (demo)" }).click();
+    await modal.getByRole("button", { name: "Simulate scan" }).waitFor();
+    expect(await panel.count()).toBe(0);
+    // Back in the page, it starts over.
+    await modal.getByRole("button", { name: "Close" }).click();
+    await panel.getByRole("button", { name: "Phone QR (demo)" }).click();
+    await panel.getByRole("button", { name: "Simulate scan" }).waitFor();
+
+    await button.click();
+    await modal.getByRole("button", { name: "Phone QR (demo)" }).click();
+    await modal.getByRole("button", { name: "Simulate scan" }).click();
+    await button.getByText("0x7099…79C8").waitFor();
+    await page.locator('[data-slot="account-panel"]').getByText("0x7099…79C8").waitFor();
+    expect(asked).toEqual([]);
+  });
+
   test("has an account to show without anyone connecting first", async ({
     expect,
     onTestFinished,
@@ -198,9 +251,14 @@ describe.concurrent("an edge case in the playground", () => {
 });
 
 const style = async (page: Page, name: string): Promise<void> => {
+  // The stage loads after the rest of the page, and starts with a button that is not ready.
+  const isReady = '[data-state="disconnected"]';
+  await page.locator(`:is([data-slot="connect-button"], .command-trigger)${isReady}`).waitFor();
   const styles = page.getByRole("group", { name: "Style" });
   // The header of the site may be in front of it, if the page has scrolled.
   await styles.getByRole("radio", { name, exact: true }).dispatchEvent("click");
+  const button = name === "Command" ? ".command-trigger" : '[data-slot="connect-button"]';
+  await page.locator(button + isReady).waitFor();
 };
 
 describe.concurrent("the Command style", () => {
@@ -239,6 +297,11 @@ describe.concurrent("the Command style", () => {
     await page.keyboard.type("base");
     await page.keyboard.press("Enter");
     await trigger.getByText("Base").waitFor();
+    // Everything is on offer again, and the search still shows that it has the focus.
+    const search = palette.getByRole("combobox");
+    expect(await search.inputValue()).toBe("");
+    await palette.getByRole("option", { name: "Switch to Ethereum" }).waitFor();
+    expect(await search.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
     await page.keyboard.press("Escape");
     await palette.waitFor({ state: "detached" });
     // Back to where the keys were pressed.
@@ -282,6 +345,43 @@ describe.concurrent("the Command style", () => {
     await page.locator(".command-trigger").click();
     await page.getByRole("dialog").getByRole("option", { name: "Fern" }).click();
     await page.locator(".command-trigger").getByText("0x7099…79C8").waitFor();
+  });
+});
+
+describe.concurrent("switching network in the Command style", () => {
+  test("asks the wallet once, says what went wrong, and stops waiting", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished, extensions: [EXTENSION] });
+    await page.locator('[data-slot="connect-button"]').waitFor();
+    await style(page, "Command");
+    const trigger = page.locator(".command-trigger");
+    const palette = page.getByRole("dialog");
+    await trigger.click();
+    await palette.getByRole("option", { name: "Fern" }).click();
+    await trigger.getByText("0x7099…79C8").waitFor();
+    await palette.waitFor({ state: "detached" });
+    await trigger.click();
+
+    await page.evaluate(() => window.fakeExtension?.answers.push("reject"));
+    await palette.getByRole("option", { name: "Switch to Base" }).click();
+    await palette.getByText("Still on Ethereum. The request was declined or cancelled.").waitFor();
+
+    // Nobody answers this one.
+    await page.clock.install();
+    await palette.getByRole("option", { name: "Switch to Base" }).click();
+    const options = palette.getByRole("option");
+    await expect.poll(() => options.allTextContents()).toEqual(["Stop waiting"]);
+    await palette.getByRole("option", { name: "Stop waiting" }).click();
+    await palette.getByRole("option", { name: "Switch to Base" }).click();
+    await palette.getByRole("option", { name: "Stop waiting" }).waitFor();
+    await page.clock.fastForward("05:01");
+    await palette.getByText("The wallet did not answer in time.").waitFor();
+    await palette.getByRole("option", { name: "Switch to Base" }).waitFor();
+    expect(
+      await page.evaluate(() => window.fakeExtension?.prompts.map(({ method }) => method)),
+    ).toEqual(Array.from({ length: 3 }, () => "wallet_switchEthereumChain"));
   });
 });
 
@@ -347,12 +447,16 @@ describe.concurrent("every state on the stage", () => {
       });
       await style(page, name);
       const found: Record<string, string[]> = { button: await auditOf(page, "#playground") };
+      const heightOf = () => page.locator(".pg-stage").evaluate((node) => node.clientHeight);
+      const height = await heightOf();
       for (const [state, sign] of Object.entries(STATES)) {
         await pill(page, state).click();
         await page.locator(`.pg-stage ${sign}`).first().waitFor();
         found[state] = await auditOf(page, "#playground");
         const width = await page.evaluate(() => document.documentElement.scrollWidth);
         if (width > 320) found[state].push(`The page is ${width}px wide.`);
+        const grown = (await heightOf()) - height;
+        if (grown !== 0) found[state].push(`The controls below moved by ${grown}px.`);
       }
       expect(Object.entries(found).filter(([, problems]) => problems.length > 0)).toEqual([]);
       expect(asked).toEqual([]);

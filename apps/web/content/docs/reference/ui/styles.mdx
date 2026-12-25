@@ -67,8 +67,13 @@ Stable styling and Playwright selector contract. Rely only on these attributes; 
 | `data-error-code`     | Failed dialog or connect panel    | normalized [error code](/docs/reference/core/errors)                          |
 | `data-network-status` | Network switcher                  | `supported`, `unsupported`, `switching`, `failed`                             |
 | `data-group`          | Wallet group section              | group identifier                                                              |
+| `data-primary`        | Main button of a view             | boolean presence attribute                                                    |
 
-Stable `data-slot` values: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, `network-switcher`, `wallet-option`, `pairing-qr`, `refresh`, `retry`, `sign-in`, `back`, `close`, and `disconnect`.
+Stable `data-slot` values:
+- Surfaces: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, and `network-switcher`.
+- Layout: `header`, `title`, `view`, `label`, `notice`, `exits`, and `account-actions`.
+- Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, and `disconnect`.
+- Pictures: `wallet-icon`, `avatar`, `portrait`, `pairing-qr`, and `progress`.
 
 A panel has the same slots inside as the surface it stands in for. To style both, select both roots:
 

@@ -1,31 +1,33 @@
 import { useConnectDialog, useDisconnectWallet, useWallet } from "@cropskit/react";
 import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { isEdgeCase, type StateId } from "./states";
 import { CommandPalette } from "./styles/command";
-
-type Options = Parameters<typeof useConnectDialog>[0];
+import { useSlot } from "./use-slot";
 
 type PreviewProps = {
   /** The state that the visitor asked for. */
   id: StateId;
-  options: Options;
   isHeadless: boolean;
+  stage: RefObject<HTMLElement | null>;
+  delayedMs: number | undefined;
   /** The user of the sandbox approved this page before, so that connecting takes no time. */
   approve: (() => void) | undefined;
   /** The visitor went on to another state from here. */
   onMove: (id: StateId) => void;
-  /** There is no account to show, and nobody asked for the visitor’s own wallet to prompt them. */
-  onMissing: () => void;
   onClose: () => void;
 };
 
-/** One state of the kit, right on the stage. Give it another `key` for each time that it is asked for. */
+/**
+ * One state of the kit, right on the stage. Only for an app of the sandbox, whose wallets do as they
+ * are told. Give it another `key` for each time that it is asked for.
+ */
 export function Preview(props: PreviewProps): ReactNode {
   const { id, isHeadless, onClose } = props;
-  const { showsAccount, dialog } = useStaged(props);
+  const { showsAccount, isAside, dialog } = useStaged(props);
+  if (isAside) return null;
   if (isHeadless)
     return showsAccount || dialog.isOpen ? (
       <CommandPalette dialog={dialog} onClose={onClose} />
@@ -42,25 +44,26 @@ export function Preview(props: PreviewProps): ReactNode {
   );
 }
 
+/** Where the button has the visitor connect, over the page. */
+const MODAL = '[data-slot="connect-modal"], dialog > .command-palette:not([data-view="account"])';
+
 /** Brings the app to a state, and then follows wherever the visitor takes it. */
-function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
+function useStaged({ id, stage, delayedMs, approve, onMove }: PreviewProps) {
   const wallet = useWallet();
-  const dialog = useConnectDialog(options);
+  const dialog = useConnectDialog({ delayedMs });
   const connectors = useConnectors();
   const { mutateAsync: connect } = useConnect();
   const disconnect = useDisconnectWallet();
   const [hasArrived, setHasArrived] = useState(false);
+  // A wallet takes one request at a time, and a phone shows one code.
+  const isAside = useSlot(stage, MODAL) !== null;
 
   const isConnected = "address" in wallet;
   const needsAccount = id === "account" || id === "wrong-network";
 
   const arrive = useEffectEvent(async (visit: AbortSignal) => {
     const [first] = connectors;
-    if (needsAccount && !isConnected) {
-      if (!first || (id === "account" && !approve)) {
-        onMissing();
-        return;
-      }
+    if (needsAccount && !isConnected && first) {
       approve?.();
       await connect({ connector: first });
     } else if (!needsAccount) {
@@ -68,7 +71,7 @@ function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
       // The visitor was faster, and nobody would call off what starts now.
       if (visit.aborted) return;
       const wanted = id === "qr" ? connectors.find(({ type }) => type === "pairing") : first;
-      if (id === "connect" || !wanted) dialog.setOpen(true);
+      if (id === "connect" || !wanted) dialog.browse();
       else dialog.choose(wanted);
     }
     setHasArrived(true);
@@ -84,12 +87,15 @@ function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
       leave();
     };
   }, [isLoading]);
+  useEffect(() => {
+    if (isAside) leave();
+  }, [isAside]);
 
   // The panel of the kit does this by itself.
   const reopen = useEffectEvent(() => {
-    if (!dialog.isOpen) dialog.setOpen(true);
+    if (!dialog.isOpen) dialog.browse();
   });
-  const isOver = hasArrived && wallet.status === "disconnected";
+  const isOver = hasArrived && !isAside && wallet.status === "disconnected";
   useEffect(() => {
     if (isOver) reopen();
   }, [isOver]);
@@ -106,5 +112,5 @@ function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
           : "connect";
   const move = useEffectEvent(onMove);
   useEffect(() => move(current), [current]);
-  return { showsAccount, dialog };
+  return { showsAccount, isAside, dialog };
 }

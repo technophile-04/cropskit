@@ -34,7 +34,7 @@
       var(--glow);
     backdrop-filter: blur(18px);
   }
-  & [data-slot="title"] > span {
+  & [data-slot="title"] span {
     background: linear-gradient(90deg, #c4b5fd, #f0abfc, #f9a8d4);
     background-clip: text;
     color: transparent;
@@ -53,11 +53,15 @@
     content: "✨";
     margin-inline-end: 0.375em;
   }
-  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]) {
+  &
+    [data-cropskit]
+    :is([data-slot="wallet-option"], [data-slot="pairing-option"], [data-slot="show-links"]) {
     border: 1px solid #a855f780;
     background: linear-gradient(90deg, #3b1a7acc, #6b157099);
   }
-  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]):hover {
+  &
+    [data-cropskit]
+    :is([data-slot="wallet-option"], [data-slot="pairing-option"], [data-slot="show-links"]):hover {
     box-shadow: 0 0 22px #d946ef99;
     transform: translateY(-3px) scale(1.02);
   }

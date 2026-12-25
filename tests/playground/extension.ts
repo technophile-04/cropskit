@@ -39,7 +39,7 @@ export function installExtension({ name, rdns, allFrames }: Options): void {
           ? [account]
           : [{ caveats: [{ type: "restrictReturnedAccounts", value: [account] }] }];
       }
-      if (method !== "eth_sendTransaction" && method !== "personal_sign")
+      if (!["eth_sendTransaction", "personal_sign", "wallet_switchEthereumChain"].includes(method))
         throw Object.assign(new Error(`No ${method}`), { code: 4200 });
       state.prompts.push({ method, params });
       const answer = state.answers.shift();

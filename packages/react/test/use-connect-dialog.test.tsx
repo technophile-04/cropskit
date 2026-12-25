@@ -213,7 +213,7 @@ describe("choosing a wallet", () => {
     expect(active()).toHaveLength(1);
     expect(app.view()).toMatchObject({
       name: "picker",
-      linksFailed: false,
+      linksStatus: "ready",
       links: [{ href: expect.stringContaining("https://pocket.example/wc?uri=") }],
     });
   });
@@ -314,6 +314,33 @@ describe("pairing with a phone", () => {
   });
 });
 
+describe("two dialogs in one app", () => {
+  test("have one phone between them: the last one that asks gets the code, and keeps it", async () => {
+    const { connector, active } = phone();
+    const config = browser().load([connector]);
+    const { result } = renderHook(
+      () => ({ page: useConnectDialog(), header: useConnectDialog() }),
+      {
+        wrapper: ({ children }) => <Providers config={config}>{children}</Providers>,
+      },
+    );
+    await wait();
+    act(() => result.current.page.choose(find(config, "phone")));
+    expect(result.current.page.view).toMatchObject({ name: "qr", uri: uri(1) });
+    act(() => result.current.header.choose(find(config, "phone")));
+    await wait();
+    expect(result.current.header.view).toMatchObject({ name: "qr", uri: uri(2) });
+    expect(active()).toHaveLength(1);
+    // Leaving the first one does not call off the code of the other.
+    act(() => result.current.page.setOpen(false));
+    await wait();
+    expect(result.current.header.view).toMatchObject({ name: "qr", uri: uri(2) });
+    active()[0]?.approve();
+    await wait();
+    expect(connectedIds(config)).toEqual(["phone"]);
+  });
+});
+
 describe("opening a wallet on the same phone", () => {
   test("has the link ready before the user taps it", async () => {
     onPhone();
@@ -350,6 +377,35 @@ describe("opening a wallet on the same phone", () => {
     app.choose("phone");
     expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
     expect(pairings).toHaveLength(1);
+  });
+
+  test("asks no relay for a picker that is there by itself, until the user wants the links", async () => {
+    onPhone();
+    const { connector, pairings, active } = phone();
+    const app = await start([connector, lockedWallet()], [pocket]);
+    app.act((dialog) => dialog.browse());
+    const idle = {
+      name: "picker",
+      links: [{ wallet: { id: "pocket" }, href: undefined }],
+      linksStatus: "idle",
+    };
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject(idle);
+    // Another wallet is no reason to ask the relay either.
+    app.choose("locked");
+    app.act((dialog) => dialog.back());
+    expect(app.view()).toMatchObject(idle);
+    app.choose("phone");
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
+    app.act((dialog) => dialog.back());
+    await wait();
+    expect(app.view()).toMatchObject(idle);
+    expect(pairings).toHaveLength(1);
+    expect(active()).toHaveLength(0);
+
+    app.open();
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
+    expect(pairings).toHaveLength(2);
   });
 
   test("offers other ways when the wallet did not open within two seconds", async () => {
@@ -389,9 +445,9 @@ describe("opening a wallet on the same phone", () => {
     app.open();
     pairings[0]?.fail(new Error("No relay"));
     await wait();
-    expect(app.view()).toMatchObject({ name: "picker", linksFailed: true });
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "failed" });
     app.act((dialog) => dialog.retry());
-    expect(app.view()).toMatchObject({ name: "picker", linksFailed: false });
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
     app.choose("mock");
     await wait();
     expect(connectedIds(app.config)).toEqual(["mock"]);

@@ -1,5 +1,5 @@
 import { type ConnectAttempt, type CropsKitError, getWalletMeta } from "@cropskit/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Connector, useConfig } from "wagmi";
 import { linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
 import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
@@ -16,8 +16,11 @@ export type ConnectView =
       groups: readonly WalletGroup[];
       /** Wallet apps on this device. Empty where links cannot open any. */
       links: readonly MobileLink[];
-      /** The links cannot be prepared. `retry` tries again. */
-      linksFailed: boolean;
+      /**
+       * The links have no `href` until they are `ready`. `setOpen(true)` prepares `idle` ones, and
+       * `retry` those that `failed`.
+       */
+      linksStatus: "idle" | "pending" | "ready" | "failed";
     }
   /** This browser has no way to connect. */
   | { name: "empty" }
@@ -48,6 +51,11 @@ export type ConnectDialog = {
   isOpen: boolean;
   /** Closing calls off whatever is under way. */
   setOpen: (isOpen: boolean) => void;
+  /**
+   * Opens the picker for a part of the page that is there by itself. Nobody asked for the links yet,
+   * so it prepares none, and contacts no relay.
+   */
+  browse: () => void;
   /** Stays as it was while the dialog closes, so that an exit animation has something to show. */
   view: ConnectView;
   /** Asks this wallet, instead of any other. Opens the dialog if it is closed. */
@@ -137,10 +145,18 @@ function usePairingCleanup(attempt: ConnectAttempt): void {
   const isPairing =
     attempt.status === "pending" && (pairs(attempt.connector) || attempt.uri !== undefined);
   const connector = isPairing ? attempt.connector : undefined;
+  const latest = useRef(attempt);
+  // Before the clean-up below, which asks how the attempt ended.
+  useLayoutEffect(() => {
+    latest.current = attempt;
+  });
   useEffect(() => {
     if (!connector) return undefined;
     return () => {
       if (config.state.connections.has(connector.uid)) return;
+      const { current } = latest;
+      // Another dialog of this app asked for a code, which is not ours to call off.
+      if (current.status === "failed" && current.error.code === "E_PAIRING_CANCELLED") return;
       // The user moved on. A relay that cannot be told lets the code expire.
       connector.disconnect().catch(() => undefined);
     };
@@ -153,14 +169,18 @@ function toView(
   wallets: readonly WalletOption[],
   mobileWallets: readonly MobileWallet[],
   isExpired: boolean,
+  wantsLinks: boolean,
 ): ConnectView {
   const uri = attempt.status === "pending" && !isExpired ? attempt.uri : undefined;
   if (path.by === "browsing" || attempt.status === "idle") {
     if (wallets.length === 0) return { name: "empty" };
     const canPair = wallets.some(({ connector }) => pairs(connector));
     const links = canPair ? linksFor(mobileWallets, uri) : [];
-    const linksFailed = links.length > 0 && (isExpired || attempt.status === "failed");
-    return { name: "picker", groups: toGroups(wallets), links, linksFailed };
+    const hasFailed = isExpired || attempt.status === "failed";
+    const progress = uri === undefined ? "pending" : "ready";
+    const linksStatus =
+      links.length === 0 || !wantsLinks ? "idle" : hasFailed ? "failed" : progress;
+    return { name: "picker", groups: toGroups(wallets), links, linksStatus };
   }
 
   const { connector } = attempt;
@@ -212,7 +232,8 @@ const isWaiting = (view: ConnectView): view is WaitingView =>
  * time, pairing codes, and links to wallet apps. `@cropskit/ui` is built on it.
  *
  * Nothing starts until the dialog opens. On a phone, opening it prepares the links, because Safari
- * only opens an app from a link that was ready before the tap.
+ * only opens an app from a link that was ready before the tap. A picker that is in the page from the
+ * start opens with `browse` instead, which waits for the user.
  */
 export function useConnectDialog({
   mobileWallets = NO_WALLETS,
@@ -222,6 +243,7 @@ export function useConnectDialog({
   const wallet = useWallet();
   const { attempt, connect, cancel, retry: askAgain, reset } = useConnectFlow(options);
   const [wantsOpen, setWantsOpen] = useState(false);
+  const [wantsLinks, setWantsLinks] = useState(true);
   const [path, setPath] = useState<Path>(BROWSING);
   const [shown, setShown] = useState(CLOSED_VIEW);
 
@@ -249,36 +271,47 @@ export function useConnectDialog({
 
   const live = useMemo(() => {
     if (!isOpen) return undefined;
-    return connected ?? toView(attempt, path, wallets, mobileWallets, isExpired);
-  }, [isOpen, connected, attempt, path, wallets, mobileWallets, isExpired]);
+    return connected ?? toView(attempt, path, wallets, mobileWallets, isExpired, wantsLinks);
+  }, [isOpen, connected, attempt, path, wallets, mobileWallets, isExpired, wantsLinks]);
   if (live && live !== shown) setShown(live);
 
   const stop = (): void => {
     cancel();
     reset();
   };
-  const browse = (): void => {
+  const back = (withLinks = wantsLinks): void => {
     stop();
     setPath(BROWSING);
+    setWantsLinks(withLinks);
     const pairing = wallets.find(({ connector }) => pairs(connector));
-    if (pairing && linksFor(mobileWallets, undefined).length > 0) connect(pairing.connector);
+    if (withLinks && pairing && linksFor(mobileWallets, undefined).length > 0)
+      connect(pairing.connector);
   };
-  const browseRef = useRef(browse);
+  const open = (withLinks: boolean): void => {
+    setWantsOpen(true);
+    setConnected(undefined);
+    back(withLinks);
+  };
+  const backRef = useRef(back);
   useEffect(() => {
-    browseRef.current = browse;
+    backRef.current = back;
   });
   useEffect(() => {
-    if (external === "declined") browseRef.current();
+    if (external === "declined") backRef.current();
   }, [external]);
   return {
     isOpen,
     view: live ?? shown,
     setOpen(next) {
-      setWantsOpen(next);
+      if (next) {
+        open(true);
+        return;
+      }
+      setWantsOpen(false);
       setConnected(undefined);
-      if (next) browse();
-      else stop();
+      stop();
     },
+    browse: () => open(false),
     choose(connector) {
       setWantsOpen(true);
       setPath(CHOOSING);
@@ -291,6 +324,6 @@ export function useConnectDialog({
       if (path.by === "link") setPath(BROWSING);
       askAgain();
     },
-    back: browse,
+    back: () => back(),
   };
 }

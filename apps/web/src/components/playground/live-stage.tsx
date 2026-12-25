@@ -27,7 +27,7 @@ const PHONE_WALLETS = [metaMask, rainbow, rabby, baseWallet];
 export type Surface = "modal" | "popover";
 
 /** A state for the stage. The visitor may ask for the same one again. */
-export type Request = { id: StateId; count: number };
+export type StageRequest = { id: StateId; count: number };
 
 type Props = {
   app: AppId;
@@ -40,14 +40,13 @@ type Props = {
   /** The surfaces that the visitor has found already. */
   found: readonly Surface[];
   onFound: (surface: Surface) => void;
-  request: Request | undefined;
-} & Pick<ComponentProps<typeof Preview>, "onMove" | "onMissing" | "onClose">;
+  request: StageRequest | undefined;
+} & Pick<ComponentProps<typeof Preview>, "onMove" | "onClose">;
 
 /** An app that is all wallet. Give it another `key` for each `app`: a config cannot change its wallets. */
 export default function LiveStage(props: Props): ReactNode {
   const { app, isHeadless, stage, portal, found, onFound, request } = props;
   const [{ config, queryClient, scan, approve }] = useState(SETUPS[app]);
-  const mobileWallets = app === "yours" ? PHONE_WALLETS : undefined;
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
@@ -58,20 +57,21 @@ export default function LiveStage(props: Props): ReactNode {
             <ConnectButton
               showBalance
               resolveEns
-              mobileWallets={mobileWallets}
+              mobileWallets={app === "yours" ? PHONE_WALLETS : undefined}
               portalContainer={portal}
             />
           )}
-          {request ? (
+          {/* It disconnects whoever is in its way, which must never be a wallet of the visitor. */}
+          {request && app !== "yours" ? (
             <Preview
               key={request.count}
               id={request.id}
               isHeadless={isHeadless}
+              stage={stage}
               // Nobody presses a button to see it wait.
-              options={{ mobileWallets, delayedMs: app === "locked" ? 1_500 : undefined }}
+              delayedMs={app === "locked" ? 1_500 : undefined}
               approve={approve}
               onMove={props.onMove}
-              onMissing={props.onMissing}
               onClose={props.onClose}
             />
           ) : (

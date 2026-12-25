@@ -69,11 +69,13 @@ export function Panel(props: PanelProps) {
   const { slot, title, text, isFailure, view, state, errorCode, onBack, onClose } = props;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownView = useRef(view);
+  /** Whether the user is in here, or was until the pressed button went away. */
+  const hasFocus = useRef(false);
   useEffect(() => {
     const hasChanged = shownView.current !== view;
     shownView.current = view;
-    // Only if nothing has the focus, because the pressed button is gone.
-    if (hasChanged && document.activeElement === document.body) titleRef.current?.focus();
+    // Nobody else in the page has their focus taken, or the page scrolled to here.
+    if (hasChanged && hasFocus.current) titleRef.current?.focus();
   }, [view]);
   return (
     <section
@@ -83,6 +85,18 @@ export function Panel(props: PanelProps) {
       data-view={view}
       data-state={state}
       data-error-code={errorCode}
+      // React does not report the blur of an element that it removes, which is what we need here.
+      onFocus={() => {
+        hasFocus.current = true;
+      }}
+      onBlur={() => {
+        hasFocus.current = false;
+      }}
+      // Safari does not focus a button that the user presses. Before its own handler, which may move
+      // the focus elsewhere.
+      onClickCapture={({ isTrusted, target }) => {
+        if (isTrusted && target instanceof Element) target.closest("button")?.focus();
+      }}
     >
       {onBack && <BackButton onClick={onBack} />}
       <div className="grid gap-2 text-center">

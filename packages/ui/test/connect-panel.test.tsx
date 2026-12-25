@@ -1,5 +1,5 @@
 import { wallet } from "@cropskit/core";
-import { useConnectDialog } from "@cropskit/react";
+import { type ConnectDialog, type MobileWallet, useConnectDialog } from "@cropskit/react";
 import {
   delayedDiscoveryWallet,
   hungAuthorizedWallet,
@@ -7,10 +7,23 @@ import {
   mockWallet,
   rejectingWallet,
 } from "@cropskit/testing";
-import { ConnectButton, ConnectPanel } from "@cropskit/ui";
+import {
+  ConnectButton,
+  type ConnectModalProps,
+  ConnectPanel,
+  type ConnectPanelProps,
+} from "@cropskit/ui";
 import { metaMask, rainbow } from "@cropskit/walletconnect/catalog";
 import { type ReactNode, useState } from "react";
-import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
+import {
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  onTestFinished,
+  test,
+  vi,
+} from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import {
   dialog,
@@ -42,8 +55,8 @@ function titles(): string[] {
 }
 
 /** An app that holds the state of the panel, and has a shortcut of its own. */
-function Login(): ReactNode {
-  const connect = useConnectDialog();
+function Login({ mobileWallets }: Pick<ConnectModalProps, "mobileWallets">): ReactNode {
+  const connect = useConnectDialog({ mobileWallets });
   return (
     <>
       <button
@@ -181,6 +194,14 @@ describe("the connect panel", () => {
     await expect.element(row(/Scan QR code/)).toBeVisible();
   });
 
+  test("takes the wallets for a phone itself, or a dialog that has them, and not both", () => {
+    type Wallets = readonly MobileWallet[];
+    expectTypeOf<{ mobileWallets: Wallets }>().toExtend<ConnectPanelProps>();
+    expectTypeOf<{ dialog: ConnectDialog }>().toExtend<ConnectPanelProps>();
+    type Both = { dialog: ConnectDialog; mobileWallets: Wallets };
+    expectTypeOf<Both>().not.toExtend<ConnectPanelProps>();
+  });
+
   test("does not take the focus when a wallet turns up by itself", async () => {
     const late = delayedDiscoveryWallet({ announceAfterMs: 400 });
     onTestFinished(() => late.uninstall());
@@ -215,25 +236,87 @@ describe("the connect panel", () => {
     await expect.poll(() => hasSlot("connect-panel")).toBe(false);
   });
 
-  test("asks no relay for a code on a phone until the user wants the links", async () => {
-    pretendIphone();
-    await page.viewport(320, 640);
-    await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    onTestFinished(async () => {
-      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-    });
-    const mobile = phone();
-    render(<ConnectPanel mobileWallets={[rainbow, metaMask]} />, [mobile.connector]);
-    await expect.element(row("Open a wallet app")).toBeVisible();
+  test.for([
+    { name: "of its own", ui: <ConnectPanel mobileWallets={[rainbow, metaMask]} /> },
+    { name: "that the app holds", ui: <Login mobileWallets={[rainbow, metaMask]} /> },
+  ])(
+    "asks no relay for a code on a phone until the user wants the links, with a state $name",
+    async ({ ui }) => {
+      pretendIphone();
+      await page.viewport(320, 640);
+      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      onTestFinished(async () => {
+        await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      });
+      const mobile = phone();
+      render(ui, [mobile.connector]);
+      await expect.element(row("Open a wallet app")).toBeVisible();
+      await settled();
+      expect(mobile.count()).toBe(0);
+      await expectTouchable();
+      await expectAccessible();
+      await row("Open a wallet app").click();
+      const link = page.getByRole("link", { name: "Rainbow" });
+      await expect.element(link).toHaveAttribute("href", expect.stringContaining("rnbwapp.com"));
+      expect(mobile.count()).toBe(1);
+      expect(hasSlot("show-links")).toBe(false);
+    },
+  );
+
+  test("leaves the focus and the scroll position alone unless the user was in it", async () => {
+    render(
+      <>
+        <div style={{ height: "150vh" }}>
+          <button type="button">Elsewhere</button>
+        </div>
+        <Login />
+      </>,
+      [lockedWallet({ id: "first" })],
+    );
+    await expect.element(row("Locked Wallet")).toBeInTheDocument();
+    // The app moves the panel along, as a script or a wallet might.
+    const moveAlong = () =>
+      row("Use my phone")
+        .element()
+        .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    moveAlong();
+    await expect.poll(() => slot("connect-panel").dataset["view"]).toBe("pending");
     await settled();
-    expect(mobile.count()).toBe(0);
-    await expectTouchable();
-    await expectAccessible();
-    await row("Open a wallet app").click();
-    const link = page.getByRole("link", { name: "Rainbow" });
-    await expect.element(link).toHaveAttribute("href", expect.stringContaining("rnbwapp.com"));
-    expect(mobile.count()).toBe(1);
-    expect(hasSlot("show-links")).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    expect(scrollY).toBe(0);
+    // Nor for a script that presses a button in it.
+    slot("back").click();
+    await expect.poll(() => slot("connect-panel").dataset["view"]).toBe("picker");
+    expect(document.activeElement).toBe(document.body);
+    moveAlong();
+    // The same for a user who has been in it, and left.
+    await row("Back").click();
+    await expect.element(page.getByRole("heading", { name: "Connect wallet" })).toHaveFocus();
+    await row("Elsewhere").click();
+    moveAlong();
+    await expect.poll(() => slot("connect-panel").dataset["view"]).toBe("pending");
+    await expect.element(row("Elsewhere")).toHaveFocus();
+  });
+
+  test("shares one phone with the dialog of the button", async () => {
+    const mobile = phone();
+    render(
+      <>
+        <ConnectButton />
+        <ConnectPanel />
+      </>,
+      [mobile.connector],
+    );
+    await row(/Scan QR code/).click();
+    await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
+    await row("Connect wallet").click();
+    await dialog.getByRole("button", { name: /Scan QR code/ }).click();
+    await expect.element(dialog.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
+    await settled();
+    expect(mobile.active()).toBe(1);
+    mobile.approve();
+    await expect.poll(() => slot("connect-button").dataset["state"]).toBe("connected");
+    await expect.poll(() => hasSlot("connect-panel")).toBe(false);
   });
 
   test("renders nothing for a user who is already connected", async () => {

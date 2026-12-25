@@ -82,8 +82,14 @@
   align-content: center;
   justify-items: center;
   gap: 1.25rem;
-  min-height: 36.5rem;
+  min-height: 40rem;
   padding: 1.5rem 1rem;
+}
+/* The words below a pairing code take more lines. */
+@media (max-width: 639.98px) {
+  .pg-scene {
+    min-height: 41.5rem;
+  }
 }
 /* Not a part of the palette, and the kit has a style for it in its own dialog. */
 .command-code > [data-slot="demo-scan"] {

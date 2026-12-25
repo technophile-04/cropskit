@@ -77,7 +77,8 @@ function entriesOf(packageDir: string): Entry[] {
 /** Minified, tree-shaken gzip size of one entry point, with all bare imports left external. */
 async function gzipKb(input: string): Promise<number> {
   const bundle = await rolldown({ input, external: /^[^./]/, logLevel: "silent" });
-  const { output } = await bundle.generate({ format: "esm", minify: true });
+  // Without comments, as an app ships it. Ours are the `@__PURE__` marks, which only its bundler reads.
+  const { output } = await bundle.generate({ format: "esm", minify: true, comments: false });
   await bundle.close();
   const bytes = output
     .map((file) => gzipSync(file.type === "chunk" ? file.code : file.source).length)

@@ -25,6 +25,8 @@ type PanelProps = {
   kit?: Pick<typeof Dialog | typeof Popover, "Title" | "Close">;
   title: string;
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** Of a part of the page: whether the user is in it, or was until the pressed button went away. */
+  hasFocus?: RefObject<boolean>;
   /** Changes when the content is a different view, which then takes the focus. */
   view: string;
   /** Changes when a different screen fades in. One screen can go through several views. */
@@ -37,19 +39,18 @@ type PanelProps = {
 
 /** What all surfaces have in common: a title, a way back, a way out, and one view. */
 export function Panel(props: PanelProps): ReactNode {
-  const { kit, title, titleRef, view, screen = view, onBack, onClose } = props;
+  const { kit, title, titleRef, hasFocus, view, screen = view, onBack, onClose } = props;
   const { Title, Close } = kit ?? PLAIN;
-  const isInline = !kit;
   const shownView = useRef(view);
   useEffect(() => {
     if (shownView.current === view) return;
     shownView.current = view;
-    // A part of the page takes the focus only if nothing has it, because the pressed button is gone.
-    if (isInline && document.activeElement !== document.body) return;
+    // Nobody else in the page has their focus taken, or the page scrolled to here.
+    if (hasFocus && !hasFocus.current) return;
     // The button that led here is gone. Going back returns to it; otherwise start at the title.
     const surface = titleRef.current?.closest("[data-cropskit]");
     (surface?.querySelector<HTMLElement>("[data-return]") ?? titleRef.current)?.focus();
-  }, [view, titleRef, isInline]);
+  }, [view, titleRef, hasFocus]);
 
   return (
     <>
@@ -79,7 +80,7 @@ export function Panel(props: PanelProps): ReactNode {
   );
 }
 
-type InlineProps = Omit<PanelProps, "kit" | "titleRef"> & {
+type InlineProps = Omit<PanelProps, "kit" | "titleRef" | "hasFocus"> & {
   /** Of the element itself: its slot, its state and the app's own class. */
   attributes: { "data-slot": string; className?: string | undefined };
 };
@@ -87,9 +88,27 @@ type InlineProps = Omit<PanelProps, "kit" | "titleRef"> & {
 /** The same in the flow of the page: nothing behind it is covered, and nothing traps the focus. */
 export function InlinePanel({ attributes, ...props }: InlineProps): ReactNode {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const hasFocus = useRef(false);
   return (
-    <section {...attributes} data-cropskit="" data-view={props.view} aria-label={props.title}>
-      <Panel {...props} titleRef={titleRef} />
+    <section
+      {...attributes}
+      data-cropskit=""
+      data-view={props.view}
+      aria-label={props.title}
+      // React does not report the blur of an element that it removes, which is what we need here.
+      onFocus={() => {
+        hasFocus.current = true;
+      }}
+      onBlur={() => {
+        hasFocus.current = false;
+      }}
+      // Safari does not focus a button that the user presses. Before its own handler, which may move
+      // the focus elsewhere.
+      onClickCapture={({ isTrusted, target }) => {
+        if (isTrusted && target instanceof Element) target.closest("button")?.focus();
+      }}
+    >
+      <Panel {...props} titleRef={titleRef} hasFocus={hasFocus} />
     </section>
   );
 }
