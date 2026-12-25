@@ -274,56 +274,60 @@ describe("from asking to an answer", () => {
 });
 
 describe("a wallet on a phone", () => {
-  test("shows its code in a frame that has its final size from the start", async () => {
-    let answer: ((uri: string) => void) | undefined;
-    render(<ConnectButton />, [
-      pairingConnector({
-        name: "Slow relay",
-        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
-        transport: {
-          id: "slow",
-          connect: ({ onUri }) =>
-            new Promise(() => {
-              answer = onUri;
-            }),
-        },
-      }),
-    ]);
-    await connectButton.click();
-    await page.getByRole("button", { name: /Scan QR code/ }).click();
-    // A code in the making, from the very first frame: white, with its eyes and the wallet's mark.
-    const frame = slot("qr-placeholder");
-    for (const theme of ["light", "dark"]) {
-      document.documentElement.className = theme;
-      expect(getComputedStyle(frame).backgroundColor, theme).toBe("rgb(255, 255, 255)");
-    }
-    document.documentElement.className = "";
-    expect(frame.querySelectorAll("[data-slot=qr-skeleton] > i")).toHaveLength(3);
-    const mark = slot("qr-badge");
-    const { x, y, width, height } = mark.getBoundingClientRect();
-    expect(mark.contains(document.elementFromPoint(x + width / 2, y + height / 2))).toBe(true);
-    await expect.element(page.getByText("Preparing pairing code")).toBeInTheDocument();
-    expect(page.getByRole("img", { name: "Pairing QR code" }).query()).toBeNull();
-    await expect.element(row("Copy link")).toBeDisabled();
-    // Nothing is known about the time yet, so the line is there and says nothing.
-    expect(slot("expiry").textContent).toBe("");
-    await expectAccessible();
-    const before = await place("connect-modal");
-    answer?.(`wc:1@2?expiryTimestamp=${Math.floor(Date.now() / 1_000) + 300}&symKey=abc`);
-    await expect.element(row("Copy link")).toBeEnabled();
-    await expect.element(page.getByText(/^Expires in [45]:\d\d$/)).toBeVisible();
-    expect(await place("connect-modal")).toEqual(before);
-    // The frame and the mark never left, so only the code itself fades in.
-    expect(slot("pairing-qr")).toBe(frame);
-    expect(slot("qr-badge")).toBe(mark);
-    expect(getComputedStyle(slot("qr-skeleton")).opacity).toBe("0");
-    // Without their animation, the dots would jump to full strength while they fade.
-    expect(getComputedStyle(slot("qr-skeleton"), "::before")).toMatchObject({
-      animationName: "cropskit-pulse",
-      animationPlayState: "paused",
-    });
-    expect(page.getByText("Preparing pairing code").query()).toBeNull();
-  });
+  test.each([1024, 320])(
+    "has the final size of its frame from the start, at %i px",
+    async (screen) => {
+      await page.viewport(screen, 768);
+      let answer: ((uri: string) => void) | undefined;
+      render(<ConnectButton />, [
+        pairingConnector({
+          name: "Slow relay",
+          icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>",
+          transport: {
+            id: "slow",
+            connect: ({ onUri }) =>
+              new Promise(() => {
+                answer = onUri;
+              }),
+          },
+        }),
+      ]);
+      await connectButton.click();
+      await page.getByRole("button", { name: /Scan QR code/ }).click();
+      // A code in the making, from the very first frame: white, with its eyes and the wallet's mark.
+      const frame = slot("qr-placeholder");
+      for (const theme of ["light", "dark"]) {
+        document.documentElement.className = theme;
+        expect(getComputedStyle(frame).backgroundColor, theme).toBe("rgb(255, 255, 255)");
+      }
+      document.documentElement.className = "";
+      expect(frame.querySelectorAll("[data-slot=qr-skeleton] > i")).toHaveLength(3);
+      const mark = slot("qr-badge");
+      const { x, y, width, height } = mark.getBoundingClientRect();
+      expect(mark.contains(document.elementFromPoint(x + width / 2, y + height / 2))).toBe(true);
+      await expect.element(page.getByText("Preparing pairing code…")).toBeInTheDocument();
+      expect(page.getByRole("img", { name: "Pairing QR code" }).query()).toBeNull();
+      await expect.element(row("Copy link")).toBeDisabled();
+      // Nothing is known about the time yet, so the line is there and says nothing.
+      expect(slot("expiry").textContent).toBe("");
+      await expectAccessible();
+      const before = await place("connect-modal");
+      answer?.(`wc:1@2?expiryTimestamp=${Math.floor(Date.now() / 1_000) + 300}&symKey=abc`);
+      await expect.element(row("Copy link")).toBeEnabled();
+      await expect.element(page.getByText(/^Expires in [45]:\d\d$/)).toBeVisible();
+      expect(await place("connect-modal")).toEqual(before);
+      // The frame and the mark never left, so only the code itself fades in.
+      expect(slot("pairing-qr")).toBe(frame);
+      expect(slot("qr-badge")).toBe(mark);
+      expect(getComputedStyle(slot("qr-skeleton")).opacity).toBe("0");
+      // Without their animation, the dots would jump while the code covers them.
+      expect(getComputedStyle(slot("qr-skeleton"), "::before")).toMatchObject({
+        animationName: "cropskit-develop",
+        animationPlayState: "paused",
+      });
+      expect(page.getByText("Preparing pairing code…").query()).toBeNull();
+    },
+  );
 
   test("keeps the line for the time when a code does not say how long it lasts", async () => {
     render(<ConnectButton />, [

@@ -18,6 +18,7 @@ import {
   Frame,
   NoticeIcon,
   Panel,
+  QR_EYES,
   QrOutline,
   WalletIcon,
 } from "@/components/cropskit-parts";
@@ -60,7 +61,7 @@ export function ConnectButton({ mobileWallets, ...options }: ConnectButtonProps)
           data-slot="connect-button"
           data-state="loading"
         >
-          <Skeleton className="h-2 w-24" data-slot="skeleton" />
+          <Skeleton className="h-2 w-24 rounded-lg" data-slot="skeleton" />
         </Button>
       ) : (
         <Account buttonRef={buttonRef} onConnect={() => dialog.setOpen(true)} {...options} />
@@ -113,7 +114,12 @@ function describe(view: ConnectView): [title: string, text: string] {
           : `Confirm the connection in ${view.connector.name}.`,
       ];
     case "qr":
-      return ["Pair with your phone", "Scan this code with the wallet on your phone."];
+      return [
+        "Pair with your phone",
+        view.uri === undefined
+          ? "Preparing pairing code…"
+          : "Scan this code with the wallet on your phone.",
+      ];
     case "handoff":
       return [
         `Continue in ${view.link.wallet.name}`,
@@ -176,7 +182,8 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
             {title}
           </DialogTitle>
           <DialogDescription
-            className="text-balance"
+            // The second line that a small phone needs once the code is there.
+            className="text-balance in-data-[view=qr]:max-[359.98px]:min-h-10"
             data-slot="status"
             role={STATES[view.name] === "failed" ? "alert" : "status"}
           >
@@ -244,7 +251,7 @@ export function ConnectPanel(props: ConnectPanelProps) {
         onClose={close}
         className={className}
       >
-        <Skeleton className="mx-auto h-2 w-24" data-slot="skeleton" />
+        <Skeleton className="mx-auto h-2 w-24 rounded-lg" data-slot="skeleton" />
       </Panel>
     );
   const [title, text] = describe(view);
@@ -324,23 +331,28 @@ function Body({ view, dialog }: BodyProps) {
 
 type PairingProps = { view: ConnectView & { name: "qr" }; isConnected: boolean };
 
+/** The code covers its outline along the diagonal. Where nothing should move, it fades in. */
+const REVEAL = [
+  "[&_[data-slot=qr-modules]]:[clip-path:polygon(0_0,200%_0,0_200%)]",
+  "[&_[data-slot=qr-modules]]:transition-[clip-path,opacity] [&_[data-slot=qr-modules]]:duration-480 [&_[data-slot=qr-modules]]:ease-in-out",
+  "motion-safe:[&_[data-slot=qr-modules]]:starting:[clip-path:polygon(0_0,0_0,0_0)]",
+  "motion-reduce:[&_[data-slot=qr-modules]]:duration-150 motion-reduce:[&_[data-slot=qr-modules]]:starting:opacity-0",
+].join(" ");
+
 /** Has its final size from the start, so that nothing moves once the code arrives. */
 function Pairing({ view: { connector, uri, expiresAt }, isConnected }: PairingProps) {
   return (
     <>
       <div
-        className={`mx-auto grid aspect-square w-64 max-w-full overflow-hidden rounded-xl border bg-white transition-opacity *:[grid-area:1/1] [&>div]:relative [&>div]:grid [&>div]:place-items-center [&>div>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-modules]]:w-full [&_[data-slot=qr-modules]]:animate-in [&_[data-slot=qr-modules]]:fade-in-0 [&_[data-slot=qr-modules]]:duration-220 motion-reduce:[&_[data-slot=qr-modules]]:animate-none ${isConnected ? "opacity-20" : ""}`}
+        className={`mx-auto grid aspect-square w-64 max-w-full overflow-hidden rounded-[calc(var(--radius)*1.4)] border bg-white transition-opacity *:[grid-area:1/1] [&>div]:relative [&>div]:grid [&>div]:place-items-center [&>div>*]:[grid-area:1/1] [&_[data-slot=qr-badge]]:size-[14%] [&_[data-slot=qr-badge]>*]:size-full [&_[data-slot=qr-badge]>*]:ring-black/10 [&_[data-slot=qr-modules]]:w-full ${QR_EYES} ${REVEAL} ${isConnected ? "opacity-20" : ""}`}
       >
         <QrOutline
-          className={`size-full transition-opacity duration-160 ${uri === undefined ? "" : "opacity-0"}`}
+          className={`size-full transition-opacity duration-0 motion-reduce:delay-0 motion-reduce:duration-150 ${uri === undefined ? "" : "opacity-0 delay-480"}`}
         />
-        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri} isRounded>
+        <QrCode slot="pairing-qr" label="Pairing QR code" text={uri}>
           {connector.icon && <WalletIcon {...connector} />}
         </QrCode>
       </div>
-      <p role="status" className="sr-only">
-        {uri === undefined && "Preparing pairing code"}
-      </p>
       {/* There from the start, so that nothing moves once we know how long the code lasts. */}
       <p className="h-4 text-center text-xs text-muted-foreground" data-slot="expiry">
         {expiresAt !== undefined && (

@@ -268,12 +268,10 @@ describe.concurrent("the shadcn registry", () => {
       expect(lefts).toHaveLength(3);
       expect(new Set(lefts).size).toBe(1);
       const portrait = slot("portrait");
-      const isRound = await portrait
-        .locator('[data-slot="avatar"]')
-        .evaluate(
-          (node) => parseFloat(getComputedStyle(node).borderRadius) >= node.clientWidth / 2,
-        );
-      expect(isRound).toBe(true);
+      // By the radius of the app, which is 3px, and the size of the portrait.
+      expect(
+        await styleOf(portrait.locator('[data-slot="avatar"]'), "border-top-left-radius"),
+      ).toBe("5.4px");
       // As laid out, because the popover is still growing.
       const dock = await portrait
         .locator('[data-slot="network-button"]')

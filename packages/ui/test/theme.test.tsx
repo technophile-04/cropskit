@@ -171,6 +171,26 @@ describe("the shape", () => {
     expect(pixel(left + 6, top + 6)).toEqual([1, 2, 3]);
   });
 
+  test.each([0, 0.25, 0.5, 0.75])(
+    "leaves nothing of the button in the cut corner, %f px off the grid",
+    async (offset) => {
+      onRoot("light");
+      appCss(
+        `button { background-color: #ff0000; border-color: #ff0000 } body { margin: 0; padding: ${20 + offset}px; background: #ffffff }`,
+      );
+      render(<ConnectButton />, [mockWallet()]);
+      await expect.element(connectButton).toBeVisible();
+      await settled();
+      const { right, bottom } = slot("connect-button").getBoundingClientRect();
+      const pixel = await pixels();
+      const corner = [0, 1, 2].flatMap((inset) => [
+        pixel(Math.round(right) - 1 - inset, Math.round(bottom) - 1),
+        pixel(Math.round(right) - 1, Math.round(bottom) - 1 - inset),
+      ]);
+      expect(corner).toEqual(corner.map(() => [255, 255, 255]));
+    },
+  );
+
   test("keeps the focus ring in one piece", async () => {
     onRoot("light");
     appCss(`:root { --cropskit-ring: #ff0000 } body { margin: 20px; background: #ffffff }`);
