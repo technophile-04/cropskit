@@ -241,11 +241,18 @@ describe.concurrent("an edge case in the playground", () => {
     const { page, asked } = await open("Wrong network", onTestFinished);
     const button = page.locator('[data-slot="connect-button"]');
     await page.locator('[data-slot="connect-button"][data-state="unsupported-chain"]').waitFor();
+    const sizeOf = async (slot: string) => {
+      const box = await button.locator(`[data-slot="${slot}"]`).boundingBox();
+      return [box?.width, box?.height];
+    };
+    const warning = await sizeOf("chain-badge");
     const address = await button.textContent();
     expect(await labLink(page).getAttribute("href")).toBe("/lab");
     await page.getByRole("button", { name: "Switch to Ethereum" }).click();
     await page.locator('[data-slot="connect-button"][data-state="connected"]').waitFor();
     expect(await button.textContent()).toBe(address);
+    // The warning is no larger than the logo that takes its place.
+    expect(warning).toEqual(await sizeOf("chain-logo"));
     expect(asked).toEqual([]);
   });
 });
