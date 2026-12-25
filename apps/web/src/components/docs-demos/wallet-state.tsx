@@ -8,6 +8,7 @@ import { mainnet } from "wagmi/chains";
 import { Choice } from "@/components/choice";
 import { DemoStage } from "@/components/demo-stage";
 import { sandboxConfig } from "@/lib/sandbox/config";
+import { VITALIK } from "@/lib/sandbox/demo-chain";
 import { SANDBOX_BROWSER } from "@/lib/sandbox/demo-wallets";
 import { Sandbox } from "@/lib/sandbox/sandbox";
 import { useStage } from "@/lib/sandbox/use-slot";
@@ -35,7 +36,7 @@ const STATES: Record<Status, { name: Status; note: string }> = {
 
 /** The Wallet was used before if `isReturning`, and does not say whether it still knows the site. */
 function visit(isReturning: boolean) {
-  const wallet = hungAuthorizedWallet(SANDBOX_BROWSER);
+  const wallet = hungAuthorizedWallet({ ...SANDBOX_BROWSER, accounts: [VITALIK] });
   const recent = isReturning ? { recent: SANDBOX_BROWSER.id } : {};
   return { wallet, config: sandboxConfig({ connectors: [wallet], ...recent }) };
 }
@@ -87,7 +88,7 @@ export default function WalletStateDemo(): ReactNode {
       note={STATES[status].note}
     >
       <Sandbox key={reloads} create={create}>
-        {() => <ConnectButton portalContainer={stage} />}
+        {() => <ConnectButton resolveEns portalContainer={stage} />}
       </Sandbox>
     </DemoStage>
   );

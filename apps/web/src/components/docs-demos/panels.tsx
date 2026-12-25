@@ -44,6 +44,10 @@ function LoginPage({ canClose }: { canClose: boolean }): ReactNode {
       Open the panel
     </button>
   ) : (
-    <WalletPanels dialog={dialog} onClose={canClose ? () => setIsClosed(true) : undefined} />
+    <WalletPanels
+      dialog={dialog}
+      resolveEns
+      onClose={canClose ? () => setIsClosed(true) : undefined}
+    />
   );
 }

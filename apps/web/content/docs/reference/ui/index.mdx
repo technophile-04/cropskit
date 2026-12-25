@@ -57,7 +57,7 @@ Optional props for `ConnectButton`.
 
 - `mobileWallets`: Mobile wallet entries surfaced as direct deep links on mobile viewports. Requires a connector backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 - `ensName`, `ensAvatar`: Pre-resolved ENS name and avatar rendered as-is (verify ownership before passing).
-- `resolveEns`: Resolves ENS name and avatar through your configured Ethereum transport, displaying the name only when forward resolution matches the connected address. Defaults to `false`.
+- `resolveEns`: Resolves ENS name and avatar through your configured Ethereum transport, displaying the name only when forward resolution matches the connected address. Defaults to `false` to avoid unsolicited mainnet RPC and avatar fetches. Turning it on is recommended Ethereum UX best practice when `mainnet` is configured: see [ENS names and avatars](/docs/learn/connection-flow#ens).
 - `showBalance`: Fetches and displays native token balance while the account popover is open. Defaults to `false`.
 - `accountActions`: Custom actions rendered inside the account popover. Passing a render function receives a `close` callback.
 - `portalContainer`: Mount target for the dialog and popover portals. Defaults to `<body>`.
@@ -123,7 +123,7 @@ export function LoginPage() {
   return (
     <main>
       <ConnectPanel dialog={dialog} />
-      {!dialog.isOpen && <AccountPanel />}
+      {!dialog.isOpen && <AccountPanel resolveEns />}
     </main>
   );
 }
@@ -170,7 +170,7 @@ Connected account popover triggered by your own custom button element. Renders `
 import { AccountPopover } from "@cropskit/ui";
 
 export const Account = ({ address }: { address: string }) => (
-  <AccountPopover showBalance>
+  <AccountPopover resolveEns showBalance>
     <button>{address}</button>
   </AccountPopover>
 );

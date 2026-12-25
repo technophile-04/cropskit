@@ -123,6 +123,11 @@ async function open(
 }
 
 const slot = (root: Page | Locator, name: string): Locator => root.locator(`[data-slot="${name}"]`);
+/** Waits for the name of the account, and for the portrait that takes the place of its Blockie. */
+async function showsName(surface: Locator): Promise<void> {
+  await surface.getByText("vitalik.eth").first().waitFor();
+  await surface.locator('[data-slot="avatar"] img[src^="data:image/webp"]').first().waitFor();
+}
 const readJson = async (json: Locator | undefined): Promise<unknown> =>
   JSON.parse((await json?.textContent()) ?? "");
 /** The code of the page that the preview shows. */
@@ -152,9 +157,7 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
       const button = slot(demo, "connect-button");
       await button.click();
       await page.getByRole("dialog").getByRole("button", { name: "Dev Wallet" }).click();
-      await button.getByText("vitalik.eth").waitFor();
-      // The portrait of the name, which replaces the Blockie.
-      await button.locator('img[src^="data:image/webp"]').waitFor();
+      await showsName(button);
       await page.getByRole("dialog").waitFor({ state: "detached" });
     },
   );
@@ -222,6 +225,7 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     for (const state of ["unsupported-chain", "connected", "loading"]) {
       await option(state).click();
       await isIn(state);
+      if (state !== "loading") await showsName(slot(demo, "connect-button"));
     }
     // The deadline of the restore.
     await isIn("disconnected");
@@ -439,7 +443,9 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
 
   test("the panels get a close button from onClose", async (context) => {
     const { demo } = await open(screen, "reference/ui", "panels", context);
-    context.expect(await codeOf(demo)).toContain("<ConnectPanel dialog={dialog} />");
+    const code = await codeOf(demo);
+    context.expect(code).toContain("<ConnectPanel dialog={dialog} />");
+    context.expect(code).toContain("<AccountPanel resolveEns />");
     const close = demo.getByRole("button", { name: "Close" });
     await slot(demo, "wallet-option").first().waitFor();
     context.expect(await close.count()).toBe(0);
@@ -450,8 +456,8 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     await slot(demo, "pairing-option").click();
     await demo.getByRole("button", { name: "Simulate phone scan" }).waitFor();
     await slot(demo, "back").click();
-    await demo.getByRole("button", { name: "Sandbox Browser" }).click();
-    await slot(demo, "account-panel").waitFor();
+    await demo.getByRole("button", { name: "Dev Wallet" }).click();
+    await showsName(slot(demo, "account-panel"));
     await close.click();
     await slot(demo, "account-panel").waitFor({ state: "detached" });
     await demo.getByRole("button", { name: "Open the panel" }).click();
@@ -519,7 +525,9 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
 
     // What is on the map follows the app.
     context.expect(await demo.getByRole("radio", { name: "disconnect" }).count()).toBe(0);
-    await demo.getByRole("button", { name: "Sandbox Browser" }).click();
+    await demo.getByRole("button", { name: "Dev Wallet" }).click();
+    await showsName(slot(demo, "connect-button"));
+    await showsName(slot(demo, "account-panel"));
     await demo.getByRole("radio", { name: "disconnect" }).check();
     await context.expect.poll(() => outlined.allTextContents()).toEqual(["Disconnect"]);
     context

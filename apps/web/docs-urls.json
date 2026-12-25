@@ -79,6 +79,7 @@
     "connect-dialog",
     "connection-attempt",
     "disconnect",
+    "ens",
     "errors",
     "network",
     "restore",
