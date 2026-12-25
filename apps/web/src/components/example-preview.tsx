@@ -10,74 +10,81 @@ import {
 
 type Preview = {
   Demo: LazyExoticComponent<ComponentType>;
-  /** Room for the tallest that it gets, on a phone and wider, so that the page below never moves. */
+  /**
+   * Room for the tallest that it gets, so that the page below never moves: on a phone, wider, and
+   * wider with the larger controls that a finger needs.
+   */
   height: string;
 };
 
 const PREVIEWS: Record<string, Preview> = {
   "quick-start": {
     Demo: lazy(() => import("./docs-demos/quick-start")),
-    height: "min-h-52",
+    height: "min-h-[11.25rem] sm:min-h-[10rem]",
   },
   "quick-start-network": {
     Demo: lazy(() => import("./docs-demos/quick-start-network")),
-    height: "min-h-[21rem] sm:min-h-[18.5rem]",
+    height: "min-h-[20.5rem] sm:min-h-[18rem] sm:pointer-coarse:min-h-[19.25rem]",
   },
   discovery: {
     Demo: lazy(() => import("./docs-demos/discovery")),
-    height: "min-h-[55.5rem] sm:min-h-[45rem]",
+    height: "min-h-[39.25rem] sm:min-h-[33.5rem] sm:pointer-coarse:min-h-[34.25rem]",
+  },
+  "wallet-group": {
+    Demo: lazy(() => import("./docs-demos/wallet-group")),
+    height: "min-h-[48.5rem] sm:min-h-[42rem] sm:pointer-coarse:min-h-[44rem]",
   },
   "wallet-state": {
     Demo: lazy(() => import("./docs-demos/wallet-state")),
-    height: "min-h-[20rem] sm:min-h-[18rem]",
+    height: "min-h-[19.75rem] sm:min-h-[15rem] sm:pointer-coarse:min-h-[15.75rem]",
   },
   "connection-attempt": {
     Demo: lazy(() => import("./docs-demos/connection-attempt")),
-    height: "min-h-[33rem] sm:min-h-[29rem]",
+    height: "min-h-[32.25rem] sm:min-h-[28.75rem] sm:pointer-coarse:min-h-[29.5rem]",
   },
   "send-form": {
     Demo: lazy(() => import("./docs-demos/network-form")),
-    height: "min-h-[27rem] sm:min-h-[21.5rem]",
+    height: "min-h-[26.5rem] sm:min-h-[21.5rem] sm:pointer-coarse:min-h-[22.25rem]",
   },
   pairing: {
     Demo: lazy(() => import("./docs-demos/pairing")),
-    height: "min-h-[41rem] sm:min-h-[39rem]",
+    height: "min-h-[44rem] sm:min-h-[38.25rem]",
   },
   "hostile-wallets": {
     Demo: lazy(() => import("./docs-demos/hostile-wallets")),
-    height: "min-h-[56rem] sm:min-h-[46.5rem]",
+    height: "min-h-[56.25rem] sm:min-h-[46.5rem] sm:pointer-coarse:min-h-[50.75rem]",
   },
   customizer: {
     Demo: lazy(() => import("./docs-demos/customizer")),
-    height: "min-h-[90rem] sm:min-h-[56rem]",
+    height: "min-h-[57.75rem] sm:min-h-[52.5rem] sm:pointer-coarse:min-h-[60.75rem]",
   },
   "dom-inspector": {
     Demo: lazy(() => import("./docs-demos/dom-inspector")),
-    height: "min-h-[64rem] sm:min-h-[52rem]",
+    height: "min-h-[62.25rem] sm:min-h-[50rem] sm:pointer-coarse:min-h-[51.75rem]",
   },
   "connect-button": {
     Demo: lazy(() => import("./docs-demos/connect-button")),
-    height: "min-h-64 sm:min-h-60",
+    height: "min-h-[15rem] sm:min-h-[13.25rem] sm:pointer-coarse:min-h-[13.75rem]",
   },
   panels: {
     Demo: lazy(() => import("./docs-demos/panels")),
-    height: "min-h-[46rem] sm:min-h-[42.5rem]",
+    height: "min-h-[47.75rem] sm:min-h-[41.75rem] sm:pointer-coarse:min-h-[43.25rem]",
   },
   blockie: {
     Demo: lazy(() => import("./docs-demos/blockie")),
-    height: "min-h-80 sm:min-h-[17rem]",
+    height: "min-h-[20.25rem] sm:min-h-[15.5rem] sm:pointer-coarse:min-h-[16.25rem]",
   },
   "network-switcher": {
     Demo: lazy(() => import("./docs-demos/network-switcher")),
-    height: "min-h-[30.5rem] sm:min-h-[24.5rem]",
+    height: "min-h-[33.25rem] sm:min-h-[22.75rem] sm:pointer-coarse:min-h-[29.25rem]",
   },
   "surface-map": {
     Demo: lazy(() => import("./docs-demos/surface-map")),
-    height: "min-h-[69.5rem] sm:min-h-[56rem]",
+    height: "min-h-[60.75rem] sm:min-h-[54.25rem] sm:pointer-coarse:min-h-[58rem]",
   },
   "wallet-controls": {
     Demo: lazy(() => import("./docs-demos/headless")),
-    height: "min-h-[48rem] sm:min-h-[35.5rem]",
+    height: "min-h-[47.75rem] sm:min-h-[37.75rem]",
   },
 };
 

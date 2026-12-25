@@ -13,7 +13,7 @@ Assumes you are using [Prebuilt UI components](/docs/learn/connection-flow#compo
 :root {
   --cropskit-primary: #096450;
   --cropskit-primary-foreground: #ffffff;
-  --cropskit-radius: 6px;
+  --cropskit-radius: 8px;
 }
 ```
 
@@ -27,8 +27,8 @@ See [Styles](/docs/reference/ui/styles#variables) for the full token reference.
 
 ```css
 :root {
-  --cropskit-primary: light-dark(#096450, #7fd8c0);
-  --cropskit-primary-foreground: light-dark(#ffffff, #04261e);
+  --cropskit-primary: light-dark(#096450, #73e1bf);
+  --cropskit-primary-foreground: light-dark(#ffffff, #092d27);
 }
 ```
 
@@ -58,7 +58,17 @@ See [Data attributes](/docs/reference/ui/styles#attributes) for the contract of 
 
 ## Scoped theming and portals [#section]
 
-Define CSS tokens on a container element to theme a specific region. Because dialogs and popovers portal into `<body>` by default, pass `portalContainer` so portaled surfaces inherit the scoped tokens:
+Define CSS tokens on a container element to theme a specific region:
+
+```css
+.checkout {
+  --cropskit-primary: light-dark(#096450, #73e1bf);
+  --cropskit-primary-foreground: light-dark(#ffffff, #092d27);
+  --cropskit-radius: 8px;
+}
+```
+
+Because dialogs and popovers portal into `<body>` by default, pass `portalContainer` so portaled surfaces inherit the scoped tokens:
 
 <ExamplePreview demo="customizer" title="One section with its own tokens">
 
@@ -95,8 +105,8 @@ When CSS tokens and slot overrides are not enough, step down one layer:
 @import "@cropskit/ui/styles.css";
 
 :root {
-  --cropskit-primary: light-dark(#096450, #7fd8c0);
-  --cropskit-primary-foreground: light-dark(#ffffff, #04261e);
-  --cropskit-radius: 6px;
+  --cropskit-primary: light-dark(#096450, #73e1bf);
+  --cropskit-primary-foreground: light-dark(#ffffff, #092d27);
+  --cropskit-radius: 8px;
 }
 ```

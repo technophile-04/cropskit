@@ -1,4 +1,4 @@
-import type { ConnectDialog } from "@cropskit/react";
+import { type ConnectDialog, useConnectDialog } from "@cropskit/react";
 import { AccountPanel, ConnectPanel } from "@cropskit/ui";
 import type { ReactNode } from "react";
 
@@ -18,3 +18,6 @@ export function WalletPanels({ dialog, showBalance, onClose }: WalletPanelsProps
     </>
   );
 }
+
+/** The same, for an app that has nothing else to do with the dialog. */
+export const WalletApp = (): ReactNode => <WalletPanels dialog={useConnectDialog()} />;

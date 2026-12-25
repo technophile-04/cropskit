@@ -38,15 +38,20 @@ export function DemoStage(props: DemoStageProps): ReactNode {
 /** Spaces, an attribute of a selector, or a word. */
 const PARTS = /\s+|\[data-[^\]]*\]|\S+?(?=\[data-|\s|$)/g;
 
-/** Text that follows the app, such as its state. */
+/** Text that follows the app, such as its state. What a line cannot fit hangs below its start. */
 export function Readout({ label, children }: { label: string; children: string }): ReactNode {
   return (
     <div className="preview-readout">
       <p>{label}</p>
       <pre>
-        {Array.from(children.matchAll(PARTS), ({ 0: part, index }) =>
-          part.trim() === "" ? part : <span key={index}>{part}</span>,
-        )}
+        {children.split(/(?<=\n)/).map((line, row) => (
+          // oxlint-disable-next-line react/no-array-index-key -- a line is its place in the text.
+          <span key={row}>
+            {Array.from(line.matchAll(PARTS), ({ 0: part, index }) =>
+              part.trim() === "" ? part : <span key={index}>{part}</span>,
+            )}
+          </span>
+        ))}
       </pre>
     </div>
   );

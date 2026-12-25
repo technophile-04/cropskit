@@ -1,10 +1,9 @@
 import "@cropskit/ui/styles.css";
-import { useConnectDialog } from "@cropskit/react";
-import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { ConnectButton } from "@cropskit/ui";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { Choice } from "@/components/choice";
 import { DemoStage, Readout } from "@/components/demo-stage";
-import { WalletPanels } from "@/components/wallet-panels";
+import { WalletApp } from "@/components/wallet-panels";
 import { demoApp } from "@/lib/sandbox/demo-app";
 import { CONTRACT, type SlotName, SLOTS, surfacesIn } from "@/lib/sandbox/dom-contract";
 import { Sandbox } from "@/lib/sandbox/sandbox";
@@ -21,21 +20,25 @@ const slotsIn = (root: HTMLElement): string =>
 export default function SurfaceMap(): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<SlotName>("wallet-option");
-  const present = new Set((useStage(stage, slotsIn) ?? "").split(" "));
+  const picker = useRef<HTMLDivElement>(null);
+  const slots = useStage(stage, slotsIn) ?? "";
+  const present = new Set(slots.split(" "));
   const surfaces = useStage(stage, surfacesIn, CONTRACT);
   useOutline(stage, selectorOf(slot));
+  useChosenInView(picker, slots);
   const options = SLOTS.filter((name) => present.has(name)).map((name) => [name, { name }]);
   return (
     <DemoStage
       ref={stage}
       controls={
-        <Choice
-          label="data-slot"
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `Object.fromEntries` forgets the keys.
-          options={Object.fromEntries(options) as Record<SlotName, { name: string }>}
-          value={slot}
-          onChange={setSlot}
-        />
+        <div ref={picker} className="preview-strip">
+          <Choice
+            label="data-slot"
+            options={Object.fromEntries(options)}
+            value={slot}
+            onChange={setSlot}
+          />
+        </div>
       }
       output={<Readout label="Surfaces and their state">{surfaces ?? ""}</Readout>}
       note={
@@ -47,7 +50,8 @@ export default function SurfaceMap(): ReactNode {
       <Sandbox create={demoApp}>
         {({ scan }) => (
           <>
-            <App portal={stage} />
+            <ConnectButton portalContainer={stage} />
+            <WalletApp />
             <ScanButton stage={stage} onScan={scan}>
               Simulate phone scan
             </ScanButton>
@@ -58,15 +62,15 @@ export default function SurfaceMap(): ReactNode {
   );
 }
 
-function App({ portal }: { portal: RefObject<HTMLElement | null> }): ReactNode {
-  const dialog = useConnectDialog();
-  return (
-    <>
-      <ConnectButton portalContainer={portal} />
-      <WalletPanels dialog={dialog} />
-      <NetworkSwitcher />
-    </>
-  );
+/** On a phone the slots are one row that scrolls. Keeps the chosen one in it, and the page in place. */
+function useChosenInView(picker: RefObject<HTMLElement | null>, slots: string): void {
+  useEffect(() => {
+    const chosen = picker.current?.querySelector<HTMLElement>("label:has(:checked)");
+    const row = chosen?.parentElement;
+    if (chosen && row)
+      row.scrollLeft =
+        chosen.offsetLeft - row.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
+  }, [picker, slots]);
 }
 
 /** Marks what matches, now and after each change. The kit renders these, so no prop can. */

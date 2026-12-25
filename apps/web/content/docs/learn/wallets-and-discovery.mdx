@@ -92,6 +92,8 @@ Because standard `wagmi` connectors do not carry UI hints, **Wallet Metadata** a
 
 Use [`wallet`](/docs/reference/core/config#wallet) to attach metadata to any connector:
 
+<ExamplePreview demo="wallet-group" title="Groups in the picker">
+
 ```ts
 import { wallet } from "@cropskit/core/config";
 import { createConfig, http, injected } from "wagmi";
@@ -104,6 +106,8 @@ export const config = createConfig({
   transports: { [mainnet.id]: http() },
 });
 ```
+
+</ExamplePreview>
 
 Wallet Metadata only affects presentation; it never alters signing or connection semantics.
 

@@ -666,7 +666,7 @@ describe("Markdown for agents", () => {
       })),
     );
     const LEAK =
-      /<\/?(?:ExamplePreview|LivePreview)|\[!(?:code|fold|endfold)\b|---cut|^\s*\/\/\s*\^[?|]|^[ \t]*\/\/ ?@(?!(?:filename|log|warn|error|annotate)\b)\w+(?::|[ \t]*$)/gm;
+      /<\/?(?:ExamplePreview|LivePreview|include)\b|\[!(?:code|fold|endfold)\b|---cut|^\s*\/\/\s*\^[?|]|^[ \t]*\/\/ ?@(?!(?:filename|log|warn|error|annotate)\b)\w+(?::|[ \t]*$)/gm;
     const leaks = [["/llms-full.txt", full], ...texts.map(({ url, text }) => [url, text])]
       .map(([url, text = ""]) => ({ url, leaked: text.match(LEAK) }))
       .filter(({ leaked }) => leaked !== null);

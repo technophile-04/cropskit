@@ -27,7 +27,12 @@ export function Sandbox<App extends SandboxApp>(props: SandboxProps<App>): React
   useEffect(() => {
     const next = create();
     setApp(next);
-    return next.dispose;
+    return () => {
+      next.dispose?.();
+      // Or `wagmi` goes on to subscribe a config that nobody uses to each extension that turns up.
+      // oxlint-disable-next-line no-underscore-dangle -- it has no public way to stop.
+      next.config._internal.mipd?.destroy();
+    };
   }, [create]);
   return (
     app && (
