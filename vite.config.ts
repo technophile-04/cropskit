@@ -110,6 +110,8 @@ export default defineConfig({
         test: {
           name: "playground",
           include: ["tests/playground/*.test.ts"],
+          // As long as the pages give an element to appear, because a busy runner is slow.
+          expect: { poll: { timeout: 10_000 } },
           testTimeout: 40_000,
           globalSetup: "tests/playground/serve-site.ts",
           // Each test loads a page of its own, and the runner of CI has few cores to start them with.

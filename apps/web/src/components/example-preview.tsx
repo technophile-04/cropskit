@@ -24,7 +24,7 @@ const PREVIEWS: Record<string, Preview> = {
   },
   "quick-start-network": {
     Demo: lazy(() => import("./docs-demos/quick-start-network")),
-    height: "min-h-[20.5rem] sm:min-h-[18rem] sm:pointer-coarse:min-h-[19.25rem]",
+    height: "min-h-[20.5rem] sm:min-h-[19.25rem]",
   },
   discovery: {
     Demo: lazy(() => import("./docs-demos/discovery")),
@@ -32,11 +32,11 @@ const PREVIEWS: Record<string, Preview> = {
   },
   "wallet-group": {
     Demo: lazy(() => import("./docs-demos/wallet-group")),
-    height: "min-h-[48.5rem] sm:min-h-[42rem] sm:pointer-coarse:min-h-[44rem]",
+    height: "min-h-[48.5rem] sm:min-h-[43.25rem] sm:pointer-coarse:min-h-[44rem]",
   },
   "wallet-state": {
     Demo: lazy(() => import("./docs-demos/wallet-state")),
-    height: "min-h-[19.75rem] sm:min-h-[15rem] sm:pointer-coarse:min-h-[15.75rem]",
+    height: "min-h-[19.75rem] sm:min-h-[17rem] sm:pointer-coarse:min-h-[18.5rem]",
   },
   "connection-attempt": {
     Demo: lazy(() => import("./docs-demos/connection-attempt")),
@@ -52,15 +52,15 @@ const PREVIEWS: Record<string, Preview> = {
   },
   "hostile-wallets": {
     Demo: lazy(() => import("./docs-demos/hostile-wallets")),
-    height: "min-h-[56.25rem] sm:min-h-[46.5rem] sm:pointer-coarse:min-h-[50.75rem]",
+    height: "min-h-[56.25rem] sm:min-h-[49.75rem] sm:pointer-coarse:min-h-[50.75rem]",
   },
   customizer: {
     Demo: lazy(() => import("./docs-demos/customizer")),
-    height: "min-h-[57.75rem] sm:min-h-[52.5rem] sm:pointer-coarse:min-h-[60.75rem]",
+    height: "min-h-[64rem] sm:min-h-[59.75rem] sm:pointer-coarse:min-h-[60.75rem]",
   },
   "dom-inspector": {
     Demo: lazy(() => import("./docs-demos/dom-inspector")),
-    height: "min-h-[62.25rem] sm:min-h-[50rem] sm:pointer-coarse:min-h-[51.75rem]",
+    height: "min-h-[62.25rem] sm:min-h-[52rem] sm:pointer-coarse:min-h-[52.75rem]",
   },
   "connect-button": {
     Demo: lazy(() => import("./docs-demos/connect-button")),
@@ -68,7 +68,7 @@ const PREVIEWS: Record<string, Preview> = {
   },
   panels: {
     Demo: lazy(() => import("./docs-demos/panels")),
-    height: "min-h-[47.75rem] sm:min-h-[41.75rem] sm:pointer-coarse:min-h-[43.25rem]",
+    height: "min-h-[47.75rem] sm:min-h-[43rem] sm:pointer-coarse:min-h-[43.25rem]",
   },
   blockie: {
     Demo: lazy(() => import("./docs-demos/blockie")),
@@ -76,15 +76,15 @@ const PREVIEWS: Record<string, Preview> = {
   },
   "network-switcher": {
     Demo: lazy(() => import("./docs-demos/network-switcher")),
-    height: "min-h-[33.25rem] sm:min-h-[22.75rem] sm:pointer-coarse:min-h-[29.25rem]",
+    height: "min-h-[35rem] sm:min-h-[27.75rem] sm:pointer-coarse:min-h-[29.25rem]",
   },
   "surface-map": {
     Demo: lazy(() => import("./docs-demos/surface-map")),
-    height: "min-h-[60.75rem] sm:min-h-[54.25rem] sm:pointer-coarse:min-h-[58rem]",
+    height: "min-h-[60.75rem] sm:min-h-[56.5rem] sm:pointer-coarse:min-h-[58rem]",
   },
   "wallet-controls": {
     Demo: lazy(() => import("./docs-demos/headless")),
-    height: "min-h-[47.75rem] sm:min-h-[37.75rem]",
+    height: "min-h-[47.75rem] sm:min-h-[38.75rem]",
   },
 };
 
