@@ -1,6 +1,6 @@
 import type { Locator, Page } from "playwright";
 import { describe, test } from "vite-plus/test";
-import { type Scheme, THEMES } from "../../apps/web/src/components/playground/themes.ts";
+import { type Scheme, STYLES } from "../../apps/web/src/components/playground/themes.ts";
 import { auditOf, visit } from "./site.ts";
 
 const EXTENSION = { name: "Fern", rdns: "org.example.fern", allFrames: true };
@@ -117,6 +117,12 @@ describe.concurrent("the playground of the homepage", () => {
     expect(await pressed(page)).toEqual([]);
     await button.getByText("vitalik.eth").waitFor();
 
+    // An edge case is an app of its own, and leaves this one as it was.
+    await pill(page, "Declined").click();
+    await panel.getByRole("button", { name: "Try again" }).waitFor();
+    await pill(page, "Declined").click();
+    await button.getByText("vitalik.eth").waitFor();
+
     await pill(page, "Connect").click();
     await panel.getByRole("button", { name: "Dev Wallet" }).waitFor();
     await panel.getByRole("button", { name: "Close" }).click();
@@ -191,17 +197,143 @@ describe.concurrent("an edge case in the playground", () => {
   });
 });
 
+const style = async (page: Page, name: string): Promise<void> => {
+  const styles = page.getByRole("group", { name: "Style" });
+  // The header of the site may be in front of it, if the page has scrolled.
+  await styles.getByRole("radio", { name, exact: true }).dispatchEvent("click");
+};
+
+describe.concurrent("the Command style", () => {
+  test("connects, switches network and disconnects with the keyboard alone", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { page, asked } = await visit("/", { onFinished: onTestFinished });
+    await page.locator('[data-slot="connect-button"]').waitFor();
+    await style(page, "Command");
+    // Nothing of the ready-made components is left on the stage.
+    await page.locator(".command-trigger").waitFor();
+    expect(await page.locator(".pg-stage [data-cropskit]").count()).toBe(0);
+
+    // Out of sight, the keys open the search of the site, as its header says.
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByRole("dialog").getByPlaceholder("Search").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+
+    await page.locator(".command-trigger").scrollIntoViewIfNeeded();
+    await page.getByRole("radio", { name: "Command" }).focus();
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog");
+    await palette.getByRole("option", { name: "Sandbox Browser" }).waitFor();
+    await page.keyboard.type("dev");
+    expect(await palette.getByRole("option").allTextContents()).toEqual(["Dev Wallet"]);
+    await page.keyboard.press("Enter");
+    const trigger = page.locator(".command-trigger");
+    await trigger.getByText("vitalik.eth").waitFor();
+    await palette.waitFor({ state: "detached" });
+    // The search of the site listens to the same keys, and would be next to it.
+    expect(await page.locator('[role="dialog"], dialog').count()).toBe(0);
+
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("base");
+    await page.keyboard.press("Enter");
+    await trigger.getByText("Base").waitFor();
+    await page.keyboard.press("Escape");
+    await palette.waitFor({ state: "detached" });
+    // Back to where the keys were pressed.
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("value"))).toBe(
+      "command",
+    );
+
+    await trigger.press("Enter");
+    // The last one, which the list wraps around to.
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await trigger.getByText("Connect wallet").waitFor();
+    await palette.waitFor({ state: "detached" });
+    expect(asked).toEqual([]);
+  });
+
+  test("does the same with a click, also in the page", async ({ expect, onTestFinished }) => {
+    const { page, asked } = await visit("/", { onFinished: onTestFinished });
+    await page.locator('[data-slot="connect-button"]').waitFor();
+    await style(page, "Command");
+    await page.locator(".command-trigger").click();
+    await page.getByRole("dialog").getByRole("option", { name: "Phone QR (demo)" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Simulate scan" }).click();
+    await page.locator(".command-trigger").getByText("0x7099…79C8").waitFor();
+
+    await pill(page, "Account").click();
+    const palette = page.locator(".command-palette");
+    await palette.getByRole("option", { name: "Disconnect" }).click();
+    await palette.getByRole("option", { name: "Dev Wallet" }).waitFor();
+    expect(await pressed(page)).toEqual(["Connect"]);
+    await palette.getByRole("button", { name: "Close" }).click();
+    await palette.waitFor({ state: "detached" });
+    expect(await pressed(page)).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  test("connects the visitor’s own extension", async ({ onTestFinished }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished, extensions: [EXTENSION] });
+    await page.locator('[data-slot="connect-button"]').waitFor();
+    await style(page, "Command");
+    await page.locator(".command-trigger").click();
+    await page.getByRole("dialog").getByRole("option", { name: "Fern" }).click();
+    await page.locator(".command-trigger").getByText("0x7099…79C8").waitFor();
+  });
+});
+
+describe.concurrent("View code", () => {
+  test("shows what the look on the stage takes, and copies it", async ({
+    expect,
+    onTestFinished,
+  }) => {
+    const { page, context, asked } = await visit("/", { onFinished: onTestFinished });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const code = page.locator(".pg-code");
+    const tab = (name: string): Promise<void> =>
+      code.getByRole("button", { name, exact: true }).click();
+    const shows = (text: string): Promise<void> => code.getByText(text).first().waitFor();
+    await code.getByRole("button", { name: "View code" }).click();
+
+    await shows("--cropskit-radius: 0px;");
+    await page.getByRole("radio", { name: "Round" }).check({ force: true });
+    await page.getByRole("radio", { name: "Jade" }).check({ force: true });
+    await shows("--cropskit-radius: 16px;");
+    await shows("--cropskit-primary: #096450;");
+    await code.getByRole("button", { name: "Copy Text" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      ":root {\n  --cropskit-primary: #096450;\n  --cropskit-primary-foreground: #ffffff;\n  --cropskit-radius: 16px;\n}",
+    );
+    await tab("shadcn registry");
+    await shows("npx @cropskit/cli add ui");
+
+    await style(page, "Monochrome");
+    await tab("CSS tokens");
+    await shows("--cropskit-border: #000000;");
+    await style(page, "Win95");
+    await shows('[data-slot="connect-modal"]');
+    await style(page, "Slop");
+    await shows("--candy");
+    await style(page, "Command");
+    await shows("useConnectDialog");
+    expect(asked).toEqual([]);
+  });
+});
+
 /** Each state, and what the stage shows once it is there. */
 const STATES = {
   Connect: '[data-view="picker"]',
   QR: '[data-view="qr"] [data-slot="demo-scan"]',
-  Account: '[data-slot="account-panel"] [data-slot="ens"]',
-  Locked: '[data-view="pending"] [data-slot="status"]',
-  Declined: '[data-slot="retry"]',
-  "Wrong network": '[data-slot="switch-network"]',
+  Account: ':is([data-slot="account-panel"], .command-palette[data-view="account"])',
+  Locked: '[data-view="pending"]',
+  Declined: '[data-view="error"]',
+  "Wrong network": ':is([data-state="unsupported-chain"])',
 };
 const SCHEMES: Scheme[] = ["light", "dark"];
-const looks = Object.values(THEMES).flatMap(({ name }) =>
+const looks = Object.values(STYLES).flatMap(({ name }) =>
   SCHEMES.map((scheme) => ({ name, scheme })),
 );
 
@@ -213,8 +345,7 @@ describe.concurrent("every state on the stage", () => {
         onFinished: onTestFinished,
         options: { colorScheme: scheme, viewport: { width: 320, height: 800 } },
       });
-      const themes = page.getByRole("group", { name: "Theme" });
-      await themes.getByRole("radio", { name, exact: true }).check({ force: true });
+      await style(page, name);
       const found: Record<string, string[]> = { button: await auditOf(page, "#playground") };
       for (const [state, sign] of Object.entries(STATES)) {
         await pill(page, state).click();

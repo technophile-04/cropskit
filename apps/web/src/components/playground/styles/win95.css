@@ -1,0 +1,140 @@
+/*
+ * Win95, on the documented slots of the kit and nothing else. Put the class on `<body>`. The kit is in
+ * a cascade layer, so these rules win without `!important`.
+ */
+.win95 {
+  --cropskit-primary: #000080;
+  --cropskit-primary-foreground: #ffffff;
+  --cropskit-radius: 0px;
+  --cropskit-popover: #c0c0c0;
+  --cropskit-popover-foreground: #000000;
+  --cropskit-foreground: #000000;
+  --cropskit-muted: #c0c0c0;
+  --cropskit-muted-foreground: #000000;
+  --cropskit-border: #808080;
+  --cropskit-ring: #000000;
+  --cropskit-warning: #4d3200;
+  --cropskit-cut: 0px;
+  --cropskit-shadow: none;
+  --cropskit-font-sans: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+  --raised:
+    inset -1px -1px #0a0a0a, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --pressed:
+    inset -1px -1px #ffffff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --sunken:
+    inset -1px -1px #ffffff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #0a0a0a;
+
+  & [data-cropskit] {
+    color-scheme: light;
+  }
+  /* Windows, with a title bar. */
+  &
+    :is(
+      [data-slot="connect-modal"],
+      [data-slot="connect-panel"],
+      [data-slot="account-popover"],
+      [data-slot="account-panel"]
+    ) {
+    padding: 3px;
+    border: 0;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+  }
+  & [data-slot="header"] {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0 3px 0 8px;
+    background: #000080;
+    color: #ffffff;
+  }
+  & [data-slot="title"] {
+    flex: 1;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-align: start;
+  }
+  /* The small square ones, which a finger still hits around their edge. */
+  & :is([data-slot="close"], [data-slot="back"]) {
+    position: relative;
+    min-inline-size: 22px;
+    min-block-size: 20px;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+    color: #000000;
+  }
+  & :is([data-slot="close"], [data-slot="back"])::after {
+    position: absolute;
+    inset: -12px;
+    content: "";
+  }
+  & :is([data-slot="close"], [data-slot="back"]) svg {
+    inline-size: 14px;
+    block-size: 14px;
+    stroke-width: 3;
+    stroke-linecap: square;
+  }
+  & [data-slot="view"] {
+    padding: 14px;
+  }
+  /* Whatever can be pressed. */
+  & [data-slot="connect-button"],
+  &
+    [data-cropskit]
+    :is(
+      [data-slot="wallet-option"],
+      [data-slot="pairing-option"],
+      [data-slot="switch"],
+      [data-slot="mobile-link"],
+      [data-slot="exits"] > button,
+      [data-slot="notice"] > button,
+      [data-slot="account-actions"] > *,
+      [data-primary]
+    ) {
+    border: 0;
+    border-radius: 0;
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+    color: #000000;
+    font-weight: 400;
+    transition: none;
+  }
+  & [data-slot="account-actions"] {
+    gap: 6px;
+    padding-block-start: 14px;
+    border-block-start: 1px solid #808080;
+    box-shadow: 0 -1px #ffffff inset;
+  }
+  & [data-slot="connect-button"]:active,
+  & [data-cropskit] button:active {
+    box-shadow: var(--pressed);
+    transform: none;
+  }
+  & [data-slot="connect-button"][data-state="disconnected"] {
+    font-weight: 700;
+  }
+  & :focus-visible {
+    outline: 1px dotted #000000;
+    outline-offset: -5px;
+  }
+  & [data-slot="title"]:focus-visible {
+    outline: none;
+  }
+  & :is([data-slot="wallet-icon"], [data-slot="avatar"]),
+  & [data-slot="avatar"]:has(> img),
+  & [data-slot="portrait"] > [data-slot="avatar"] {
+    border-radius: 0;
+  }
+  & [data-slot="pairing-qr"] {
+    outline: 0;
+    box-shadow: var(--sunken);
+  }
+  & [data-slot="progress"] rect + rect {
+    stroke: #000080;
+    stroke-linecap: butt;
+    animation-timing-function: steps(12);
+  }
+}
