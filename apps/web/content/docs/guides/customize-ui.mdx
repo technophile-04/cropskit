@@ -17,7 +17,7 @@ Assumes you are using [Prebuilt UI components](/docs/learn/connection-flow#compo
 }
 ```
 
-Out of the box, corners are square and the primary button of each view has one cut corner. Any radius above zero makes every corner whole again.
+Every corner follows one radius, `8px` out of the box. At `--cropskit-radius: 0px`, corners are square and the primary button of each view has one cut corner.
 
 Applications using shadcn/ui can skip this block: `@cropskit/ui` automatically inherits `--primary`, `--radius`, and other standard shadcn/ui variables when `--cropskit-*` tokens are unset.
 

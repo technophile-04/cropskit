@@ -64,7 +64,7 @@ const inkOn = (ink: string, paper: string, muted: string, hint: string): Variabl
 });
 
 export const STYLES: Record<StyleId, Preset> = {
-  default: { name: "Default", adjusts: { accent: "violet", corners: "sharp" } },
+  default: { name: "Default", adjusts: { accent: "violet", corners: "soft" } },
   mono: {
     name: "Monochrome",
     adjusts: { accent: "ink", corners: "sharp" },
@@ -80,7 +80,7 @@ export const STYLES: Record<StyleId, Preset> = {
 
 export type Look = { style: StyleId; accent: AccentId; corners: CornersId };
 
-export const FIRST_LOOK: Look = { style: "default", accent: "violet", corners: "sharp" };
+export const FIRST_LOOK: Look = { style: "default", accent: "violet", corners: "soft" };
 
 /** Each style starts from its own accent and corners. */
 export const lookOf = (style: StyleId, before: Look): Look => ({

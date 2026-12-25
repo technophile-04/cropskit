@@ -13,7 +13,7 @@ Any unset `--cropskit-*` token falls back to the corresponding shadcn/ui variabl
 | ------------------------------- | ---------------------- | --------------------------------- |
 | `--cropskit-primary`            | `--primary`            | `#5044c8`, `#b5aeff`              |
 | `--cropskit-primary-foreground` | `--primary-foreground` | `#fff`, `#171331`                 |
-| `--cropskit-radius`             | `--radius`             | `0px`                             |
+| `--cropskit-radius`             | `--radius`             | `8px`                             |
 | `--cropskit-cut`                |                        | `8px`                             |
 | `--cropskit-background`         | `--background`         | `#f8f9fc`, `#11131a`              |
 | `--cropskit-foreground`         | `--foreground`         | `#191d2b`, `#f4f5fb`              |
@@ -35,7 +35,7 @@ Any unset `--cropskit-*` token falls back to the corresponding shadcn/ui variabl
 | `--cropskit-ease-drawer`        |                        | `cubic-bezier(0.32, 0.72, 0, 1)`  |
 | `--cropskit-z-index`            |                        | `2147483000`                      |
 
-`--cropskit-cut` is the size of the 45° corner cut from the primary button of each view. It applies only while the radius is `0px`: any `--cropskit-radius` or host `--radius` above zero leaves every corner whole. Set it to `0px` for plain square buttons. Focus rings are never clipped.
+`--cropskit-cut` is the size of the 45° corner cut from the primary button of each view. It applies only while the radius is `0px`, so set `--cropskit-radius: 0px` to see it. Set `--cropskit-cut: 0px` as well for plain square buttons. Focus rings are never clipped.
 
 See [Customize UI with CSS Tokens](/docs/guides/customize-ui) for practical theming recipes. Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
@@ -72,7 +72,7 @@ Stable styling and Playwright selector contract. Rely only on these attributes; 
 Stable `data-slot` values:
 - Surfaces: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, and `network-switcher`.
 - Layout: `header`, `title`, `view`, `label`, `notice`, `exits`, and `account-actions`.
-- Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, and `disconnect`.
+- Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `network-button`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, and `disconnect`.
 - Pictures: `wallet-icon`, `avatar`, `portrait`, `pairing-qr`, and `progress`.
 
 A panel has the same slots inside as the surface it stands in for. To style both, select both roots:

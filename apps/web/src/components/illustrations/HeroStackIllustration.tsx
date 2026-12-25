@@ -148,7 +148,7 @@ const frames = {
     w: 264,
     h: 214,
     tag: "01 / UI · SHARP",
-    foot: "Square default with 45° cut button",
+    foot: "Square corners with a 45° cut button",
     label: "Wallet picker in the sharp style showing Rabby, MetaMask, and WalletConnect.",
   },
   "ui-soft": {

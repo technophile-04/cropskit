@@ -425,7 +425,7 @@ describe.concurrent("View code", () => {
     const shows = (text: string): Promise<void> => code.getByText(text).first().waitFor();
     await code.getByRole("button", { name: "View code" }).click();
 
-    await shows("--cropskit-radius: 0px;");
+    await shows("--cropskit-radius: 8px;");
     await page.getByRole("radio", { name: "Round" }).check({ force: true });
     await page.getByRole("radio", { name: "Jade" }).check({ force: true });
     await shows("--cropskit-radius: 16px;");
