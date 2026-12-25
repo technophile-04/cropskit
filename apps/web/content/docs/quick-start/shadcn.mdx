@@ -57,8 +57,8 @@ For server-rendered apps, use the cookie-backed config and provider setup from t
 
 The generated blocks compose your existing `button`, `dialog`, `popover`, `separator`, and `skeleton` primitives while delegating state and lifecycle behavior to `@cropskit/react` hooks:
 
-- `components/cropskit-connect.tsx` renders each view returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog).
-- `components/cropskit-account.tsx` renders the connected account summary from [`useWallet`](/docs/reference/react#useWallet).
+- `components/cropskit-connect.tsx` renders each view returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog), in a dialog ([`ConnectButton`](/docs/reference/ui#ConnectButton)) or in the page ([`ConnectPanel`](/docs/reference/ui#ConnectPanel)).
+- `components/cropskit-account.tsx` renders the connected account summary from [`useWallet`](/docs/reference/react#useWallet), in a popover or in the page ([`AccountPanel`](/docs/reference/ui#AccountPanel)).
 - `components/cropskit-network.tsx` renders inline chain-mismatch prompts and switchers.
 - `components/cropskit-parts.tsx` holds shared internal primitives.
 

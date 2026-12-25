@@ -17,7 +17,7 @@ import type { ScenarioId } from "./scenarios";
 /** The hands of the run. Each step waits until the page has what it needs. */
 export type Pilot = {
   click: (selector: string) => Promise<void>;
-  see: (selector: string) => Promise<void>;
+  see: (selector: string, text?: string) => Promise<void>;
   sleep: (ms: number) => Promise<void>;
 };
 
@@ -28,8 +28,12 @@ export type Setup = {
   dispose?: () => void;
 };
 
-const PANEL = '[data-slot="connect-modal"]';
+const PANEL = '[data-slot="connect-panel"]';
+const ACCOUNT = '[data-slot="account-panel"]';
 const WALLET = `${PANEL} [data-slot="wallet-option"]`;
+
+/** What the kit asks when a wallet is slow. */
+export const STILL_WAITING = "Still waiting?";
 
 /** Time for a visitor to read a screen before the next click. */
 const READ_MS = 900;
@@ -95,7 +99,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
     async play(pilot) {
       const { click, see, sleep } = pilot;
       await choose(pilot);
-      await see(`${PANEL} [data-delayed="true"]`);
+      await see(`${PANEL} [data-slot="status"]`, STILL_WAITING);
       await sleep(1.5 * READ_MS);
       await click(`${PANEL} [data-slot="back"]`);
     },
@@ -160,9 +164,9 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
       recent: "Second",
     }),
     async play({ click, see, sleep }) {
-      await see(`${PANEL} [data-slot="disconnect"]`);
+      await see(`${ACCOUNT} [data-slot="disconnect"]`);
       await sleep(2 * READ_MS);
-      await click(`${PANEL} [data-slot="disconnect"]`);
+      await click(`${ACCOUNT} [data-slot="disconnect"]`);
     },
   }),
 };

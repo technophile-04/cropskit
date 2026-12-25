@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/ui"
-description: Prebuilt React 19 connect button, modal, account popover, and network switcher components.
+description: Prebuilt React 19 connect button, modal, inline panels, account popover, and network switcher components.
 package: "@cropskit/ui"
 ---
 
@@ -100,6 +100,53 @@ Props for `ConnectModal`.
 
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
+### `ConnectPanel` [#ConnectPanel]
+
+```ts signature
+function ConnectPanel(props: ConnectPanelProps): ReactNode;
+```
+
+The views of `ConnectModal` in the flow of the page, for a `/login` route or an onboarding step. It has no backdrop, focus trap, or scroll lock, and leaves focus alone until the visitor uses it. Renders `null` while a Wallet is connected.
+
+```tsx
+import { useConnectDialog } from "@cropskit/react";
+import { AccountPanel, ConnectPanel } from "@cropskit/ui";
+
+export function LoginPage() {
+  const dialog = useConnectDialog();
+  return (
+    <main>
+      <ConnectPanel dialog={dialog} />
+      {!dialog.isOpen && <AccountPanel />}
+    </main>
+  );
+}
+```
+
+After a connection, the panel confirms it for 750 ms. Sharing `dialog` lets the account wait for that.
+
+Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
+
+### `ConnectPanelProps` [#ConnectPanelProps]
+
+```ts signature
+type ConnectPanelProps = {
+  mobileWallets?: readonly MobileWallet[] | undefined;
+  dialog?: ConnectDialog | undefined;
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
+};
+```
+
+Optional props for `ConnectPanel`.
+
+- `mobileWallets`: Mobile wallet entries, offered behind an "Open a wallet app" button. The pairing relay is contacted only once the visitor presses it.
+- `dialog`: Controller returned by [`useConnectDialog`](/docs/reference/react#useConnectDialog), for an app that reads or drives the view itself. Pass `mobileWallets` to the hook in that case.
+- `onClose`: Adds a close button that cancels the active attempt, then calls this function.
+- `className`: Class for the root element. Unlayered rules override the kit's own.
+
+Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
+
 ## Account [#account]
 
 ### `AccountPopover` [#AccountPopover]
@@ -138,6 +185,39 @@ type PortalContainer = Dialog.Portal.Props["container"];
 ```
 
 Props for `AccountPopover`. `children` is the trigger element; all other props match `ConnectButtonProps`.
+
+Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
+
+### `AccountPanel` [#AccountPanel]
+
+```ts signature
+function AccountPanel(props: AccountPanelProps): ReactNode;
+```
+
+The views of `AccountPopover` in the flow of the page, for a settings route: account, receive QR code, and network list. Renders `null` when disconnected.
+
+Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
+
+### `AccountPanelProps` [#AccountPanelProps]
+
+```ts signature
+type AccountPanelProps = {
+  ensName?: string | undefined;
+  ensAvatar?: string | undefined;
+  resolveEns?: boolean | undefined;
+  showBalance?: boolean | undefined;
+  accountActions?: ReactNode | ((close: () => void) => ReactNode);
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
+};
+```
+
+Optional props for `AccountPanel`.
+
+- `onClose`: Adds a close button. A function in `accountActions` receives it as `close`.
+- `className`: Class for the root element.
+
+All other props match `ConnectButtonProps`.
 
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 

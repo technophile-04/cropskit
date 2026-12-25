@@ -41,7 +41,10 @@ function installUrlOf(wallet: MobileWallet, platform: Platform): string | undefi
   return website;
 }
 
-/** The links that work on this device. Needs a browser. */
+/**
+ * The links that work on this device, for the pairing code in `uri`. Without one, they have no `href`
+ * yet. Needs a browser.
+ */
 export function linksFor(
   wallets: readonly MobileWallet[],
   uri: string | undefined,

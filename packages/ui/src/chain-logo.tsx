@@ -3,21 +3,17 @@ import type { Chain } from "viem";
 import { CHAIN_MARKS } from "./chain-marks.ts";
 import { Icon, Picture } from "./icon.tsx";
 
-/** What apps that come from other kits already put on their chains. */
-function iconOf(chain: Chain): string | undefined {
-  const icon: unknown = Reflect.get(chain, "iconUrl");
-  return typeof icon === "string" ? icon : undefined;
-}
-
 /** A chain's logo: the app's own, one we know, or its initial. A testnet's is gray. */
 export function ChainLogo({ chain }: { chain: Chain }): ReactNode {
+  // What apps that come from other kits already put on their chains.
+  const icon: unknown = Reflect.get(chain, "iconUrl");
   const [ids, ...paths] = CHAIN_MARKS.find(([known]) => known.includes(chain.id)) ?? [];
   return (
     <span data-slot="chain-logo" aria-hidden="true">
-      <Picture src={iconOf(chain)}>
+      <Picture src={typeof icon === "string" ? icon : undefined}>
         {ids ? (
           <svg
-            viewBox="2 2 20 20"
+            viewBox="8 8 80 80"
             fillRule="evenodd"
             data-testnet={ids[0] === chain.id ? undefined : ""}
           >

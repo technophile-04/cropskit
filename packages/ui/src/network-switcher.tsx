@@ -138,7 +138,7 @@ function Mismatch({ network, chainId, needed }: MismatchProps): ReactNode {
     <>
       <div data-slot="notice-text">
         {failure ? (
-          <Failure network={network} />
+          <Failure failure={failure} current={current} />
         ) : (
           <>
             <p data-slot="status">
@@ -176,6 +176,7 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
     <div {...attributes}>
       {chains.map((chain) => {
         const isCurrent = chain.id === current?.id;
+        const isAsked = isWaiting && chain.id === target;
         return (
           <button
             key={chain.id}
@@ -183,7 +184,7 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
             data-slot="switch"
             aria-current={isCurrent ? "true" : undefined}
             aria-disabled={isWaiting}
-            data-waiting={isWaiting && chain.id === target ? "" : undefined}
+            data-waiting={isAsked ? "" : undefined}
             onClick={() => {
               // A wallet that gets a second request while it shows the first stacks its prompts.
               if (!isCurrent && !isWaiting)
@@ -193,7 +194,7 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
             <ChainLogo chain={chain} />
             <span data-slot="chain-name">{chain.name}</span>
             {isCurrent && <Icon name="check" />}
-            {isWaiting && chain.id === target && <Progress />}
+            {isAsked && <Progress />}
           </button>
         );
       })}
@@ -203,7 +204,7 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
           <CancelSwitch network={network} />
         </div>
       )}
-      {failure && <Failure network={network} />}
+      {failure && <Failure failure={failure} current={current} />}
     </div>
   );
 }
@@ -216,14 +217,15 @@ function CancelSwitch({ network }: { network: Network }): ReactNode {
   );
 }
 
-function Failure({ network: { failure, current } }: { network: Network }): ReactNode {
-  if (!failure) return null;
+type FailureProps = { failure: CropsKitError; current: Network["current"] };
+
+function Failure({ failure, current }: FailureProps): ReactNode {
   const isDeclined = failure.code === "E_USER_REJECTED";
   return (
     <div role="alert">
       <p data-slot="status">{isDeclined ? "Switch declined" : "Couldn’t switch network"}</p>
       <p data-slot="remediation">
-        {current ? `Still on ${current.name}.` : "Still on an unsupported network."}{" "}
+        Still on {current?.name ?? "an unsupported network"}.{" "}
         {isDeclined ? "Nothing else changed." : "Try again, or switch in your wallet."}
       </p>
     </div>

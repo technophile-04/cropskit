@@ -6,13 +6,22 @@ import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
   type MobileWallet,
+  linksFor,
   useConnectDialog,
   useWallet,
 } from "@cropskit/react";
-import { ChevronLeft, QrCode as QrGlyph } from "lucide-react";
+import { QrCode as QrGlyph, Wallet } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Account, type AccountOptions } from "@/components/cropskit-account";
-import { CopyButton, Frame, NoticeIcon, QrOutline, WalletIcon } from "@/components/cropskit-parts";
+import {
+  BackButton,
+  CopyButton,
+  Frame,
+  NoticeIcon,
+  Panel,
+  QrOutline,
+  WalletIcon,
+} from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button } from "@/components/ui/button";
 import {
@@ -162,18 +171,7 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
         data-view={view.name}
         data-error-code={view.name === "error" ? view.error.code : undefined}
       >
-        {hasBack && (
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            className="absolute top-0.5 left-0.5 size-11"
-            aria-label="Back"
-            data-slot="back"
-            onClick={dialog.back}
-          >
-            <ChevronLeft />
-          </Button>
-        )}
+        {hasBack && <BackButton onClick={dialog.back} />}
         <DialogHeader className="text-center">
           <DialogTitle ref={titleRef} tabIndex={-1} className="px-8 outline-none" data-slot="title">
             {title}
@@ -194,9 +192,92 @@ function ConnectDialog({ dialog }: { dialog: ConnectDialogState }) {
   );
 }
 
-type BodyProps = { view: ConnectView; dialog: ConnectDialogState };
+type ConnectPanelProps = {
+  /** Wallet apps to open from a phone. With `dialog`, give them to `useConnectDialog` instead. */
+  mobileWallets?: readonly MobileWallet[];
+  /** What `useConnectDialog` returned, for an app that wants to know or decide what is on show. */
+  dialog?: ConnectDialogState;
+  /** Adds a close button. It calls off whatever is under way, then calls this. */
+  onClose?: () => void;
+  className?: string;
+};
 
-function Body({ view, dialog }: BodyProps) {
+/** Connects a wallet right in the page. Renders nothing while a wallet is connected. */
+export function ConnectPanel(props: ConnectPanelProps) {
+  const { mobileWallets, onClose, className } = props;
+  const { status } = useWallet();
+  // Preparing the links asks a relay for a code. That can wait until someone wants them.
+  const [wantsLinks, setWantsLinks] = useState(false);
+  const own = useConnectDialog({ mobileWallets: wantsLinks ? mobileWallets : undefined });
+  const dialog = props.dialog ?? own;
+  const { view, isOpen } = dialog;
+  const latest = useRef(dialog);
+  useEffect(() => {
+    latest.current = dialog;
+  });
+  useEffect(() => {
+    if (status === "disconnected" && (wantsLinks || !latest.current.isOpen))
+      latest.current.setOpen(true);
+  }, [status, wantsLinks]);
+
+  // It is closed for a moment before it opens, and while a wallet that has its own UI is in front.
+  if (!isOpen && status !== "disconnected" && status !== "loading") return null;
+  const close =
+    onClose &&
+    (() => {
+      dialog.setOpen(false);
+      onClose();
+    });
+  if (!isOpen && (view.name === "empty" || view.name === "connected"))
+    return (
+      <Panel
+        slot="connect-panel"
+        title="Connect wallet"
+        view="loading"
+        onClose={close}
+        className={className}
+      >
+        <Skeleton className="mx-auto h-2 w-24" data-slot="skeleton" />
+      </Panel>
+    );
+  const [title, text] = describe(view);
+  const state = STATES[view.name];
+  return (
+    <Panel
+      // A new one for what turns up by itself, which then leaves the focus where the page has it.
+      key={String(view.name === "empty")}
+      slot="connect-panel"
+      title={title}
+      text={text}
+      isFailure={state === "failed"}
+      view={view.name}
+      state={state}
+      errorCode={view.name === "error" ? view.error.code : undefined}
+      onBack={state === "pending" || state === "failed" ? dialog.back : undefined}
+      onClose={close}
+      className={className}
+    >
+      <Body
+        view={view}
+        dialog={dialog}
+        onWantLinks={
+          !props.dialog && !wantsLinks && mobileWallets && linksFor(mobileWallets, undefined)[0]
+            ? () => setWantsLinks(true)
+            : undefined
+        }
+      />
+    </Panel>
+  );
+}
+
+type BodyProps = {
+  view: ConnectView;
+  dialog: ConnectDialogState;
+  /** Prepares the links to wallet apps, which are not there before. */
+  onWantLinks?: (() => void) | undefined;
+};
+
+function Body({ view, dialog, onWantLinks }: BodyProps) {
   // The screen that waited for the wallet is also the one that says it worked.
   const isConnected = view.name === "connected";
   const shown = isConnected ? view.from : view;
@@ -204,7 +285,7 @@ function Body({ view, dialog }: BodyProps) {
   const hasDeclined = shown.name === "error" && shown.error.code === "E_USER_REJECTED";
   switch (shown.name) {
     case "picker":
-      return <Picker view={shown} dialog={dialog} />;
+      return <Picker view={shown} dialog={dialog} onWantLinks={onWantLinks} />;
     case "pending":
     case "error":
       return (
@@ -345,9 +426,9 @@ const HEADINGS: Partial<Record<string, string>> = {
   dev: "Development",
 };
 
-type PickerProps = { view: ConnectView & { name: "picker" }; dialog: ConnectDialogState };
+type PickerProps = BodyProps & { view: ConnectView & { name: "picker" } };
 
-function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
+function Picker({ view: { groups, links, linksFailed }, dialog, onWantLinks }: PickerProps) {
   // A phone is then the best way in.
   const isMissing =
     links.length === 0 && !groups.some(({ group }) => group === "installed" || group === "other");
@@ -397,6 +478,18 @@ function Picker({ view: { groups, links, linksFailed }, dialog }: PickerProps) {
                 <span data-slot="wallet-name">{wallet.name}</span>
               </Link>
             ))}
+          {group === "mobile" && onWantLinks && (
+            <Button
+              variant="secondary"
+              size="lg"
+              className="h-14 justify-start gap-3 px-3"
+              data-slot="show-links"
+              onClick={onWantLinks}
+            >
+              <Wallet className="size-8 p-1.5" />
+              Open a wallet app
+            </Button>
+          )}
           {wallets.map(({ connector, isRecent }) => {
             const pairs = connector.type === "pairing";
             const warm = () => warmUp(connector);

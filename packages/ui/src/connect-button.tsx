@@ -4,7 +4,7 @@ import { type ReactNode, useRef } from "react";
 import { type AccountOptions, AccountSurface } from "./account-popover.tsx";
 import { ChainBadge } from "./chain-logo.tsx";
 import { ConnectDialog } from "./connect-modal.tsx";
-import { Icon } from "./icon.tsx";
+import { Icon, Skeleton } from "./icon.tsx";
 import { Avatar, type Identity, shorten, useIdentity } from "./identity.tsx";
 
 export type ConnectButtonProps = AccountOptions & {
@@ -19,7 +19,7 @@ export type ConnectButtonProps = AccountOptions & {
 export function ConnectButton({ mobileWallets, ...options }: ConnectButtonProps): ReactNode {
   const wallet = useWallet();
   const dialog = useConnectDialog({ mobileWallets });
-  const identity = useIdentity("address" in wallet ? wallet.address : undefined, options);
+  const identity = useIdentity(wallet, options);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
     <>
@@ -61,13 +61,7 @@ const NETWORK_STATUS: Partial<Record<WalletState["status"], string>> = {
 };
 
 function Label({ wallet, identity }: { wallet: WalletState; identity: Identity }): ReactNode {
-  if (wallet.status === "loading")
-    return (
-      <>
-        <span data-slot="skeleton" />
-        <span data-visually-hidden="">Restoring wallet</span>
-      </>
-    );
+  if (wallet.status === "loading") return <Skeleton label="Restoring wallet" />;
   if (wallet.status === "disconnected")
     return (
       <>

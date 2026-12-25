@@ -4,6 +4,7 @@
   --accent: var(--cropskit-primary);
   --on-accent: var(--cropskit-primary-foreground);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
   max-width: 54rem;
@@ -26,30 +27,13 @@
 }
 @media (min-width: 768px) {
   .pg-app {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 30rem;
     padding: 3rem 2rem;
 
     & > header {
-      grid-column: 1 / -1;
       margin-block-end: 1rem;
     }
   }
-  .pg-app:not(:has(.pg-panel)) {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 30rem;
-  }
-}
-/* The dialog of the kit, in the flow of the page. */
-.pg-panel[data-cropskit][data-slot="connect-modal"] {
-  position: relative;
-  z-index: 0;
-  inline-size: 100%;
-  max-block-size: none;
-  margin: 0;
-  padding: 0;
-  border-width: 1px;
-  border-radius: var(--_outer);
-  box-shadow: none;
 }
 .pg-card {
   display: grid;
@@ -341,10 +325,6 @@
     background: #c0c0c0;
     box-shadow: var(--raised);
   }
-  & .pg-panel[data-slot="connect-modal"] {
-    padding: 3px;
-    box-shadow: var(--raised);
-  }
   & [data-slot="header"],
   & .pg-card h3 {
     display: flex;
@@ -517,12 +497,6 @@
       inset 0 1px #ffffff40,
       var(--glow);
     backdrop-filter: blur(18px);
-  }
-  & .pg-panel[data-slot="connect-modal"] {
-    border: 1px solid #d946ef;
-    box-shadow:
-      inset 0 1px #ffffff40,
-      var(--glow);
   }
   & :is([data-slot="title"] > span, h3) {
     background: linear-gradient(90deg, #c4b5fd, #f0abfc, #f9a8d4);

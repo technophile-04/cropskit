@@ -1,3 +1,4 @@
+import type { WalletState } from "@cropskit/core";
 import type { ReactNode } from "react";
 import { useEnsAddress, useEnsAvatar, useEnsName } from "wagmi";
 import { Blockie } from "./blockie.tsx";
@@ -16,11 +17,9 @@ export type Identity = { name: string | undefined; avatar: string | undefined };
 
 const MAINNET = 1;
 
-/** Who an address is. A name counts only if it points back at the address, as anyone can claim one. */
-export function useIdentity(
-  address: `0x${string}` | undefined,
-  options: IdentityOptions,
-): Identity {
+/** Who the wallet belongs to. A name counts only if it points back at the address, as anyone can claim one. */
+export function useIdentity(wallet: WalletState, options: IdentityOptions): Identity {
+  const address = "address" in wallet ? wallet.address : undefined;
   const { ensName, ensAvatar, resolveEns = false } = options;
   const isWanted = resolveEns && address !== undefined && ensName === undefined;
   const { data: claimed } = useEnsName({ address, chainId: MAINNET, query: { enabled: isWanted } });

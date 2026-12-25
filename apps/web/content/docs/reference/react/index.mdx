@@ -253,7 +253,7 @@ Controller object returned by `useConnectDialog`.
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
 - `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
-- `choose`: Initiates connection for the selected connector.
+- `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.
 - `follow`: Call inside a mobile deep link's `onClick` handler without calling `preventDefault()`, allowing the browser to navigate to the wallet app.
 - `showCode`: Switches from a mobile deep-link view to the QR view for the same pairing URI.
 - `retry`: Retries the failed connector or regenerates an expired pairing code.
@@ -337,5 +337,18 @@ type MobileLink = {
 ```
 
 Resolved deep-link target for a single `MobileWallet`. `href` remains `undefined` until a pairing URI is ready; bind it directly to an anchor element's `href` attribute.
+
+Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
+
+### `linksFor` [#linksFor]
+
+```ts signature
+function linksFor(
+  wallets: readonly MobileWallet[],
+  uri: string | undefined,
+): readonly MobileLink[];
+```
+
+Returns the entries that a link can open on the current device, with the pairing `uri` in each `href`. Without a `uri` the links have no `href` yet, which is enough to know whether to offer them before asking the relay for a code. Browser only.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).

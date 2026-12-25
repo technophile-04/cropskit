@@ -14,11 +14,11 @@ import { formatUnits } from "viem";
 import { useBalance } from "wagmi";
 import { ChainBadge } from "./chain-logo.tsx";
 import { CopyButton } from "./copy-button.tsx";
-import { Icon } from "./icon.tsx";
+import { Icon, Skeleton } from "./icon.tsx";
 import { Avatar, type Identity, type IdentityOptions, shorten, useIdentity } from "./identity.tsx";
 import { NetworkList } from "./network-switcher.tsx";
 import { QrCode } from "./qr-code.tsx";
-import { Panel, type PortalContainer } from "./surface.tsx";
+import { InlinePanel, Panel, type PortalContainer } from "./surface.tsx";
 
 export type AccountOptions = IdentityOptions & {
   /** Reads the balance through your `wagmi` transport while the account is open. Off by default. */
@@ -37,16 +37,55 @@ export type AccountPopoverProps = AccountOptions & {
 /** The connected account, opened by a button of your own. Renders nothing while disconnected. */
 export function AccountPopover({ children, ...options }: AccountPopoverProps): ReactNode {
   const wallet = useWallet();
-  const identity = useIdentity("address" in wallet ? wallet.address : undefined, options);
+  const identity = useIdentity(wallet, options);
   if (!("address" in wallet)) return null;
   return (
     <AccountSurface trigger={children} wallet={wallet} identity={identity} options={options} />
   );
 }
 
+export type AccountPanelProps = Omit<AccountOptions, "portalContainer"> & {
+  /** Adds a close button, and is what `accountActions` gets as `close`. */
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
+};
+
+/** The connected account right in the page, such as in its settings. Renders nothing while disconnected. */
+export function AccountPanel({ onClose, className, ...options }: AccountPanelProps): ReactNode {
+  const wallet = useWallet();
+  const identity = useIdentity(wallet, options);
+  const { place, goTo } = usePlace();
+  if (!("address" in wallet)) return null;
+  return (
+    <InlinePanel
+      attributes={{ "data-slot": "account-panel", className }}
+      {...frameOf({ place, goTo, account: { wallet, identity }, options, onClose })}
+      onClose={onClose}
+    />
+  );
+}
+
 type ConnectedWallet = Extract<WalletState, { address: unknown }>;
 type View = "account" | "receive" | "network";
+/** Which view is on show, and how the user got there. */
+type Place = {
+  view: View;
+  /** The view that the user came back from. Its button takes the focus. */
+  last?: View;
+  /** The browser refused to copy the address. */
+  isCopyRefused?: boolean;
+};
+type GoTo = (view: View, isCopyRefused?: boolean) => void;
 type Account = { wallet: ConnectedWallet; identity: Identity };
+
+const HOME: Place = { view: "account" };
+
+function usePlace() {
+  const [place, setPlace] = useState(HOME);
+  const goTo: GoTo = (view, isCopyRefused) =>
+    setPlace({ view, last: place.view, isCopyRefused: isCopyRefused ?? false });
+  return { place, goTo, goHome: () => setPlace(HOME) };
+}
 
 type AccountSurfaceProps = {
   trigger: ReactElement;
@@ -61,12 +100,7 @@ type AccountSurfaceProps = {
 export function AccountSurface(props: AccountSurfaceProps): ReactNode {
   const { trigger, wallet, identity, options, onConnect } = props;
   const [wantsOpen, setWantsOpen] = useState(false);
-  const [{ view, last }, setPlace] = useState<{ view: View; last?: View }>({ view: "account" });
-  const [isCopyRefused, setIsCopyRefused] = useState(false);
-  const goTo = (next: View): void => {
-    setIsCopyRefused(false);
-    setPlace({ view: next, last: view });
-  };
+  const { place, goTo, goHome } = usePlace();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const isSheet = useIsNarrow();
 
@@ -84,7 +118,7 @@ export function AccountSurface(props: AccountSurfaceProps): ReactNode {
     if (next && !isConnected) onConnect?.();
     else {
       setWantsOpen(next);
-      if (next) setPlace({ view: "account" });
+      if (next) goHome();
     }
   };
   return (
@@ -103,32 +137,14 @@ export function AccountSurface(props: AccountSurfaceProps): ReactNode {
             data-cropskit=""
             data-slot="account-popover"
             data-state={isOpen ? "open" : "closed"}
-            data-view={view}
+            data-view={place.view}
             initialFocus={titleRef}
           >
             <Panel
               kit={Popover}
-              title={TITLES[view]}
               titleRef={titleRef}
-              view={view}
-              onBack={view === "account" ? undefined : () => goTo("account")}
-            >
-              {account && (
-                <AccountViews
-                  view={view}
-                  last={last}
-                  onView={goTo}
-                  isCopyRefused={isCopyRefused}
-                  onCopyRefused={() => {
-                    goTo("receive");
-                    setIsCopyRefused(true);
-                  }}
-                  account={account}
-                  options={options}
-                  onClose={() => setWantsOpen(false)}
-                />
-              )}
-            </Panel>
+              {...frameOf({ place, goTo, account, options, onClose: () => setWantsOpen(false) })}
+            />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -156,43 +172,49 @@ const useIsNarrow = (): boolean =>
     () => false,
   );
 
-type ViewsProps = {
-  view: View;
-  /** The view that the user came back from. Its button takes the focus. */
-  last: View | undefined;
-  onView: (view: View) => void;
-  /** The browser refused to copy the address. */
-  isCopyRefused: boolean;
-  onCopyRefused: () => void;
-  account: Account;
+type FrameProps = {
+  place: Place;
+  goTo: GoTo;
+  account: Account | undefined;
   options: AccountOptions;
-  onClose: () => void;
+  onClose: (() => void) | undefined;
 };
+type ViewsProps = FrameProps & { account: Account };
 
-function AccountViews(props: ViewsProps): ReactNode {
-  const { view, onView, account, isCopyRefused } = props;
-  if (view === "network")
-    return <NetworkList wallet={account.wallet} onSwitched={() => onView("account")} />;
-  if (view === "receive")
-    return (
-      <Receive
-        address={account.wallet.address}
-        avatar={account.identity.avatar}
-        isSelected={isCopyRefused}
-      />
-    );
-  return <Overview {...props} />;
+/** What a surface shows for the place that the user is at. */
+function frameOf(props: FrameProps) {
+  const { place, goTo, account } = props;
+  const { view } = place;
+  const goBack = view === "account" ? undefined : (): void => goTo("account");
+  return {
+    title: TITLES[view],
+    view,
+    onBack: goBack,
+    children:
+      account &&
+      (view === "network" ? (
+        <NetworkList wallet={account.wallet} onSwitched={goBack} />
+      ) : view === "receive" ? (
+        <Receive
+          address={account.wallet.address}
+          avatar={account.identity.avatar}
+          isSelected={place.isCopyRefused}
+        />
+      ) : (
+        <Overview {...props} account={account} />
+      )),
+  };
 }
 
 function Overview(props: ViewsProps): ReactNode {
-  const { last, onView, onCopyRefused, account, options, onClose } = props;
+  const { place, goTo, account, options, onClose } = props;
   const { accountActions } = options;
   const { wallet, identity } = account;
   const { address } = wallet;
   const chain = wallet.status === "connected" ? wallet.chain : undefined;
   const disconnect = useDisconnectWallet();
   const explorer = chain?.blockExplorers?.default.url;
-  const returnFrom = (view: View) => (last === view ? "" : undefined);
+  const returnFrom = (view: View) => (place.last === view ? "" : undefined);
   return (
     <>
       <div data-slot="identity">
@@ -203,7 +225,7 @@ function Overview(props: ViewsProps): ReactNode {
             data-slot="network-button"
             data-return={returnFrom("network")}
             aria-label={`${chain?.name ?? "Unsupported network"}. Switch network`}
-            onClick={() => onView("network")}
+            onClick={() => goTo("network")}
           >
             <ChainBadge chain={chain} />
             <Icon name="down" />
@@ -214,14 +236,14 @@ function Overview(props: ViewsProps): ReactNode {
           slot="copy-address"
           text={address}
           announcement="Address copied"
-          onRefused={onCopyRefused}
+          onRefused={() => goTo("receive", true)}
         >
           <span data-visually-hidden="">Copy address </span>
           <span data-slot="fingerprint">{shorten(address)}</span>
         </CopyButton>
         {options.showBalance && <Balance address={address} chainId={chain?.id} />}
         {!chain && (
-          <button type="button" data-slot="switch-network" onClick={() => onView("network")}>
+          <button type="button" data-slot="switch-network" onClick={() => goTo("network")}>
             Unsupported network · <span>Switch</span>
           </button>
         )}
@@ -231,7 +253,7 @@ function Overview(props: ViewsProps): ReactNode {
           type="button"
           data-slot="receive"
           data-return={returnFrom("receive")}
-          onClick={() => onView("receive")}
+          onClick={() => goTo("receive")}
         >
           <Icon name="qr" />
           Receive address
@@ -247,7 +269,7 @@ function Overview(props: ViewsProps): ReactNode {
             View on explorer
           </a>
         )}
-        {typeof accountActions === "function" ? accountActions(onClose) : accountActions}
+        {typeof accountActions === "function" ? accountActions(() => onClose?.()) : accountActions}
         <button type="button" data-slot="disconnect" onClick={() => void disconnect()}>
           <Icon name="leave" />
           Disconnect
@@ -272,14 +294,7 @@ function Balance({ address, chainId }: BalanceProps): ReactNode {
       {amount !== undefined &&
         `${amount.toLocaleString(undefined, { maximumSignificantDigits: 5 })} ${data?.symbol}`}
       {amount === undefined &&
-        (isError ? (
-          "Balance unavailable"
-        ) : (
-          <>
-            <span data-slot="skeleton" />
-            <span data-visually-hidden="">Loading balance</span>
-          </>
-        ))}
+        (isError ? "Balance unavailable" : <Skeleton label="Loading balance" />)}
     </p>
   );
 }
@@ -287,7 +302,11 @@ function Balance({ address, chainId }: BalanceProps): ReactNode {
 /** Four digits each, with the `0x` in the first. */
 const GROUPS = /^0x.{4}|.{4}/g;
 
-type ReceiveProps = { address: string; avatar: string | undefined; isSelected: boolean };
+type ReceiveProps = {
+  address: string;
+  avatar: string | undefined;
+  isSelected: boolean | undefined;
+};
 
 function Receive({ address, avatar, isSelected }: ReceiveProps): ReactNode {
   const textRef = useRef<HTMLParagraphElement>(null);

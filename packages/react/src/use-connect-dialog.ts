@@ -50,6 +50,7 @@ export type ConnectDialog = {
   setOpen: (isOpen: boolean) => void;
   /** Stays as it was while the dialog closes, so that an exit animation has something to show. */
   view: ConnectView;
+  /** Asks this wallet, instead of any other. Opens the dialog if it is closed. */
   choose: (connector: Connector) => void;
   /** Call it from the link's `onClick`, and let the browser follow the link. */
   follow: (walletId: string) => void;
@@ -279,6 +280,7 @@ export function useConnectDialog({
       else stop();
     },
     choose(connector) {
+      setWantsOpen(true);
       setPath(CHOOSING);
       connect(connector);
     },

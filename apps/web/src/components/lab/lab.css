@@ -8,9 +8,8 @@
 .lab-stage {
   min-height: 31rem;
 }
-/* Twice, to win over the two columns that the playground gives it. */
+/* Twice, to win over the width that the playground gives it. */
 .pg-app.lab-app {
-  grid-template-columns: minmax(0, 1fr);
   max-width: 27rem;
 }
 .lab-report {

@@ -5,10 +5,10 @@ import {
   rejectingWallet,
   wrongChainWallet,
 } from "@cropskit/testing";
-import { ConnectButton } from "@cropskit/ui";
+import { AccountPanel, ConnectButton, ConnectPanel } from "@cropskit/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, onTestFinished, test } from "vite-plus/test";
-import { cdp, page } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import {
   ALICE_SHORT,
   connectButton,
@@ -19,6 +19,7 @@ import {
   settled,
   slot,
 } from "./app.tsx";
+import { phone } from "./phone.ts";
 
 beforeEach(() => page.viewport(1024, 768));
 
@@ -111,15 +112,111 @@ describe("a theme", () => {
   });
 });
 
-test("nothing needs an exception from a strict Content Security Policy", async () => {
+/** What is there this far in from the bottom right corner of a control. */
+function inCorner(name: string, inset: number): Element | null {
+  const { right, bottom } = slot(name).getBoundingClientRect();
+  return document.elementFromPoint(right - inset, bottom - inset);
+}
+/** Whether a corner of 8 px is cut at 45°. A round one of the same size still has this point. */
+const isCut = (name: string): boolean => !slot(name).contains(inCorner(name, 3));
+
+describe("the shape", () => {
+  test("is square, and the one thing to do has a corner cut", async () => {
+    render(<ConnectButton />, [rejectingWallet()]);
+    await expect.element(connectButton).toBeVisible();
+    expect(styleOf("connect-button").borderRadius).toBe("0px");
+    expect(isCut("connect-button")).toBe(true);
+    await connectButton.click();
+    await settled();
+    expect(styleOf("connect-modal").borderRadius).toBe("0px");
+    expect(isCut("wallet-option")).toBe(false);
+    await row("Rejecting Wallet").click();
+    await expect.element(row("Try again")).toBeVisible();
+    await settled();
+    expect(isCut("retry")).toBe(true);
+    await expectAccessible();
+  });
+
+  test("is whole once the user is connected", async () => {
+    render(<ConnectButton />, [mockWallet()]);
+    await connectButton.click();
+    await row("Mock Wallet").click();
+    await expect.element(row(`${ALICE_SHORT} Ethereum`)).toBeVisible();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(isCut("connect-button")).toBe(false);
+  });
+
+  test.each(["--radius: 0.5rem", "--cropskit-radius: 1px", "--cropskit-cut: 0px", "--radius: 50%"])(
+    "is whole in an app with %s",
+    async (declaration) => {
+      appCss(`:root { ${declaration} }`);
+      render(<ConnectButton />, [mockWallet()]);
+      await expect.element(connectButton).toBeVisible();
+      await settled();
+      const { right, bottom, height } = slot("connect-button").getBoundingClientRect();
+      // On the edge itself, as far in as the cut would reach.
+      const edge = document.elementFromPoint(right - 1, bottom - height / 2);
+      expect(slot("connect-button").contains(edge)).toBe(true);
+      if (declaration !== "--radius: 50%") expect(isCut("connect-button")).toBe(false);
+    },
+  );
+
+  test("leaves the background to any rule of the app", async () => {
+    appCss(`button { background-color: rgb(1, 2, 3) }`);
+    render(<ConnectButton />, [mockWallet()]);
+    await expect.element(connectButton).toBeVisible();
+    await settled();
+    const { left, top } = slot("connect-button").getBoundingClientRect();
+    const pixel = await pixels();
+    expect(pixel(left + 6, top + 6)).toEqual([1, 2, 3]);
+  });
+
+  test("keeps the focus ring in one piece", async () => {
+    onRoot("light");
+    appCss(`:root { --cropskit-ring: #ff0000 } body { margin: 20px; background: #ffffff }`);
+    render(<ConnectButton />, [mockWallet()]);
+    await expect.element(connectButton).toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(connectButton).toHaveFocus();
+    await settled();
+    const { left, top, right, bottom } = slot("connect-button").getBoundingClientRect();
+    const pixel = await pixels();
+    // The ring is from 2 to 4 px outside of the button.
+    const ring = [
+      ...Array.from({ length: 24 }, (_, i) => [right + 2.5, bottom + 2.5 - i] as const),
+      ...Array.from({ length: 24 }, (_, i) => [right + 2.5 - i, bottom + 2.5] as const),
+      [left - 3, top - 3] as const,
+    ];
+    for (const [x, y] of ring) expect(pixel(x, y), `${x}, ${y}`).toEqual([255, 0, 0]);
+    // Inside of it, the page shows through where the corner was.
+    expect(pixel(right - 2, bottom - 2)).toEqual([255, 255, 255]);
+  });
+});
+
+/** Reads colors off a picture of the page. */
+async function pixels(): Promise<(x: number, y: number) => number[]> {
+  const base64 = await page.elementLocator(document.documentElement).screenshot({ save: false });
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+  context?.drawImage(image, 0, 0);
+  const scale = image.width / document.documentElement.clientWidth;
+  return (x, y) => [...(context?.getImageData(x * scale, y * scale, 1, 1).data ?? [])].slice(0, 3);
+}
+
+/** From here on, neither a `<style>` nor a `style` attribute passes. Returns what tried to. */
+async function strictPolicy(): Promise<string[]> {
   const violations: string[] = [];
   const report = ({ violatedDirective, sourceFile, sample }: SecurityPolicyViolationEvent): void =>
     void violations.push(`${violatedDirective} ${sourceFile} ${sample}`);
   document.addEventListener("securitypolicyviolation", report);
-  onTestFinished(() => document.removeEventListener("securitypolicyviolation", report));
-  // Vite has already injected the stylesheet that an app would link to. From here on, neither a
-  // `<style>` nor a `style` attribute would pass.
+  // Vite has already injected the stylesheet that an app would link to.
   const styles = document.querySelectorAll("style").length;
+  onTestFinished(() => {
+    document.removeEventListener("securitypolicyviolation", report);
+    expect(document.querySelectorAll("style")).toHaveLength(styles);
+  });
   const policy = document.createElement("meta");
   policy.httpEquiv = "Content-Security-Policy";
   policy.content = "style-src 'self'";
@@ -127,22 +224,47 @@ test("nothing needs an exception from a strict Content Security Policy", async (
 
   const probe = document.createElement("div");
   probe.setAttribute("style", "color: red");
-  await expect.poll(() => violations.length).toBe(1);
+  // One for each policy: they stay for as long as the page does.
+  await expect.poll(() => violations.length).toBeGreaterThan(0);
   violations.length = 0;
+  return violations;
+}
 
-  render(<ConnectButton />, [mockWallet()]);
-  await connectButton.click();
-  await expect.element(dialog).toBeVisible();
-  await row("Mock Wallet").click();
-  await row(`${ALICE_SHORT} Ethereum`).click();
-  await row("Receive address").click();
-  await row("Back").click();
-  await row("Ethereum. Switch network").click();
-  await expect.element(dialog).toHaveAccessibleName("Switch network");
-  await settled();
-  expect(violations).toEqual([]);
-  expect(document.querySelectorAll("style")).toHaveLength(styles);
-  expect(hasSlot("network-switcher")).toBe(true);
+describe("a strict Content Security Policy", () => {
+  test("needs no exception for the button and what it opens", async () => {
+    const violations = await strictPolicy();
+    render(<ConnectButton />, [mockWallet()]);
+    await connectButton.click();
+    await expect.element(dialog).toBeVisible();
+    await row("Mock Wallet").click();
+    await row(`${ALICE_SHORT} Ethereum`).click();
+    await row("Receive address").click();
+    await row("Back").click();
+    await row("Ethereum. Switch network").click();
+    await expect.element(dialog).toHaveAccessibleName("Switch network");
+    await settled();
+    expect(violations).toEqual([]);
+    expect(hasSlot("network-switcher")).toBe(true);
+  });
+
+  test("needs none for the panels", async () => {
+    const violations = await strictPolicy();
+    render(
+      <>
+        <ConnectPanel />
+        <AccountPanel />
+      </>,
+      [mockWallet(), phone().connector],
+    );
+    await row(/Scan QR code/).click();
+    await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
+    await row("Back").click();
+    await row("Mock Wallet").click();
+    await row("Receive address").click();
+    await expect.element(page.getByRole("img", { name: "QR code of your address" })).toBeVisible();
+    await settled();
+    expect(violations).toEqual([]);
+  });
 });
 
 test("things fade but nothing moves for a user who asked for less motion", async () => {

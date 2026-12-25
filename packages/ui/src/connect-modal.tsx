@@ -4,9 +4,11 @@ import { warmUp } from "@cropskit/core/pairing";
 import {
   type ConnectDialog as ConnectDialogState,
   type ConnectView,
+  linksFor,
   type MobileLink,
   type MobileWallet,
   useConnectDialog,
+  useWallet,
   type WalletGroup,
   type WalletOption,
 } from "@cropskit/react";
@@ -21,7 +23,7 @@ import {
 import { CopyButton } from "./copy-button.tsx";
 import { Icon, WalletIcon } from "./icon.tsx";
 import { QrCode } from "./qr-code.tsx";
-import { Notice, Panel, type PortalContainer } from "./surface.tsx";
+import { InlinePanel, Notice, Panel, type PortalContainer } from "./surface.tsx";
 
 export type ConnectModalProps = {
   /** The button that opens it. */
@@ -56,9 +58,7 @@ type ConnectDialogProps = {
 export function ConnectDialog(props: ConnectDialogProps): ReactNode {
   const { dialog, trigger, finalFocus, portalContainer } = props;
   const { view } = dialog;
-  const state = STATES[view.name];
   const titleRef = useRef<HTMLHeadingElement>(null);
-  /** The wallet to focus when the user comes back to the picker. */
   const [last, setLast] = useState<string>();
   return (
     <Dialog.Root open={dialog.isOpen} onOpenChange={dialog.setOpen}>
@@ -68,20 +68,12 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
         <Dialog.Popup
           data-cropskit=""
           data-slot="connect-modal"
-          data-state={state}
           data-view={view.name}
-          data-error-code={view.name === "error" ? view.error.code : undefined}
+          {...stateOf(view)}
           initialFocus={titleRef}
           finalFocus={finalFocus}
         >
-          <Panel
-            kit={Dialog}
-            title={titleOf(view)}
-            titleRef={titleRef}
-            view={view.name}
-            screen={screenOf(view)}
-            onBack={state === "pending" || state === "failed" ? dialog.back : undefined}
-          >
+          <Panel kit={Dialog} titleRef={titleRef} {...frameOf(dialog)}>
             <Body view={view} dialog={dialog} last={last} onLeave={setLast} />
           </Panel>
         </Dialog.Popup>
@@ -90,22 +82,115 @@ export function ConnectDialog(props: ConnectDialogProps): ReactNode {
   );
 }
 
-const STATES: Record<ConnectView["name"], "idle" | "pending" | "failed" | "connected"> = {
-  picker: "idle",
-  empty: "idle",
-  pending: "pending",
-  qr: "pending",
-  handoff: "pending",
-  fallback: "pending",
-  expired: "failed",
-  error: "failed",
-  connected: "connected",
+export type ConnectPanelProps = {
+  /**
+   * Wallet apps to open from a phone, such as entries of `@cropskit/walletconnect/catalog`. They need
+   * a connector that pairs. With `dialog`, give them to `useConnectDialog` instead.
+   */
+  mobileWallets?: readonly MobileWallet[] | undefined;
+  /** What `useConnectDialog` returned, for an app that wants to know or decide what is on show. */
+  dialog?: ConnectDialogState | undefined;
+  /** Adds a close button. It calls off whatever is under way, then calls this. */
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
 };
 
-/** A wallet's answer changes the screen that asked for it, and does not replace it. */
-function screenOf(view: ConnectView): string {
-  const { name } = view.name === "connected" ? view.from : view;
-  return name === "error" ? "pending" : name;
+/**
+ * Connects a wallet right in the page, such as on a login page. The same views as the dialog, without
+ * a backdrop and without holding on to the focus. Renders nothing while a wallet is connected.
+ */
+export function ConnectPanel(props: ConnectPanelProps): ReactNode {
+  const { mobileWallets, onClose, className } = props;
+  const { status } = useWallet();
+  // Preparing the links asks a relay for a code. That can wait until someone wants them.
+  const [wantsLinks, setWantsLinks] = useState(false);
+  const own = useConnectDialog({ mobileWallets: wantsLinks ? mobileWallets : undefined });
+  const dialog = props.dialog ?? own;
+  const { view, isOpen } = dialog;
+  const [last, setLast] = useState<string>();
+
+  const latest = useRef(dialog);
+  useEffect(() => {
+    latest.current = dialog;
+  });
+  useEffect(() => {
+    if (status === "disconnected" && (wantsLinks || !latest.current.isOpen))
+      latest.current.setOpen(true);
+  }, [status, wantsLinks]);
+
+  // It is closed for a moment before it opens, and while a wallet that has its own UI is in front.
+  if (!isOpen && status !== "disconnected" && status !== "loading") return null;
+  const isReady = isOpen || !["empty", "connected"].includes(view.name);
+  return (
+    <InlinePanel
+      // A new one for what turns up by itself, which then leaves the focus where the page has it.
+      key={String([isReady, view.name === "empty"])}
+      attributes={{ "data-slot": "connect-panel", className, ...(isReady && stateOf(view)) }}
+      {...(isReady ? frameOf(dialog) : { title: VIEWS.picker[1], view: "loading" })}
+      onClose={
+        onClose &&
+        (() => {
+          dialog.setOpen(false);
+          onClose();
+        })
+      }
+    >
+      {isReady ? (
+        <Body
+          view={view}
+          dialog={dialog}
+          last={last}
+          onLeave={setLast}
+          onWantLinks={
+            !props.dialog && !wantsLinks && mobileWallets && linksFor(mobileWallets, undefined)[0]
+              ? () => setWantsLinks(true)
+              : undefined
+          }
+        />
+      ) : (
+        <div data-slot="notice">
+          <span data-slot="skeleton" />
+        </div>
+      )}
+    </InlinePanel>
+  );
+}
+
+/** What each view is called, and how far the user has got by then. */
+const VIEWS: Record<
+  ConnectView["name"],
+  [state: "idle" | "pending" | "failed" | "connected", title: string]
+> = {
+  picker: ["idle", "Connect wallet"],
+  empty: ["idle", "No wallet found"],
+  pending: ["pending", "Waiting for approval…"],
+  qr: ["pending", "Pair with your phone"],
+  handoff: ["pending", "Continue in "],
+  fallback: ["pending", "Didn’t open?"],
+  expired: ["failed", "Pairing code expired"],
+  error: ["failed", "Couldn’t connect"],
+  connected: ["connected", "Connected"],
+};
+
+const stateOf = (view: ConnectView) => ({
+  "data-state": VIEWS[view.name][0],
+  "data-error-code": view.name === "error" ? view.error.code : undefined,
+});
+
+function frameOf({ view, back }: ConnectDialogState) {
+  const { name } = view;
+  const [state, title] = VIEWS[name];
+  // A wallet's answer changes the screen that asked for it, and does not replace it.
+  const screen = name === "connected" ? view.from.name : name;
+  return {
+    view: name,
+    title:
+      name === "handoff"
+        ? title + view.link.wallet.name
+        : (name === "error" && ADVICE[view.error.code]?.(view.connector.name)[0]) || title,
+    screen: screen === "error" ? "pending" : screen,
+    onBack: state === "pending" || state === "failed" ? back : undefined,
+  };
 }
 
 /** Failures that the user can do something about, in their words. */
@@ -123,40 +208,24 @@ const ADVICE: Partial<
   ],
 };
 
-function titleOf(view: ConnectView): string {
-  switch (view.name) {
-    case "pending":
-      return "Waiting for approval…";
-    case "qr":
-      return "Pair with your phone";
-    case "handoff":
-      return `Continue in ${view.link.wallet.name}`;
-    case "fallback":
-      return "Didn’t open?";
-    case "expired":
-      return "Pairing code expired";
-    case "empty":
-      return "No wallet found";
-    case "error":
-      return ADVICE[view.error.code]?.(view.connector.name)[0] ?? "Couldn’t connect";
-    case "connected":
-      return "Connected";
-    default:
-      return "Connect wallet";
-  }
-}
-
 type BodyProps = {
   view: ConnectView;
   dialog: ConnectDialogState;
+  /** The wallet to focus when the user comes back to the picker. */
   last: string | undefined;
   onLeave: (uid: string) => void;
+  /** Prepares the links to wallet apps, which are not there before. */
+  onWantLinks?: (() => void) | undefined;
 };
 
-function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
+function Body(props: BodyProps): ReactNode {
+  const { dialog } = props;
+  const isConnected = props.view.name === "connected";
+  const view = props.view.name === "connected" ? props.view.from : props.view;
+  const step = { dialog, isConnected };
   switch (view.name) {
     case "picker":
-      return <Picker view={view} dialog={dialog} last={last} onLeave={onLeave} />;
+      return <Picker {...props} view={view} />;
     case "empty":
       return (
         <Notice icon={<Icon name="wallet" />}>
@@ -170,7 +239,7 @@ function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
       );
     case "pending":
     case "error":
-      return <Attempt view={view} onRetry={dialog.retry} />;
+      return <Attempt {...step} view={view} />;
     case "expired":
       return (
         <Notice icon={<Icon name="qr" />}>
@@ -181,16 +250,9 @@ function Body({ view, dialog, last, onLeave }: BodyProps): ReactNode {
         </Notice>
       );
     case "qr":
-      return <Pairing view={view} />;
-    case "connected": {
-      const { from } = view;
-      if (from.name === "pending")
-        return <Attempt view={from} isConnected onRetry={dialog.retry} />;
-      if (from.name === "qr") return <Pairing view={from} isConnected />;
-      return <Handoff view={from} isConnected dialog={dialog} />;
-    }
+      return <Pairing {...step} view={view} />;
     default:
-      return <Handoff view={view} dialog={dialog} />;
+      return <Handoff {...step} view={view} />;
   }
 }
 
@@ -205,7 +267,7 @@ const HEADINGS: Partial<Record<string, string>> = {
 
 type PickerProps = BodyProps & { view: ConnectView & { name: "picker" } };
 
-function Picker({ view, dialog, last, onLeave }: PickerProps): ReactNode {
+function Picker({ view, dialog, last, onLeave, onWantLinks }: PickerProps): ReactNode {
   const { groups, links, linksFailed } = view;
   const isMissing =
     links.length === 0 && !groups.some(({ group }) => group === "installed" || group === "other");
@@ -222,6 +284,14 @@ function Picker({ view, dialog, last, onLeave }: PickerProps): ReactNode {
               onFollow={dialog.follow}
             />
           )}
+          {group.group === "mobile" && onWantLinks && (
+            <button type="button" data-slot="show-links" onClick={onWantLinks}>
+              <WalletIcon name="">
+                <Icon name="wallet" />
+              </WalletIcon>
+              Open a wallet app
+            </button>
+          )}
           {group.wallets.map((option) => (
             <Option
               key={option.connector.uid}
@@ -236,7 +306,10 @@ function Picker({ view, dialog, last, onLeave }: PickerProps): ReactNode {
           ))}
         </Group>
       ))}
-      <Onboarding />
+      <p data-slot="onboarding">
+        New to Ethereum?{" "}
+        <ExternalLink href="https://ethereum.org/wallets/">Learn about wallets</ExternalLink>
+      </p>
     </>
   );
 }
@@ -320,15 +393,6 @@ function MobileLinks({ links, hasFailed, onRetry, onFollow }: MobileLinksProps):
   );
 }
 
-function Onboarding(): ReactNode {
-  return (
-    <p data-slot="onboarding">
-      New to Ethereum?{" "}
-      <ExternalLink href="https://ethereum.org/wallets/">Learn about wallets</ExternalLink>
-    </p>
-  );
-}
-
 type ExternalLinkProps = {
   /** Makes it the main thing to do on this screen. */
   slot?: string;
@@ -345,14 +409,15 @@ function ExternalLink({ slot, href, children }: ExternalLinkProps): ReactNode {
   );
 }
 
-type AttemptProps = {
-  view: ConnectView & { name: "pending" | "error" };
-  isConnected?: boolean;
-  onRetry: () => void;
+type StepProps<Name> = {
+  view: ConnectView & { name: Name };
+  /** The wallet said yes, and this is the last that the user sees. */
+  isConnected: boolean;
+  dialog: ConnectDialogState;
 };
 
 /** One wallet, from asking it to its answer. It stays on screen, so that the ring can close. */
-function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNode {
+function Attempt({ view, isConnected, dialog }: StepProps<"pending" | "error">): ReactNode {
   const { name } = view.connector;
   const error = view.name === "error" ? view.error : undefined;
   const advice = error && ADVICE[error.code]?.(name)[1];
@@ -376,7 +441,7 @@ function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNod
         </p>
       )}
       {error && (
-        <button type="button" data-slot="retry" data-primary="" onClick={onRetry}>
+        <button type="button" data-slot="retry" data-primary="" onClick={dialog.retry}>
           Try again
         </button>
       )}
@@ -384,10 +449,8 @@ function Attempt({ view, isConnected = false, onRetry }: AttemptProps): ReactNod
   );
 }
 
-type PairingProps = { view: ConnectView & { name: "qr" }; isConnected?: boolean };
-
 /** Has its final size from the start, so that nothing moves once the code arrives. */
-function Pairing({ view, isConnected = false }: PairingProps): ReactNode {
+function Pairing({ view, isConnected }: StepProps<"qr">): ReactNode {
   const { connector, uri, expiresAt } = view;
   return (
     <div data-slot="notice">
@@ -425,13 +488,8 @@ function Countdown({ until }: { until: number }): ReactNode {
   );
 }
 
-type HandoffProps = {
-  view: ConnectView & { name: "handoff" | "fallback" };
-  isConnected?: boolean;
-  dialog: ConnectDialogState;
-};
-
-function Handoff({ view, isConnected = false, dialog }: HandoffProps): ReactNode {
+function Handoff(props: StepProps<"handoff" | "fallback">): ReactNode {
+  const { view, isConnected, dialog } = props;
   const { wallet, href, installUrl } = view.link;
   const isStuck = view.name === "fallback";
   return (
@@ -450,9 +508,9 @@ function Handoff({ view, isConnected = false, dialog }: HandoffProps): ReactNode
         </ExternalLink>
       )}
       <a
+        href={href}
         data-slot="mobile-link"
         data-availability={href === undefined ? "preparing" : "available"}
-        href={href}
         onClick={() => dialog.follow(wallet.id)}
       >
         Open {wallet.name} again

@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Copy, KeyRound, LoaderCircle, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { Check, ChevronLeft, Copy, KeyRound, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Chain } from "viem";
 import { CHAIN_MARKS } from "@/components/cropskit-chain-marks";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,95 @@ function followHeight(content: HTMLElement | null) {
   });
   observer.observe(content);
   return () => observer.disconnect();
+}
+
+/** The way back to the last view, in a corner of any surface. */
+export function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-lg"
+      className="absolute top-0.5 left-0.5 size-11"
+      aria-label="Back"
+      data-slot="back"
+      onClick={onClick}
+    >
+      <ChevronLeft />
+    </Button>
+  );
+}
+
+type PanelProps = {
+  slot: string;
+  title: string;
+  /** The one sentence below the title, and whether it is about a failure. */
+  text?: string;
+  isFailure?: boolean;
+  /** Changes when the content is a different view, which then takes the focus. */
+  view: string;
+  state?: string;
+  errorCode?: string | undefined;
+  onBack?: (() => void) | undefined;
+  onClose?: (() => void) | undefined;
+  className?: string | undefined;
+  children: ReactNode;
+};
+
+/** A surface in the flow of the page: nothing behind it is covered, and nothing traps the focus. */
+export function Panel(props: PanelProps) {
+  const { slot, title, text, isFailure, view, state, errorCode, onBack, onClose } = props;
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shownView = useRef(view);
+  useEffect(() => {
+    const hasChanged = shownView.current !== view;
+    shownView.current = view;
+    // Only if nothing has the focus, because the pressed button is gone.
+    if (hasChanged && document.activeElement === document.body) titleRef.current?.focus();
+  }, [view]);
+  return (
+    <section
+      className={`relative grid w-full max-w-sm gap-4 rounded-xl border bg-popover p-4 text-sm text-popover-foreground ${props.className ?? ""}`}
+      aria-label={title}
+      data-slot={slot}
+      data-view={view}
+      data-state={state}
+      data-error-code={errorCode}
+    >
+      {onBack && <BackButton onClick={onBack} />}
+      <div className="grid gap-2 text-center">
+        <h2
+          ref={titleRef}
+          tabIndex={-1}
+          className="px-8 text-base leading-none font-medium outline-none"
+          data-slot="title"
+        >
+          {title}
+        </h2>
+        {text !== undefined && (
+          <p
+            className="text-balance text-muted-foreground"
+            data-slot="status"
+            role={isFailure ? "alert" : "status"}
+          >
+            {text}
+          </p>
+        )}
+      </div>
+      {onClose && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className="absolute top-0.5 right-0.5 size-11"
+          aria-label="Close"
+          data-slot="close"
+          onClick={onClose}
+        >
+          <X />
+        </Button>
+      )}
+      <Frame>{props.children}</Frame>
+    </section>
+  );
 }
 
 type CopyButtonProps = {
@@ -200,7 +289,7 @@ export function ChainLogo({ chain }: { chain: Chain }) {
         <img src={icon} alt="" />
       ) : ids ? (
         <svg
-          viewBox="2 2 20 20"
+          viewBox="8 8 80 80"
           fillRule="evenodd"
           className={ids[0] === chain.id ? undefined : "brightness-130 contrast-50 grayscale"}
         >
