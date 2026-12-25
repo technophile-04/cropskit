@@ -341,16 +341,3 @@ type MobileLink = {
 Resolved deep-link target for a single `MobileWallet`. `href` remains `undefined` until a pairing URI is ready; bind it directly to an anchor element's `href` attribute.
 
 Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
-
-### `linksFor` [#linksFor]
-
-```ts signature
-function linksFor(
-  wallets: readonly MobileWallet[],
-  uri: string | undefined,
-): readonly MobileLink[];
-```
-
-Returns the entries that a link can open on the current device, with the pairing `uri` in each `href`. Without a `uri` the links have no `href` yet, which is enough to know whether to offer them before asking the relay for a code. Browser only.
-
-Concept: [Deep-Link Catalog](/docs/learn/pairing-and-mobile#deep-link-catalog).
