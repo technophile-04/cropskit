@@ -2,7 +2,8 @@ import "./playground.css";
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { Choice } from "@/components/choice";
-import type { StageRequest, Surface } from "./live-stage";
+import type { StageRequest } from "./live-stage";
+import { stateOn, type Surface, surfaceOn } from "./on-stage";
 import type { Source } from "./setups";
 import { isEdgeCase, type StateId } from "./state-ids";
 import { States } from "./states";
@@ -19,6 +20,7 @@ import {
 } from "./themes";
 import { useHasInstalledWallet } from "./use-installed-wallets";
 import { usePageScheme } from "./use-page-scheme";
+import { useStage } from "./use-slot";
 import { ViewCode } from "./view-code";
 
 const LiveStage = lazy(() => import("./live-stage"));
@@ -38,8 +40,6 @@ export function Playground(): ReactNode {
   const [source = detected, setSource] = useState<Source>();
   const [found, setFound] = useState<readonly Surface[]>([]);
   const [request, setRequest] = useState<StageRequest>();
-  /** Where the visitor is now. They may have gone on from the state that they asked for. */
-  const [current, setCurrent] = useState<StateId>();
   /** States run on wallets of the sandbox alone. The visitor's own stays as it is, and out of sight. */
   const isBorrowed = source === "yours" && request !== undefined;
   const app = request && isEdgeCase(request.id) ? request.id : isBorrowed ? "sandbox" : source;
@@ -51,17 +51,19 @@ export function Playground(): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
   const portal = useRef<HTMLDivElement>(null);
   const states = useRef<HTMLDivElement>(null);
+  const open = useStage(stage, surfaceOn);
+  if (open && !found.includes(open)) {
+    setSource(source);
+    setFound([...found, open]);
+  }
+  const current = useStage(stage, (element) => request && stateOn(element, request.id));
 
   const show = (id: StateId): void => {
     setSource(source);
     setFound(["modal", "popover"]);
     setRequest({ id, count: (request?.count ?? 0) + 1 });
-    setCurrent(id);
   };
-  const clear = (): void => {
-    setRequest(undefined);
-    setCurrent(undefined);
-  };
+  const clear = (): void => setRequest(undefined);
   const close = (): void => {
     // The panel had the focus, and is about to go.
     states.current
@@ -128,12 +130,8 @@ export function Playground(): ReactNode {
                   stage={stage}
                   portal={portal}
                   found={found}
-                  onFound={(surface) => {
-                    setSource(source);
-                    setFound([...found, surface]);
-                  }}
+                  open={open}
                   request={request}
-                  onMove={setCurrent}
                   onClose={close}
                 />
               </Suspense>

@@ -3,7 +3,8 @@ import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
-import { isEdgeCase, type StateId } from "./state-ids";
+import { MODAL } from "./on-stage";
+import type { StateId } from "./state-ids";
 import { CommandPalette } from "./styles/command";
 import { useSlot } from "./use-slot";
 
@@ -15,8 +16,6 @@ type PreviewProps = {
   delayedMs: number | undefined;
   /** The user of the sandbox approved this page before, so that connecting takes no time. */
   approve: (() => void) | undefined;
-  /** The visitor went on to another state from here. */
-  onMove: (id: StateId) => void;
   onClose: () => void;
 };
 
@@ -44,11 +43,8 @@ export function Preview(props: PreviewProps): ReactNode {
   );
 }
 
-/** Where the button has the visitor connect, over the page. */
-const MODAL = '[data-slot="connect-modal"], dialog > .command-palette:not([data-view="account"])';
-
 /** Brings the app to a state, and then follows wherever the visitor takes it. */
-function useStaged({ id, stage, delayedMs, approve, onMove }: PreviewProps) {
+function useStaged({ id, stage, delayedMs, approve }: PreviewProps) {
   const wallet = useWallet();
   const dialog = useConnectDialog({ delayedMs });
   const connectors = useConnectors();
@@ -102,15 +98,5 @@ function useStaged({ id, stage, delayedMs, approve, onMove }: PreviewProps) {
 
   // The dialog first says that it worked.
   const showsAccount = hasArrived ? isConnected && !dialog.isOpen : needsAccount;
-  const current =
-    !hasArrived || isEdgeCase(id)
-      ? id
-      : showsAccount
-        ? "account"
-        : dialog.view.name === "qr"
-          ? "qr"
-          : "connect";
-  const move = useEffectEvent(onMove);
-  useEffect(() => move(current), [current]);
   return { showsAccount, isAside, dialog };
 }

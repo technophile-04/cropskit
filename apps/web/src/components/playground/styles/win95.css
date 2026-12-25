@@ -124,11 +124,6 @@
   & [data-slot="title"]:focus-visible {
     outline: none;
   }
-  & :is([data-slot="wallet-icon"], [data-slot="avatar"]),
-  & [data-slot="avatar"]:has(> img),
-  & [data-slot="portrait"] > [data-slot="avatar"] {
-    border-radius: 0;
-  }
   & [data-slot="pairing-qr"] {
     outline: 0;
     box-shadow: var(--sunken);
