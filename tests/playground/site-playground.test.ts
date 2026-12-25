@@ -355,6 +355,27 @@ describe.concurrent("the Command style", () => {
   });
 });
 
+describe.concurrent("an edge case on the stage", () => {
+  test.for(["Dev Wallet", "Phone QR (demo)"])(
+    "gives the %s of the sandbox back when it closes",
+    async (name, { onTestFinished }) => {
+      const { page } = await visit("/", { onFinished: onTestFinished });
+      const button = page.locator('[data-slot="connect-button"]');
+      const connected = button.and(page.locator('[data-state="connected"]'));
+      await button.click();
+      await page.getByRole("dialog").getByText(name).click();
+      if (name.startsWith("Phone"))
+        await page.getByRole("button", { name: "Simulate scan" }).click();
+      await connected.waitFor();
+
+      await pill(page, "Declined").click();
+      await page.locator('[data-slot="connect-panel"][data-view="error"]').waitFor();
+      await pill(page, "Declined").click();
+      await connected.waitFor();
+    },
+  );
+});
+
 describe.concurrent("switching network in the Command style", () => {
   test("keeps what one account declined from the next one", async ({ onTestFinished }) => {
     const { page } = await visit("/", { onFinished: onTestFinished, extensions: [EXTENSION] });
