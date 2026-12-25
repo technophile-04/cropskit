@@ -16,7 +16,14 @@ export default defineConfig({
     fumadocsMdx(),
     tailwindcss(),
     tanstackStart({
-      prerender: { enabled: true, crawlLinks: true, failOnError: true },
+      prerender: {
+        enabled: true,
+        crawlLinks: true,
+        failOnError: true,
+        // To the crawler, each anchor of a page is a page too. They all wrote the same file at once,
+        // which cut off random pages, and a page without its last scripts never hydrates.
+        filter: ({ path }) => !path.includes("#"),
+      },
       // The crawler finds pages by their links. Nothing on a page links to these.
       pages: ["/llms.txt", "/llms-full.txt", ...pages.map((url) => `${url}.md`)].map((path) => ({
         path,
