@@ -46,7 +46,7 @@ import { mainnet } from "wagmi/chains";
 
 export const config = createConfig({
   chains: [mainnet],
-  connectors: [injected(), walletConnectWallet({ projectId: "YOUR_PROJECT_ID" })],
+  connectors: [injected(), walletConnectWallet({ projectId: "YOUR_PROJECT_ID" })], // [!code focus]
   ssr: true,
   transports: { [mainnet.id]: http() },
 });

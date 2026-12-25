@@ -176,7 +176,7 @@ import { base } from "wagmi/chains";
 export function SendForm() {
   return (
     <form>
-      <NetworkSwitcher chainId={base.id} />
+      <NetworkSwitcher chainId={base.id} /> {/* [!code focus] */}
       <input name="amount" />
     </form>
   );

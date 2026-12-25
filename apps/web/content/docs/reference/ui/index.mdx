@@ -26,6 +26,12 @@ function ConnectButton(props: ConnectButtonProps): ReactNode;
 
 All-in-one trigger that opens the connect dialog while disconnected and switches to the account popover once connected.
 
+```tsx
+import { ConnectButton } from "@cropskit/ui";
+
+export const Header = () => <ConnectButton resolveEns showBalance />;
+```
+
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
 ### `ConnectButtonProps` [#ConnectButtonProps]
@@ -64,6 +70,16 @@ Prebuilt connect dialog triggered by your own custom button element.
 
 Wait for `ConnectModal` to finish closing before opening another modal so focus restoration completes cleanly.
 
+```tsx
+import { ConnectModal } from "@cropskit/ui";
+
+export const ConnectLink = () => (
+  <ConnectModal>
+    <button>Connect a wallet</button>
+  </ConnectModal>
+);
+```
+
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
 ### `ConnectModalProps` [#ConnectModalProps]
@@ -93,6 +109,16 @@ function AccountPopover(props: AccountPopoverProps): ReactNode;
 ```
 
 Connected account popover triggered by your own custom button element. Renders `null` when disconnected.
+
+```tsx
+import { AccountPopover } from "@cropskit/ui";
+
+export const Account = ({ address }: { address: string }) => (
+  <AccountPopover showBalance>
+    <button>{address}</button>
+  </AccountPopover>
+);
+```
 
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
@@ -134,6 +160,13 @@ function NetworkSwitcher(props: NetworkSwitcherProps): ReactNode;
 ```
 
 Inline chain switcher and mismatch notice. Place alongside forms or transaction controls rather than blocking page content.
+
+```tsx
+import { NetworkSwitcher } from "@cropskit/ui";
+import { base } from "wagmi/chains";
+
+export const BaseOnly = () => <NetworkSwitcher chainId={base.id} />;
+```
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 

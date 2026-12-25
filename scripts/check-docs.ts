@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkCoverage, checkVocabularies } from "./docs/coverage.ts";
 import { checkExamples, isExample } from "./docs/examples.ts";
-import { publicExports } from "./docs/exports.ts";
+import { publicExports, specifiersOf } from "./docs/exports.ts";
 import {
   checkCrossLinks,
   checkLinks,
@@ -58,18 +58,12 @@ function check(pages: readonly Page[]): Record<string, string[]> {
   const workDir = join(root, "apps/web/.docs-check");
   mkdirSync(workDir, { recursive: true });
   const exported = publicExports(root, workDir);
-  // Where a signature can import a name from. The first entry point that has it will do.
-  const specifiers = new Map(
-    [...exported]
-      .toReversed()
-      .flatMap(([specifier, names]) => names.map((name) => [name, specifier] as const)),
-  );
   const urls = urlsOf(pages);
   return {
     examples: [
       ...checkLanguages(pages),
       ...checkComponents(pages),
-      ...checkExamples(root, workDir, pages, specifiers),
+      ...checkExamples(root, workDir, pages, specifiersOf(exported)),
     ],
     coverage: [...checkCoverage(pages, exported), ...checkVocabularies(root, pages)],
     "cross-links": checkCrossLinks(pages),
