@@ -1,5 +1,4 @@
 import "@cropskit/ui/styles.css";
-import "@/components/playground/themes.css";
 import { useConnectDialog } from "@cropskit/react";
 import { useCapabilities } from "@cropskit/react/capabilities";
 import { AccountPanel, ConnectButton, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
@@ -41,7 +40,7 @@ export default function LabRun({ id, recorder, portal }: Props): ReactNode {
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
-        <div ref={root} className="pg-app lab-app">
+        <div ref={root} className="lab-app">
           <header>
             <strong>Your app</strong>
             <ConnectButton showBalance portalContainer={portal} />

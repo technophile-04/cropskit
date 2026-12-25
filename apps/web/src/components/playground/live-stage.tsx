@@ -1,119 +1,116 @@
 import "@cropskit/ui/styles.css";
 import "./themes.css";
+import { useWallet } from "@cropskit/react";
 import { ConnectButton } from "@cropskit/ui";
-import { walletConnectWallet } from "@cropskit/walletconnect";
 import { base as baseWallet, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type ReactNode, type RefObject, useCallback, useState, useSyncExternalStore } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { type Config, createConfig, createStorage, http, noopStorage, WagmiProvider } from "wagmi";
-import { base, mainnet, sepolia } from "wagmi/chains";
-import { demoChain } from "./demo-chain";
-import { demoWallets } from "./demo-wallets";
-import { SendCard } from "./send-card";
-
-export type Mode = "demo" | "real";
-
-/**
- * Scaffold-ETH 2's WalletConnect project, which its apps share. For this site alone: an app needs
- * one of its own, and no `@cropskit/*` package may bring one along.
- */
-const RELAY_PROJECT_ID = "3a8170812b534d0ff9d794f19a901d64";
+import { WagmiProvider } from "wagmi";
+import { Preview } from "./preview";
+import { type AppId, SETUPS } from "./setups";
+import type { StateId } from "./states";
+import { useSlot } from "./use-slot";
 
 const PHONE_WALLETS = [metaMask, rainbow, rabby, baseWallet];
 
-type Setup = { config: Config; queryClient: QueryClient; scan?: () => void };
+/** What opens over the page, from the button. */
+export type Surface = "modal" | "popover";
 
-const SETUPS: Record<Mode, () => Setup> = {
-  demo() {
-    const { connectors, scan } = demoWallets();
-    const chain = demoChain();
-    const config = createConfig({
-      chains: [mainnet, base, sepolia],
-      connectors,
-      transports: { [mainnet.id]: chain, [base.id]: chain, [sepolia.id]: chain },
-      // It answers plain requests, not a multicall.
-      batch: { multicall: false },
-      // The visitor's extensions stay out of the demo.
-      multiInjectedProviderDiscovery: false,
-      ssr: true,
-      // Not `null`: with `ssr` on, wagmi rehydrates its store and expects a storage to be there.
-      storage: createStorage({ storage: noopStorage }),
-    });
-    return { config, scan, queryClient: new QueryClient() };
-  },
-  real() {
-    const config = createConfig({
-      chains: [mainnet, base, sepolia],
-      connectors: [walletConnectWallet({ projectId: RELAY_PROJECT_ID })],
-      transports: { [mainnet.id]: http(), [base.id]: http(), [sepolia.id]: http() },
-      multiInjectedProviderDiscovery: true,
-      ssr: true,
-      storage: createStorage({ key: "cropskit-playground", storage: localStorage }),
-    });
-    return { config, queryClient: new QueryClient() };
-  },
-};
+/** A state for the stage. The visitor may ask for the same one again. */
+export type Request = { id: StateId; count: number };
 
 type Props = {
-  mode: Mode;
-  /** Inside the themed part of the page, so that dialogs get the theme too. */
+  app: AppId;
+  /** The themed part of the page. */
+  stage: RefObject<HTMLElement | null>;
+  /** Inside the stage, so that dialogs get the theme too. */
   portal: RefObject<HTMLElement | null>;
-};
+  /** The surfaces that the visitor has found already. */
+  found: readonly Surface[];
+  onFound: (surface: Surface) => void;
+  request: Request | undefined;
+} & Pick<ComponentProps<typeof Preview>, "onMove" | "onMissing" | "onClose">;
 
-/** A small app on the kit. Give it another `key` for each mode: a config cannot change its wallets. */
-export default function LiveStage({ mode, portal }: Props): ReactNode {
-  const [{ config, queryClient, scan }] = useState(SETUPS[mode]);
-  const isDemo = mode === "demo";
+/** An app that is all wallet. Give it another `key` for each `app`: a config cannot change its wallets. */
+export default function LiveStage(props: Props): ReactNode {
+  const { app, stage, portal, found, onFound, request } = props;
+  const [{ config, queryClient, scan, approve }] = useState(SETUPS[app]);
+  const mobileWallets = app === "yours" ? PHONE_WALLETS : undefined;
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
-        <div className="pg-app">
-          <header>
-            <strong>Your app</strong>
-            <ConnectButton
-              showBalance
-              resolveEns
-              mobileWallets={isDemo ? undefined : PHONE_WALLETS}
-              portalContainer={portal}
+        <div className="pg-scene">
+          <ConnectButton
+            showBalance
+            resolveEns
+            mobileWallets={mobileWallets}
+            portalContainer={portal}
+          />
+          {request ? (
+            <Preview
+              key={request.count}
+              id={request.id}
+              // Nobody presses a button to see it wait.
+              options={{ mobileWallets, delayedMs: app === "locked" ? 1_500 : undefined }}
+              approve={approve}
+              onMove={props.onMove}
+              onMissing={props.onMissing}
+              onClose={props.onClose}
             />
-          </header>
-          <SendCard isDemo={isDemo} recipient={isDemo ? "atg.eth" : ""} />
+          ) : (
+            <Cue portal={portal} found={found} onFound={onFound} />
+          )}
         </div>
-        {scan && <ScanButton portal={portal} onScan={scan} />}
+        {scan && <ScanButton stage={stage} onScan={scan} />}
       </QueryClientProvider>
     </WagmiProvider>
   );
 }
 
-/** The row of buttons below a pairing code, by the DOM contract of the kit. */
-const EXITS = '[data-slot="connect-modal"][data-view="qr"] [data-slot="exits"]';
+const CUES: Record<Surface, string> = {
+  modal: "Click to open the Connect Modal",
+  popover: "Click to inspect Account, Receive QR & Switch Network",
+};
 
-/** Stands in for a phone, next to any code that the demo shows. */
-function ScanButton({
-  portal,
-  onScan,
-}: {
-  portal: Props["portal"];
-  onScan: () => void;
-}): ReactNode {
-  // The stage holds both the panel and, in its portal, the dialog of the button.
-  const stage = (): Element | null => portal.current?.parentElement ?? null;
-  const exits = useSyncExternalStore(
-    useCallback(
-      (onChange) => {
-        const root = portal.current?.parentElement;
-        if (!root) return () => undefined;
-        const observer = new MutationObserver(onChange);
-        observer.observe(root, { subtree: true, childList: true, attributeFilter: ["data-view"] });
-        return () => observer.disconnect();
-      },
-      [portal],
-    ),
-    // The dialog comes last in the page, and is in front.
-    () => Array.from(stage()?.querySelectorAll(EXITS) ?? []).at(-1) ?? null,
-    () => null,
+/** Says what the button opens, until the visitor has seen that. */
+function Cue({ portal, found, onFound }: Pick<Props, "portal" | "found" | "onFound">): ReactNode {
+  const { status } = useWallet();
+  const surface: Surface = status === "disconnected" ? "modal" : "popover";
+  const isModalOpen = useSlot(portal, '[data-slot="connect-modal"]') !== null;
+  const isPopoverOpen = useSlot(portal, '[data-slot="account-popover"]') !== null;
+  const open = isModalOpen ? "modal" : isPopoverOpen ? "popover" : undefined;
+  const onOpen = useEffectEvent(onFound);
+  useEffect(() => {
+    if (open) onOpen(open);
+  }, [open]);
+  const isShown = status !== "loading" && !open && !found.includes(surface);
+  return (
+    <p className="pg-cue" data-shown={isShown}>
+      <svg viewBox="0 0 24 32" aria-hidden="true">
+        <path d="M12 30V3M5 10l7-7 7 7" />
+      </svg>
+      {CUES[surface]}
+    </p>
   );
+}
+
+/** The row of buttons below a pairing code. */
+const EXITS =
+  ':is([data-slot="connect-modal"], [data-slot="connect-panel"])[data-view="qr"] [data-slot="exits"]';
+
+type ScanButtonProps = { stage: Props["stage"]; onScan: () => void };
+
+/** Stands in for a phone, next to any code that the sandbox shows. */
+function ScanButton({ stage, onScan }: ScanButtonProps): ReactNode {
+  const exits = useSlot(stage, EXITS);
   return (
     exits &&
     createPortal(

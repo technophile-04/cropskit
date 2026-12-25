@@ -1,3 +1,5 @@
+import { createRequire } from "node:module";
+import type Axe from "axe-core";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, inject } from "vite-plus/test";
 import { installExtension } from "./extension.ts";
@@ -50,4 +52,28 @@ export async function visit(
     ),
   );
   return { page, context, asked };
+}
+
+const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+
+/** What axe has to say about a part of the page, once it has stopped moving. */
+export async function auditOf(page: Page, selector: string): Promise<string[]> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        // One that is called off has stopped too.
+        .map(({ finished }) => finished.catch(() => undefined)),
+    ),
+  );
+  if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: axe });
+  return page.evaluate(async (root) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the script above puts it there.
+    const { run } = (window as unknown as { axe: typeof Axe }).axe;
+    const { violations } = await run(root);
+    return violations.flatMap(({ id, nodes }) =>
+      nodes.map(({ target, failureSummary }) => `${id}: ${target.join()} ${failureSummary}`),
+    );
+  }, selector);
 }
