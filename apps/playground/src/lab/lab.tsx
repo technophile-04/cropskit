@@ -27,7 +27,7 @@ export function Lab(): ReactNode {
   const [{ scenario, run }, setStart] = useState(firstStart);
   const [scheme, setScheme] = useState<Scheme>(query.get("theme") === "dark" ? "dark" : "light");
   const [theme, setTheme] = useState<Record<Scheme, Theme>>();
-  const [isPhone, setIsPhone] = useState(query.has("phone"));
+  const [isPhone, setIsPhone] = useState(() => query.has("phone"));
   const stage = useRef<HTMLElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const demoWindow = useCallback(() => frame.current?.contentWindow, []);
@@ -35,7 +35,8 @@ export function Lab(): ReactNode {
 
   const dress = (): void => {
     const page = frame.current?.contentDocument;
-    if (page) applyTheme(page, scheme, theme?.[scheme]);
+    // Between two pages, the document has no element yet. `onLoad` dresses the next one.
+    if (page?.documentElement) applyTheme(page, scheme, theme?.[scheme]);
     const browser = frame.current?.contentWindow?.navigator;
     if (!browser) return;
     // The kit offers links to wallet apps on phones only.
@@ -109,6 +110,8 @@ export function Lab(): ReactNode {
             </button>
           </div>
           <div className="device" data-phone={isPhone}>
+            {/* Our own page, which the lab restyles and reloads. A sandbox that allows both holds nothing. */}
+            {/* react-doctor-disable-next-line react-doctor/iframe-missing-sandbox */}
             <iframe
               ref={frame}
               title="Demo app"

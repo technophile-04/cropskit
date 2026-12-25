@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CopyCommand } from "@/components/brand/copy-command";
 import { Glyph } from "@/components/brand/glyph";
-import { Logo, type LogoId } from "@/components/brand/logos";
+import type { LogoId } from "@/components/brand/logo-paths";
+import { Logo } from "@/components/brand/logos";
 import { HeroStackIllustration } from "@/components/illustrations";
 import { githubUrl } from "@/lib/shared";
 

@@ -38,22 +38,30 @@ if (!isReal) {
   }).observe(document.body, { childList: true });
 }
 
-const storage = createStorage({ key: "bug-lab", storage: sessionStorage });
-const run = query.get("run") ?? "";
-// Reloading the same run is the same visitor coming back. A new run is a new visitor.
-const isBack = sessionStorage.getItem("bug-lab-run") === run;
-const isConnected = !sessionStorage.getItem("bug-lab.store")?.includes('"current":null');
+/** Reloading the same run is the same visitor coming back. A new run is a new visitor. */
+function startVisit(run: string) {
+  const isBack = sessionStorage.getItem("bug-lab-run") === run;
+  const isConnected = !sessionStorage.getItem("bug-lab.store")?.includes('"current":null');
+  if (!isBack) {
+    sessionStorage.setItem("bug-lab-run", run);
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("bug-lab.")) sessionStorage.removeItem(key);
+  }
+  return {
+    isBack,
+    isConnected,
+    storage: createStorage({ key: "bug-lab", storage: sessionStorage }),
+  };
+}
+
+const { isBack, isConnected, storage } = startVisit(query.get("run") ?? "");
 const memory: Memory = isBack ? (isConnected ? "approved" : "revoked") : undefined;
 // A simulation has no use for a project of WalletConnect: a real phone must never pair with it.
 const wallets = isReal
   ? realWallets(query.get("projectId") ?? undefined)
   : walletsFor(scenario, memory);
-if (!isBack) {
-  sessionStorage.setItem("bug-lab-run", run);
-  for (const key of Object.keys(sessionStorage))
-    if (key.startsWith("bug-lab.")) sessionStorage.removeItem(key);
-  if (wallets.recent !== undefined) await storage.setItem("recentConnectorId", wallets.recent);
-}
+if (!isBack && wallets.recent !== undefined)
+  await storage.setItem("recentConnectorId", wallets.recent);
 
 const transport = isReal ? http() : simulatedChain();
 const config = createConfig({
@@ -85,4 +93,6 @@ createRoot(root).render(
 );
 if (!isReal) installLabControls(config);
 report(config, { isReturning: isBack && isConnected });
+// Each click opens what the next one is in.
+// react-doctor-disable-next-line react-doctor/async-await-in-loop
 for (const slot of isReal || isBack ? [] : SCENARIOS[scenario].clicks) await click(slot);

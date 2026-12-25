@@ -1,7 +1,8 @@
 import { metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { LOGOS } from "@/components/brand/logos";
+import { LOGOS } from "@/components/brand/logo-paths";
 import { Mark } from "@/components/brand/mark";
+import { FUND_SAMPLE, type Value } from "./fund-sample";
 import "./illustrations.css";
 
 const styles = [
@@ -589,13 +590,42 @@ function Source({ w, h }: Dimensions): ReactNode {
   );
 }
 
+function colorOf(value: Value): string {
+  if (typeof value === "boolean") return "var(--ck-syn-kw)";
+  return typeof value === "number" ? "var(--ck-syn-fn)" : "var(--ck-syn-str)";
+}
+
+/** The fields of a JSON object on one line, in the colors of the site's code. */
+function JsonFields({ fields }: { fields: Record<string, Value | Record<string, Value>> }) {
+  return Object.entries(fields).map(([name, value], i) => (
+    <tspan key={name}>
+      {i > 0 && ", "}
+      <tspan fill="var(--ck-syn-type)">"{name}"</tspan>
+      {": "}
+      {typeof value === "object" ? (
+        <>
+          {"{ "}
+          <JsonFields fields={value} />
+          {" }"}
+        </>
+      ) : (
+        <tspan fill={colorOf(value)}>{JSON.stringify(value)}</tspan>
+      )}
+    </tspan>
+  ));
+}
+
 function Terminal({ live, w, h }: Dimensions & { live: boolean }): ReactNode {
-  const [block, setBlock] = useState(1482);
+  const [block, setBlock] = useState(FUND_SAMPLE.node.blockNumber);
   useEffect(() => {
     if (!live) return undefined;
     const timer = window.setInterval(() => setBlock((n) => n + 1), 1500);
     return () => window.clearInterval(timer);
   }, [live]);
+  const output = Object.entries({
+    ...FUND_SAMPLE,
+    node: { ...FUND_SAMPLE.node, blockNumber: block },
+  });
   return (
     <g className="ck-crop-mono" fill="currentColor">
       <rect width={w} height={h} fill="var(--ck-card)" stroke="var(--ck-edge)" />
@@ -614,28 +644,12 @@ function Terminal({ live, w, h }: Dimensions & { live: boolean }): ReactNode {
         <text x="16" y="72">
           {"{"}
         </text>
-        <text x="28" y="91">
-          <tspan fill="var(--ck-syn-type)">"ok"</tspan>: <tspan fill="var(--ck-syn-kw)">true</tspan>
-          ,
-        </text>
-        <text x="28" y="110">
-          <tspan fill="var(--ck-syn-type)">"node"</tspan>
-          {": { "}
-          <tspan fill="var(--ck-syn-type)">"kind"</tspan>:{" "}
-          <tspan fill="var(--ck-syn-str)">"anvil"</tspan>,{" "}
-          <tspan fill="var(--ck-syn-type)">"blockNumber"</tspan>:{" "}
-          <tspan fill="var(--ck-syn-fn)">{block}</tspan>
-          {" },"}
-        </text>
-        <text x="28" y="129">
-          <tspan fill="var(--ck-syn-type)">"account"</tspan>
-          {": { "}
-          <tspan fill="var(--ck-syn-type)">"address"</tspan>:{" "}
-          <tspan fill="var(--ck-syn-str)">"0xd8dA…"</tspan>,{" "}
-          <tspan fill="var(--ck-syn-type)">"balance"</tspan>:{" "}
-          <tspan fill="var(--ck-syn-str)">"10"</tspan>
-          {" }"}
-        </text>
+        {output.map(([name, value], i) => (
+          <text key={name} x="28" y={91 + i * 19}>
+            <JsonFields fields={{ [name]: value }} />
+            {i < output.length - 1 && ","}
+          </text>
+        ))}
         <text x="16" y="148">
           {"} "}
           <tspan className="ck-crop-caret" fill="var(--ck-green)">

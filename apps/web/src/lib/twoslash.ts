@@ -124,8 +124,11 @@ function typesCache(): TwoslashTypesCache {
   };
 }
 
-const readBaseOptions = (): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(repo, "tsconfig.base.json"), "utf8")).compilerOptions;
+function readBaseOptions(): Record<string, unknown> {
+  const text = readFileSync(join(repo, "tsconfig.base.json"), "utf8");
+  const config: { compilerOptions: Record<string, unknown> } = JSON.parse(text);
+  return config.compilerOptions;
+}
 
 export const twoslashTransformers = (): Transformer[] => [
   transformerTwoslash({
