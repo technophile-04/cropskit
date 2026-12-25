@@ -9,9 +9,9 @@ Start with a [`ConnectButton`](/docs/reference/ui#ConnectButton) that inherits y
 
 ## Architecture at a glance [#architecture]
 
-- **[Replaceable surface](/docs/learn/architecture#replaceable-surface)** — In a shadcn project, copy the markup with `cropskit add ui` or use [`useConnectDialog`](/docs/reference/react#useConnectDialog) directly. Add a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport) or [Session Connector](/docs/learn/session-adapters#session-connector) without replacing your config.
-- **[Verification perimeter](/docs/learn/architecture#verification-perimeter)** — Test a stalled connection with a [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet), auto-approve on Anvil or Hardhat with a [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and check your setup with `cropskit doctor --json`.
-- **[Solid core](/docs/learn/architecture#single-store)** — Keep the header and transaction form in sync with one store. The core deduplicates extensions announced through [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser discovery and limits how long a restore can wait.
+- **[Replaceable surface](/docs/learn/architecture#replaceable-surface).** In a shadcn project, copy the markup with `cropskit add ui` or use [`useConnectDialog`](/docs/reference/react#useConnectDialog) directly. Add a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport) or [Session Connector](/docs/learn/session-adapters#session-connector) without replacing your config.
+- **[Verification perimeter](/docs/learn/architecture#verification-perimeter).** Test a stalled connection with a [Hostile Wallet](/docs/learn/testing-and-dev-wallet#hostile-wallet) and check your setup with `cropskit doctor --json`. The [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) is a built-in local burner wallet that auto-approves on Anvil and Hardhat.
+- **[Solid core](/docs/learn/architecture#single-store).** Keep the header and transaction form in sync with one store. During [Discovery](/docs/learn/wallets-and-discovery#discovery), the core deduplicates [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser wallet announcements. It also limits how long a restore can wait.
 
 [Capabilities & SIWE](/docs/learn/capabilities-and-siwe) covers [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) atomic call batches, [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) gas sponsorship, [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) account delegation and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) Sign-In with Ethereum.
 
@@ -36,4 +36,4 @@ Use `wagmi` 3.x, `viem` 2.x, React 19 or later and TanStack Query 5 or later. Ea
 
 - [`/llms.txt`](/llms.txt) indexes every documentation page.
 - [`/llms-full.txt`](/llms-full.txt) concatenates the entire documentation site into one file.
-- Append `.md` to any documentation URL—or request `Accept: text/markdown`—to fetch raw Markdown.
+- To fetch raw Markdown, append `.md` to any documentation URL or request `Accept: text/markdown`.

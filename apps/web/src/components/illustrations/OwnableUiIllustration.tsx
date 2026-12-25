@@ -1,5 +1,7 @@
 import { Figure } from "./Figure";
 
+const hook = "M154 190v28h114l18-18v-13";
+
 export function OwnableUiIllustration() {
   return (
     <Figure label="A Connect button inherits the app’s shadcn theme. Its source and a custom button both use useConnectDialog.">
@@ -55,8 +57,9 @@ export function OwnableUiIllustration() {
           useConnectDialog()
         </text>
       </g>
-      <path d="M154 190v28h114l18-18v-13" stroke="var(--ck-violet)" />
-      <g className="plot-reveal">
+      <path d={hook} stroke="var(--ck-violet)" />
+      <path d={hook} pathLength="100" className="plot-packet plot-hook" stroke="var(--ck-violet)" />
+      <g className="plot-wallet">
         <circle cx="302" cy="173" r="28" stroke="var(--ck-violet)" fill="var(--ck-tint)" />
         <path
           d="M289 166v16h24v-16h-24v-3l18-4v7m8 5h-9v6h9z"

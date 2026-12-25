@@ -3,7 +3,7 @@ title: Compare & Benchmarks
 description: Compare wallet integration choices, then inspect the JavaScript and outbound requests each kit adds before anyone clicks Connect.
 ---
 
-## Capabilities & architecture [#capabilities]
+## Integration choices [#choices]
 
 Use these questions to compare [cropskit’s architecture](/docs/learn/architecture) with the integration you’re considering. The measurements below cover specific kit versions.
 
@@ -13,9 +13,9 @@ Use these questions to compare [cropskit’s architecture](/docs/learn/architect
 | --- | --- | --- |
 | UI ownership | [Drop-in UI](/docs/learn/architecture#replaceable-surface) with `@layer` CSS, shadcn source copies or headless hooks. | Can you change the modal’s markup or only its theme object? |
 | State & config | Your app owns `createConfig`. Every hook reads the [same wagmi store](/docs/learn/architecture#single-store). | Does a second store track the account? Can you supply your own config? |
-| Auth & mobile | [Wallet Sessions](/docs/learn/session-adapters#wallet-session) and [mobile pairing](/docs/learn/pairing-and-mobile) use opt-in packages. Unused SDKs add no peers. | Does adding auth replace browser connectors or include a relay SDK? |
+| Auth & mobile | [Wallet Sessions](/docs/learn/session-adapters#wallet-session) and [mobile pairing](/docs/learn/pairing-and-mobile#pairing-transport) use opt-in packages. Unused SDKs add no peers. | Does adding auth replace browser connectors or include a relay SDK? |
 | Local dev & agents | [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet), [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet), `--json` commands, bundled `AGENTS.md` and [/llms.txt](/llms.txt). | Can CI reproduce a locked or unresponsive Wallet without manual extension prompts? |
-| Ethereum standards | [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) [extension discovery](/docs/learn/wallets-and-discovery#discovery), [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) call batches, [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) gas sponsorship, [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) delegation checks and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) Sign-In with Ethereum. | Are [Capabilities](/docs/learn/capabilities-and-siwe#capability) checked for each account and chain or inferred from wallet names? |
+| Ethereum standards | [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) [Discovery](/docs/learn/wallets-and-discovery#discovery) of browser wallets, [EIP-5792](https://eips.ethereum.org/EIPS/eip-5792) [atomic call batches](/docs/learn/capabilities-and-siwe#atomic-batches), [ERC-7677](https://eips.ethereum.org/EIPS/eip-7677) [gas sponsorship through paymasters](/docs/learn/capabilities-and-siwe#paymasters), [EIP-7702](https://eips.ethereum.org/EIPS/eip-7702) [delegation checks](/docs/learn/capabilities-and-siwe#delegation) and [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) [Sign-In with Ethereum](/docs/learn/capabilities-and-siwe#siwe). | Are [Capabilities](/docs/learn/capabilities-and-siwe#capability) checked for each account and chain or inferred from wallet names? |
 | License & telemetry | MIT, DCO sign-off and no telemetry. | Do proprietary terms restrict distribution? Can you disable telemetry? |
 
 </div>

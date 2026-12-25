@@ -1,9 +1,10 @@
 # Style
 
-Write direct, authoritative TypeScript and Ethereum engineering prose—builder to builder, closer to Viem and Stripe documentation than to a primer or marketing page. Let sentence rhythm vary naturally by joining related ideas with subordinate clauses (`because`, `so`, `while`, `unless`, `although`) instead of chopping every thought into staccato fragments.
+Write direct, authoritative TypeScript and Ethereum engineering prose, builder to builder, closer to Viem and Stripe documentation than to a primer or marketing page. Let sentence rhythm vary naturally by joining related ideas with subordinate clauses (`because`, `so`, `while`, `unless`, `although`) instead of chopping every thought into staccato fragments.
 
 ## Architectural & prose register
 
+- **Do not use em dashes in docs prose.** Use commas, periods or parentheses instead.
 - **Use exact domain terms.** Name concepts with the terms in `GLOSSARY.md`, spelled and cased identically everywhere, with one meaning per term. Learn builds its narrative from those concepts without mirroring the glossary one-for-one.
 - **Name technical mechanisms plainly.** Use concrete engineering nouns (`headless`, `QR code`, `non-interactive`, `static analysis`, `hydration mismatch`, `reverse-DNS identifier`) rather than figurative stand-ins, metaphors, or cutesy riddles.
 - **Write concrete headings.** Title sections with the engineering mechanism, invariant, or task the reader is looking up, never clever puzzles or defensive complaints about other tools.

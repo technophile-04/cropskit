@@ -9,18 +9,18 @@ Moving a wallet picker into your header should leave session restore alone. Addi
 
 The design follows [The Dawn of Liquid Software](https://www.paradigm.xyz/writing/liquid-software). Keep the core rules stable, let applications replace the parts users interact with and verify behavior across both.
 
-1. **Replaceable surface** — The UI uses only public hooks. Each optional adapter supplies a standard `wagmi` connector.
-2. **Solid core** — `@cropskit/core` and `@cropskit/react` derive [Wallet State](/docs/learn/connection-flow#wallet-state) from `wagmi`, bound each [Connection Attempt](/docs/learn/connection-flow#connection-attempt) and normalize errors.
-3. **Verification perimeter** — [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet) and the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) exercise restore, cancellation and logout across adapters.
+1. **Replaceable surface.** The UI uses only public hooks. Each optional adapter supplies a standard `wagmi` connector.
+2. **Solid core.** `@cropskit/core` and `@cropskit/react` derive [Wallet State](/docs/learn/connection-flow#wallet-state) from `wagmi`, bound each [Connection Attempt](/docs/learn/connection-flow#connection-attempt) and normalize errors.
+3. **Verification perimeter.** [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet) and the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) exercise restore, cancellation and logout across adapters.
 
 ## Replaceable surface [#replaceable-surface]
 
 A theme object can change colors, but moving the account menu into your header requires control over the markup. Choose how much of the UI to own.
 
-- **CSS tokens and slots** — `@cropskit/ui` inherits shadcn/ui tokens inside `@layer cropskit`, so your styles can override its defaults without runtime style injection ([Customize UI](/docs/guides/customize-ui)).
-- **Source ownership** — in a shadcn project, `cropskit add ui` installs component files through the shadcn registry so you can edit markup and layout directly in your codebase.
-- **Headless dialogs** — [`useConnectDialog`](/docs/reference/react#useConnectDialog) returns a discriminated view union without rendering DOM nodes, decoupling presentation from connection flow logic.
-- **Pluggable transports and adapters** — custom mobile relays implement [`PairingTransport`](/docs/reference/core/pairing#PairingTransport), while embedded authentication products implement [`WalletSession`](/docs/reference/core/session#WalletSession).
+- **CSS tokens and slots.** `@cropskit/ui` inherits shadcn/ui tokens inside `@layer cropskit`, so your styles can override its defaults without runtime style injection ([Customize UI](/docs/guides/customize-ui)).
+- **Source ownership.** In a shadcn project, `cropskit add ui` installs component files through the shadcn registry so you can edit markup and layout directly in your codebase.
+- **Headless dialogs.** [`useConnectDialog`](/docs/reference/react#useConnectDialog) returns a discriminated view union without rendering DOM nodes, decoupling presentation from connection flow logic.
+- **Pluggable transports and adapters.** Custom mobile relays implement [`PairingTransport`](/docs/reference/core/pairing#PairingTransport), while embedded authentication products implement [`WalletSession`](/docs/reference/core/session#WalletSession).
 
 ## Single state store [#single-store]
 
@@ -66,7 +66,7 @@ A connect button can load an SDK, open a relay WebSocket or send analytics befor
 
 Wallets can respond late, more than once or never. The core limits how each response can change the connection.
 
-- **An extension stops responding.** [Passive restore](/docs/learn/connection-flow#restore) tries only the last-used Wallet and stops after three seconds by default.
+- **An extension stops responding.** [Passive restore](/docs/learn/connection-flow#restore) tries only the last-used Wallet by default. The three-second deadline per Wallet starts after [Discovery](/docs/learn/wallets-and-discovery#discovery), which has a separate deadline.
 - **A different Wallet reconnects after logout.** [Disconnect](/docs/learn/connection-flow#disconnect) clears every active session.
 - **An extension appears twice.** [Discovery](/docs/learn/wallets-and-discovery#discovery) groups [EIP-6963](https://eips.ethereum.org/EIPS/eip-6963) browser wallet announcements by reverse-DNS identifier (`rdns`).
 - **The header changes during hydration.** [Wallet State](/docs/learn/connection-flow#wallet-state) starts at `loading` on both server and client.
@@ -78,9 +78,9 @@ Combining email login from one vendor with mobile pairing from another often bre
 
 Three packages make up the runtime.
 
-- **`@cropskit/core`** — framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Experimental Extensions.
-- **`@cropskit/react`** — headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
-- **`@cropskit/ui`** — accessible prebuilt components ([`ConnectButton`](/docs/reference/ui#ConnectButton), [`ConnectModal`](/docs/reference/ui#ConnectModal), [`AccountPopover`](/docs/reference/ui#AccountPopover), [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)) built strictly on top of the other two layers.
+- **`@cropskit/core`** provides framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Experimental Extensions.
+- **`@cropskit/react`** exports headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
+- **`@cropskit/ui`** supplies accessible prebuilt components ([`ConnectButton`](/docs/reference/ui#ConnectButton), [`ConnectModal`](/docs/reference/ui#ConnectModal), [`AccountPopover`](/docs/reference/ui#AccountPopover), [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)) built strictly on top of the other two layers.
 
 You can adopt only the core logic, build custom dialogs over the headless hooks, or copy `@cropskit/ui` source files into your repository.
 

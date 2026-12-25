@@ -81,7 +81,7 @@ export default defineConfig({
       {
         test: {
           name: "browser",
-          include: ["packages/ui/test/**/*.test.tsx"],
+          include: ["packages/ui/test/**/*.test.tsx", "apps/web/src/**/*.test.tsx"],
           testTimeout: 15_000,
           browser: {
             enabled: true,
