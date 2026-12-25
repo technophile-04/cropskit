@@ -17,7 +17,7 @@ function verifySiwePayload(
 ): Promise<SiweVerification>;
 ```
 
-Verifies an ERC-4361 payload—checking message format, domain, nonce, time window, chain ID, and cryptographic signature—returning `{ valid: false, reason }` on any mismatch.
+Verifies an ERC-4361 payload (message format, domain, nonce, time window, chain ID, and cryptographic signature), returning `{ valid: false, reason }` on any mismatch.
 
 - `clients`: One viem public client per supported chain so smart-account signatures verify against the chain declared in the message.
 

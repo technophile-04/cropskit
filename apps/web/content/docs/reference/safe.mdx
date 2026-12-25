@@ -35,7 +35,7 @@ type SafeWalletOptions = {
 
 Options for `safeWallet`.
 
-- `allowedDomains`: Origin regex allowlist permitted to respond as a Safe host (defaults to `https://app.safe.global`). Always anchor patterns with `^` and `$` and never use wildcard patterns—any untrusted parent frame could otherwise spoof Safe.
+- `allowedDomains`: Origin regex allowlist permitted to respond as a Safe host (defaults to `https://app.safe.global`). Always anchor patterns with `^` and `$` and never use wildcard patterns, because any untrusted parent frame could otherwise spoof Safe.
 - `timeoutMs`: Handshake deadline in milliseconds before assuming the app is not running in Safe. Defaults to `1500`.
 
 Concept: [Safe and Base Account](/docs/learn/session-adapters#safe-and-base-account).

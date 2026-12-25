@@ -17,7 +17,7 @@ function walletConnectWithCapabilities(
 
 Invokes `wallet_connect` to connect and negotiate capabilities in a single user prompt. Rejects with a `CropsKitError` if the user declines.
 
-Because this bypasses wagmi's connection store, follow up with wagmi's `connect`—the Wallet already recognizes the origin and completes without a second prompt.
+Because this bypasses wagmi's connection store, follow up with wagmi's `connect`. The Wallet already recognizes the origin and completes without a second prompt.
 
 Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
 

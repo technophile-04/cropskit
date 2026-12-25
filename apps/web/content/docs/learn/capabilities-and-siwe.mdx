@@ -28,9 +28,9 @@ When an approval succeeds and the subsequent swap reverts, the user has already 
 
 The `atomic` Capability reports three states:
 
-- `"supported"` — the account executes atomic batches immediately.
-- `"ready"` — the account supports atomic batches after the user approves an upgrade.
-- `"unsupported"` — the account cannot guarantee atomicity.
+- `"supported"`: the account executes atomic batches immediately.
+- `"ready"`: the account supports atomic batches after the user approves an upgrade.
+- `"unsupported"`: the account cannot guarantee atomicity.
 
 [`useAtomicCalls`](/docs/reference/react/capabilities#useAtomicCalls) submits an atomic batch:
 
@@ -110,7 +110,7 @@ Each SIWE session is bound to one account and clears automatically if the user s
 
 Checking a cryptographic signature alone does not prevent phishing or replay attacks: the message might belong to another domain, have expired, or reuse an earlier nonce.
 
-[`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) validates the domain, nonce, timestamps, chain ID, and signature—supporting both EOAs and smart accounts:
+[`verifySiwePayload`](/docs/reference/core/siwe#verifySiwePayload) validates the domain, nonce, timestamps, chain ID, and signature, supporting both EOAs and smart accounts:
 
 ```ts
 import { verifySiwePayload } from "@cropskit/core/siwe";
@@ -133,7 +133,7 @@ Always persist the `address` returned by verification rather than trusting an ad
 
 ## Experimental Extensions [#experimental-extension]
 
-Draft and Review ERCs evolve frequently—RPC method names and payload shapes can change even between minor releases. Placing them behind stable entry points would risk breaking production apps on routine upgrades.
+Draft and Review ERCs evolve frequently: RPC method names and payload shapes can change even between minor releases. Placing them behind stable entry points would risk breaking production apps on routine upgrades.
 
 An **Experimental Extension** isolates each unstable standard under `@cropskit/core/experimental/*` with no semver guarantee until the specification finalizes:
 

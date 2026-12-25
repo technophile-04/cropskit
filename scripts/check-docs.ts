@@ -1,6 +1,6 @@
 /**
  * Checks the docs site against the packages, as `.agents/skills/perfect-docs` asks:
- * examples, coverage, cross-links, links and redirects.
+ * examples, coverage, cross-links, links, redirects and prose.
  *
  * Usage: node scripts/check-docs.ts [repo root] [--urls | --fix]
  *   --urls  records the site's new pages and anchors, instead of checking
@@ -21,6 +21,7 @@ import {
   type Redirects,
   type Urls,
 } from "./docs/links.ts";
+import { checkProse } from "./docs/prose.ts";
 import { type Page, readPages, urlsOf } from "./docs/site.ts";
 
 const flags = process.argv.slice(2).filter((argument) => argument.startsWith("--"));
@@ -74,6 +75,7 @@ function check(pages: readonly Page[]): Record<string, string[]> {
       urls,
       readJson<Redirects>(redirectsFile, {}),
     ),
+    prose: checkProse(root, pages),
   };
 }
 

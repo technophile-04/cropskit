@@ -109,7 +109,7 @@ function run(root: string, ...flags: string[]): { status: number | null; output:
 test("a site that is complete and true passes", () => {
   expect(run(site())).toEqual({
     status: 0,
-    output: "✓ examples\n✓ coverage\n✓ cross-links\n✓ links\n✓ redirects\n",
+    output: "✓ examples\n✓ coverage\n✓ cross-links\n✓ links\n✓ redirects\n✓ prose\n",
   });
 });
 
@@ -226,6 +226,38 @@ describe("coverage", () => {
   });
 });
 
+describe("commands", () => {
+  const cli = {
+    "packages/cli/src/bin.ts":
+      'console.log("cropskit doctor\\ncropskit dev fund --address <address>\\n  --json");',
+    [page("reference/cli")]:
+      "---\ntitle: CLI\n---\n\n`cropskit doctor`, `cropskit dev fund --address <address> --json`\n",
+    "apps/web/docs-urls.json": JSON.stringify({ ...URLS, "/docs/reference/cli": [] }),
+  };
+  const illustration = (jsx: string): Record<string, string> => ({
+    ...cli,
+    "apps/web/src/components/terminal.tsx": `export const Terminal = () => ${jsx};\n`,
+  });
+
+  test("accepts what the CLI has, whatever the markup around it", () => {
+    const jsx = `<><b title="cropskit doctor">cropskit doctor</b> --quiet
+      <i>$ </i>cropskit dev fund --address 0xd8dA…6045 --json <code>cropskit dev</code></>`;
+    expect(run(site(illustration(jsx))).output).toContain("✓ coverage");
+  });
+
+  test.each([
+    ["a command", "<text>cropskit dev --json</text>", "`dev --json`"],
+    ["a flag", "<text>cropskit doctor --quiet</text>", "`--quiet`"],
+  ])("reports %s that an illustration made up", (_, jsx, name) => {
+    const { status, output } = run(site(illustration(jsx)));
+    expect(output).toContain(
+      `apps/web/src/components/terminal.tsx mentions ${name}, which does not exist`,
+    );
+    expect(output).toContain("✗ coverage");
+    expect(status).toBe(1);
+  });
+});
+
 describe("cross-links", () => {
   const unlinked = LEARN.replace("[`greet()`](/docs/reference/kit#greet)", "`greet()`");
 
@@ -256,6 +288,43 @@ describe("cross-links", () => {
     const root = site({ [page("learn/greeting")]: unlinked });
     run(root, "--fix");
     expect(readFileSync(join(root, page("learn/greeting")), "utf8")).toBe(LEARN);
+  });
+});
+
+describe("prose", () => {
+  const LINK = "Learn what a [greeting](/docs/learn/greeting#greeting) is.";
+  const guide = (text: string): Record<string, string> => ({
+    [page("guides/greet")]: GUIDE.replace(LINK, `${LINK}\n\n${text}`),
+  });
+
+  test.each<[string, Record<string, string>, string]>([
+    ["a paragraph", guide("Wave first\n— then greet."), `${page("guides/greet")}:8`],
+    ["a cell with more in it", guide("| a |\n| - |\n| — none |"), `${page("guides/greet")}:9`],
+    [
+      "a description",
+      { [page("guides/greet")]: GUIDE.replace("\n---", "\ndescription: Hi — you\n---") },
+      `${page("guides/greet")}:3`,
+    ],
+    ["the README", { "README.md": "# Kit\n\nGreets — loudly.\n" }, "README.md:3"],
+    [
+      "the site's source",
+      { "apps/web/src/routes/index.tsx": "export const Home = () => (\n  <p>Hi — you</p>\n);\n" },
+      "apps/web/src/routes/index.tsx:2",
+    ],
+  ])("reports an em dash in %s", (_, changes, place) => {
+    const { status, output } = run(site(changes));
+    expect(output).toContain(`${place} has an em dash`);
+    expect(output).toContain("✗ prose");
+    expect(status).toBe(1);
+  });
+
+  test("lets code have one, and a table cell that is empty", () => {
+    const text = "Write `a — b`.\n\n```text\na — b\n```\n\n| a | b |\n| - | - |\n| — | `—` |\n";
+    const changes = { ...guide(text), "README.md": text };
+    expect(run(site(changes))).toMatchObject({
+      status: 0,
+      output: expect.stringContaining("✓ prose"),
+    });
   });
 });
 

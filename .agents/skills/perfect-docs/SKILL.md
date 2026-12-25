@@ -63,5 +63,6 @@ Each runs in CI and fails the build on a violation.
 3. **Cross-links**: every export mention in Learn and Guides links to its entry, and every entry links to Learn. See [`links.md`](links.md).
 4. **Links**: every internal link and anchor resolves. See [`links.md`](links.md).
 5. **Redirects**: every page or anchor that leaves the URL list has a redirect or alias. See [`links.md`](links.md).
+6. **Prose**: no em dash outside of code, except as the whole text of an empty table cell. Use a comma, a period or parentheses.
 
 What no check can judge (reading order, the problem each section opens with, the prose) is the job of the **style review** in [`style.md`](style.md).

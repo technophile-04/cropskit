@@ -18,7 +18,7 @@ function mockWallet(options?: MockWalletOptions): MockWallet;
 
 Creates a deterministic, scriptable wagmi connector that answers prompts programmatically without a browser extension.
 
-Connection state lives on the returned `MockWallet` object—pass the same instance to two `createConfig` calls to simulate a page reload.
+Connection state lives on the returned `MockWallet` object, so pass the same instance to two `createConfig` calls to simulate a page reload.
 
 Concept: [Deterministic mock Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
 

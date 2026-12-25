@@ -37,7 +37,7 @@ Because your UI consumes only the pairing URI and the resulting EIP-1193 provide
 
 WalletConnect is the dominant mobile pairing protocol, yet its SDK carries a substantial bundle footprint, touches browser-only storage during SSR if imported eagerly, and opens relay connections before users decide to pair.
 
-[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) wraps WalletConnect as a standard [Wallet](/docs/learn/wallets-and-discovery#wallet) over a Pairing Transport while deferring SDK loading until explicit connect or passive session restore—preserving zero pre-intent network egress:
+[`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet) wraps WalletConnect as a standard [Wallet](/docs/learn/wallets-and-discovery#wallet) over a Pairing Transport while deferring SDK loading until explicit connect or passive session restore, preserving zero pre-intent network egress:
 
 ```ts
 import { walletConnectWallet } from "@cropskit/walletconnect";
