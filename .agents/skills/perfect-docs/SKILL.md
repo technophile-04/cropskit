@@ -23,6 +23,7 @@ Use these words exactly, each in this one sense.
 - **Entry**: the Reference heading for one export. Its anchor is the export's name.
 - **Aside**: a collapsible block in Learn that holds depth a first-time reader can skip.
 - **Fold**: lines of a code example hidden until the reader expands them.
+- **Focus**: lines of a code example marked as its point. The site quiets the lines around them.
 
 Say **concept** where "topic" or "idea" might come to mind, and **entry** where "API doc" might.
 
@@ -49,7 +50,7 @@ Read a topic file when the work touches that area.
 - [`learn.md`](learn.md): turning the learning graph into a reading order, breadth and depth, the problem-first arc, asides.
 - [`guides.md`](guides.md): choosing Guide topics and the shape of a Guide.
 - [`reference.md`](reference.md): the shape of an entry, and the coverage check.
-- [`examples.md`](examples.md): concise examples, folds, and the examples check.
+- [`examples.md`](examples.md): concise examples, folds, focus, and the examples check.
 - [`links.md`](links.md): cross-link rules, the link check, the URL list and redirects.
 - [`style.md`](style.md): the prose style, glossary terms, and the style review.
 

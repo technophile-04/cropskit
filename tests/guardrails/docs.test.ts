@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import { isSignature } from "../../scripts/docs/examples.ts";
+import { isSignature } from "../../scripts/docs/blocks.ts";
 import { readPages } from "../../scripts/docs/site.ts";
 import { type DocsSite, startDocsSite } from "../docs-site.ts";
 import { scratchDir } from "./scratch.ts";
@@ -361,13 +361,30 @@ const view = (
 );
 // @ts-expect-error: a real directive stays
 createElement(7); // and so does a remark [!code --]
+// @filename: src/other.ts
+// @log: a reader sees this too
+function nested() {
+  // @noErrors
+  // [!fold] 
+  return 1;
+  // [!endfold]
+}
 \`\`\`
 
 </ExamplePreview>
 
+~~~  ts notwoslash
+// @noErrors is shown when Twoslash does not run
+// @noErrors
+const a = 1; // [!code focus]
+~~~
+
 <LivePreview wallet="hung" />
 
 \`\`\`css
+// [!fold]
+.b { color: blue; }
+// [!endfold]
 .a { color: red; } /* [!code focus] */
 \`\`\`
 
@@ -390,9 +407,21 @@ const view = (
 );
 // @ts-expect-error: a real directive stays
 createElement(7); // and so does a remark
+// @filename: src/other.ts
+// @log: a reader sees this too
+function nested() {
+  return 1;
+}
 \`\`\`
 
+~~~  ts notwoslash
+// @noErrors is shown when Twoslash does not run
+// @noErrors
+const a = 1;
+~~~
+
 \`\`\`css
+.b { color: blue; }
 .a { color: red; }
 \`\`\`
 
@@ -458,7 +487,7 @@ describe("Markdown for agents", () => {
       })),
     );
     const LEAK =
-      /<\/?(?:ExamplePreview|LivePreview)|\[!(?:code|fold|endfold)\b|---cut|^\s*\/\/\s*\^[?|]|^\/\/ ?@\w+(?::|$)/gm;
+      /<\/?(?:ExamplePreview|LivePreview)|\[!(?:code|fold|endfold)\b|---cut|^\s*\/\/\s*\^[?|]|^[ \t]*\/\/ ?@(?!(?:filename|log|warn|error|annotate)\b)\w+(?::|[ \t]*$)/gm;
     const leaks = [["/llms-full.txt", full], ...texts.map(({ url, text }) => [url, text])]
       .map(([url, text = ""]) => ({ url, leaked: text.match(LEAK) }))
       .filter(({ leaked }) => leaked !== null);
@@ -472,7 +501,8 @@ describe("Markdown for agents", () => {
     );
     expect(lost).toEqual([]);
     expect(texts.flatMap(({ signatures }) => signatures)).not.toEqual([]);
-  });
+    // Every page at once, which without a cache compiles every example of the site.
+  }, 120_000);
 });
 
 /** The code blocks of a page's HTML as lines of text. A folded line starts with `~`. */
@@ -512,5 +542,8 @@ describe("types on hover", () => {
   test("break the page of an example that does not typecheck", async () => {
     const response = await fetch(new URL("/docs/learn/session-adapters", docs.url));
     expect(response.status).toBe(500);
+    expect(await response.text()).toMatch(
+      /\[2322\] src\/main\.ts:\d+ - Type 'string' is not assignable to type 'number'/,
+    );
   });
 });

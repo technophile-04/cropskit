@@ -63,21 +63,47 @@ html > body[data-scroll-locked] {
 }
 
 /*
- * Fumadocs blurs what is not in focus. Dimmed instead, it can still be read, and hovered for types.
- * The selector is the one of Fumadocs, which a shorter one would lose to.
+ * Fumadocs blurs what is not in focus. In one quiet color instead, it can still be read, and hovered
+ * for types. Not by opacity: the theme's red has a contrast of 4.57 on white, so any less fails AA.
+ * The selectors start as those of Fumadocs do, which shorter ones would lose to.
  */
-.shiki:not(.not-fumadocs-codeblock *).has-focused .line:not(.focused) {
-  filter: none;
-  opacity: 0.42;
-  transition: opacity 150ms;
+.shiki:not(.not-fumadocs-codeblock *).has-focused {
+  .line:not(.focused) {
+    filter: none;
+  }
+  .line span {
+    transition: color 150ms;
+  }
+  &:not(:hover, :focus-within) .line:not(.focused) span {
+    color: color-mix(in srgb, var(--color-fd-muted-foreground) 88%, var(--color-fd-card));
+  }
+  .focused {
+    background: color-mix(in srgb, var(--color-fd-primary) 7%, transparent);
+    box-shadow: inset 2px 0 var(--color-fd-primary);
+  }
+  /* A step toward the text color, to keep the contrast that the band takes. */
+  .focused span {
+    color: color-mix(in srgb, var(--shiki-light) 80%, var(--color-fd-foreground));
+  }
 }
-.shiki:not(.not-fumadocs-codeblock *).has-focused:is(:hover, :focus-within) .line:not(.focused) {
-  opacity: 1;
+.dark .shiki:not(.not-fumadocs-codeblock *).has-focused .focused span {
+  color: color-mix(in srgb, var(--shiki-dark) 80%, var(--color-fd-foreground));
 }
 @media (prefers-reduced-motion: reduce) {
-  .shiki:not(.not-fumadocs-codeblock *).has-focused .line:not(.focused) {
+  .shiki:not(.not-fumadocs-codeblock *).has-focused .line span {
     transition: none;
   }
+}
+
+/* Fumadocs unsets everything on a name with a type, the focus ring too. */
+.twoslash .twoslash-hover:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 1px;
+}
+/* As tall as Fumadocs has it, or as the room beside the name allows. It scrolls inside. */
+.fd-twoslash-popover {
+  max-height: min(400px, var(--available-height));
 }
 
 /*

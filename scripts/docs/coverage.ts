@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { isSignature } from "./examples.ts";
+import { isSignature } from "./blocks.ts";
 import type { Page } from "./site.ts";
 
 const packageOf = (specifier: string): string => specifier.split("/").slice(0, 2).join("/");

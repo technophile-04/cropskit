@@ -149,6 +149,16 @@ function Blockie(props: { address: string }): ReactNode;
 
 Deterministic address identicon computed locally with zero network requests. Fills its parent container dimensions.
 
+```tsx
+import { Blockie } from "@cropskit/ui";
+
+export const Avatar = ({ address }: { address: string }) => (
+  <span className="avatar">
+    <Blockie address={address} />
+  </span>
+);
+```
+
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
 ## Network [#network]

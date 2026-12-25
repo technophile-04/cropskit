@@ -1,13 +1,16 @@
 /**
  * Takes out of Markdown's code blocks what is only there for the site to render: folds, `[!code …]`
- * marks and Twoslash's flags, cuts and queries. The code that they are about stays, all of it.
+ * marks and Twoslash's flags, cuts and queries. The code that they are about stays, all of it. So
+ * does what a reader of the site sees too: the names of files, and Twoslash's messages.
  */
+import { isSignature } from "../../../../scripts/docs/blocks";
+import { isTwoslash } from "./code-blocks";
 
-/** Lines that are a notation and nothing else. */
-const OWN_LINE = [
-  /^\s*\/\/ \[!(?:end)?fold\]$/,
-  // From here on, what Twoslash itself takes for a notation.
-  /^\/\/\s?@\w+(?::\s?.+)?$/,
+const FOLD = /^\s*\/\/ \[!(?:end)?fold\]\s*$/;
+
+/** Lines that Twoslash takes for a notation, and nothing else. */
+const TWOSLASH = [
+  /^\s*\/\/\s?@(?!(?:filename|log|warn|error|annotate)\b)\w+(?::\s?.+)?\s*$/,
   /^\s*\/\/\s?---cut(?:-before|-after|-start|-end)?---\s*$/,
   /^\s*\/\/\s*\^(?:\?|\||\^+)(?: .*)?$/,
 ];
@@ -16,8 +19,11 @@ const MARK = /\s*\[!code [^\]]+\]/g;
 /** What is left of a comment that held nothing but a mark. */
 const EMPTY_COMMENT = /\s*(?:\{\/\*\s*\*\/\}|\/\*\s*\*\/|<!--\s*-->|\/\/|#)\s*$/;
 
-function stripLine(line: string, isTypeScript: boolean): string | undefined {
-  if (isTypeScript && OWN_LINE.some((notation) => notation.test(line))) return undefined;
+type Block = { language: string; meta: string };
+
+function stripLine(line: string, block: Block): string | undefined {
+  if (FOLD.test(line)) return undefined;
+  if (isTwoslash(block) && TWOSLASH.some((notation) => notation.test(line))) return undefined;
   const unmarked = line.replaceAll(MARK, "");
   if (unmarked === line) return line;
   const stripped = unmarked.replace(EMPTY_COMMENT, "");
@@ -26,23 +32,19 @@ function stripLine(line: string, isTypeScript: boolean): string | undefined {
 
 /** The text without its notations. A `signature` is shown word for word, so it is left alone. */
 export function stripNotations(markdown: string): string {
-  let fence: { mark: string; isTypeScript: boolean; isSignature: boolean } | undefined;
+  let open: { mark: string; block: Block } | undefined;
   const lines: string[] = [];
   for (const line of markdown.split("\n")) {
     const [, mark = "", info = ""] = /^\s*(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-    if (fence === undefined) {
-      if (mark !== "")
-        fence = {
-          mark,
-          isTypeScript: /^tsx?\b/.test(info),
-          isSignature: /\bsignature\b/.test(info),
-        };
+    if (open === undefined) {
+      const [, language = "", meta = ""] = /^(\S*)(.*)$/.exec(info.trimStart()) ?? [];
+      if (mark !== "") open = { mark, block: { language, meta } };
       lines.push(line);
-    } else if (mark.startsWith(fence.mark) && info.trim() === "") {
-      fence = undefined;
+    } else if (mark.startsWith(open.mark) && info.trim() === "") {
+      open = undefined;
       lines.push(line);
     } else {
-      const stripped = fence.isSignature ? line : stripLine(line, fence.isTypeScript);
+      const stripped = isSignature(open.block) ? line : stripLine(line, open.block);
       if (stripped !== undefined) lines.push(stripped);
     }
   }

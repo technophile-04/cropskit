@@ -3,7 +3,7 @@
  * asks for them. Wrap them in `// [!fold]` and `// [!endfold]`. A long signature folds by itself.
  */
 import type { Code, Root } from "mdast";
-import { isSignature } from "../../../../scripts/docs/examples";
+import { isSignature } from "../../../../scripts/docs/blocks";
 import { codeBlocks, metaOf, type Transformer } from "./code-blocks";
 
 const START = "// [!fold]";
