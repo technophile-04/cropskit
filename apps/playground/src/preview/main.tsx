@@ -32,9 +32,16 @@ if (!isReal) {
   policy.content = "frame-src 'none'; connect-src 'self' ws:";
   document.head.append(policy);
   // Browsers keep quiet about a blocked frame, and the SDK would wait five seconds for it.
+  const refused = new WeakSet<Node>();
   new MutationObserver((changes) => {
-    for (const frame of changes.flatMap(({ addedNodes }) => [...addedNodes]))
-      if (frame instanceof HTMLIFrameElement) frame.dispatchEvent(new Event("error"));
+    for (const frame of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+      if (!(frame instanceof HTMLIFrameElement) || refused.has(frame)) continue;
+      refused.add(frame);
+      frame.dispatchEvent(new Event("error"));
+      // The SDK removed it just now, and does so again after those five seconds, which throws if it is
+      // gone. Delete this once `Verify.register` in `@walletconnect/core` stops its timer on an error.
+      document.body.append(frame);
+    }
   }).observe(document.body, { childList: true });
 }
 
