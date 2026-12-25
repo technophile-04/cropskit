@@ -62,17 +62,18 @@ function useHolder() {
 const SWITCH_MS = 5 * 60_000;
 
 /** One request at a time to change network, and what became of it. */
-function useNetwork(current: number | undefined) {
+function useNetwork(current: number | undefined, account: string | undefined) {
   const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
   const [overdue, setOverdue] = useState<number>();
+  const [asker, setAsker] = useState<string>();
   const isPending = status === "pending";
   useEffect(() => {
     if (!isPending) return undefined;
     const timer = setTimeout(() => setOverdue(submittedAt), SWITCH_MS);
     return () => clearTimeout(timer);
   }, [isPending, submittedAt]);
-  // The wallet has the last word: it may have moved without answering us.
-  const isMet = variables?.chainId === current;
+  // The wallet has the last word: it may have moved without answering us, or to another account.
+  const isMet = variables?.chainId === current || asker !== account;
   const isOverdue = isPending && overdue === submittedAt;
   const reason = isOverdue
     ? new CropsKitError("E_CONNECT_TIMEOUT")
@@ -81,7 +82,10 @@ function useNetwork(current: number | undefined) {
   return {
     isWaiting: isPending && !isMet && !failure,
     failure,
-    switchTo: (chainId: number) => mutate({ chainId }),
+    switchTo(chainId: number) {
+      setAsker(account);
+      mutate({ chainId });
+    },
     /** Stops waiting. If the user still approves in the wallet, we follow. */
     cancel: reset,
   };
@@ -92,7 +96,7 @@ function useScreen({ isOpen, view, choose, retry, back }: ConnectDialog): Screen
   const { address, name, chain } = useHolder();
   const wallets = useWallets();
   const chains = useChains();
-  const network = useNetwork(chain?.id);
+  const network = useNetwork(chain?.id, address);
   const disconnect = useDisconnectWallet();
   const [copied, setCopied] = useState<{ text: string; hint: string }>();
   const copy = (label: string, text: string): Command => ({

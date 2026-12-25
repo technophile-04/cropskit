@@ -356,6 +356,26 @@ describe.concurrent("the Command style", () => {
 });
 
 describe.concurrent("switching network in the Command style", () => {
+  test("keeps what one account declined from the next one", async ({ onTestFinished }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished, extensions: [EXTENSION] });
+    await style(page, "Command");
+    const trigger = page.locator(".command-trigger");
+    const palette = page.getByRole("dialog");
+    await trigger.click();
+    await palette.getByRole("option", { name: "Fern" }).click();
+    await trigger.getByText("0x7099…79C8").waitFor();
+    await palette.waitFor({ state: "detached" });
+    await trigger.click();
+    await page.evaluate(() => window.fakeExtension?.answers.push("reject"));
+    await palette.getByRole("option", { name: "Switch to Base" }).click();
+    await palette.getByText("Still on Ethereum.").waitFor();
+
+    await page.evaluate(() =>
+      window.fakeExtension?.changeAccount("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"),
+    );
+    await palette.getByText("0x3C44…93BC on Ethereum", { exact: true }).waitFor();
+  });
+
   test("asks the wallet once, says what went wrong, and stops waiting", async ({
     expect,
     onTestFinished,
