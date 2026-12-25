@@ -77,7 +77,7 @@ test("the homepage previews each feature, remembers the picker style and respect
   expect(await hero.getAttribute("data-frame")).toBe("source");
   await button("Dev").click();
   expect(await hero.getAttribute("data-frame")).toBe("dev");
-  expect(await hero.textContent()).toContain("cropskit dev fund --address 0xd8dA…6045 --json");
+  expect(await hero.textContent()).toContain("cropskit dev fund --address 0x34aA…fDF3 --json");
   await page.clock.fastForward(1600);
   expect(await hero.textContent()).toContain('"blockNumber": 1482');
   await button("Resume").click();

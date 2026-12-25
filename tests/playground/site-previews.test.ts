@@ -125,7 +125,7 @@ async function open(
 const slot = (root: Page | Locator, name: string): Locator => root.locator(`[data-slot="${name}"]`);
 /** Waits for the name of the account, and for the portrait that takes the place of its Blockie. */
 async function showsName(surface: Locator): Promise<void> {
-  await surface.getByText("vitalik.eth").first().waitFor();
+  await surface.getByText("atg.eth").first().waitFor();
   await surface.locator('[data-slot="avatar"] img[src^="data:image/webp"]').first().waitFor();
 }
 const readJson = async (json: Locator | undefined): Promise<unknown> =>
@@ -360,7 +360,7 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     const styleOf = (property: string): Promise<string> =>
       trigger.evaluate((button, name) => getComputedStyle(button).getPropertyValue(name), property);
     // Someone who is connected is there as well, on a phone as the button alone.
-    await demo.getByText("vitalik.eth").first().waitFor();
+    await demo.getByText("atg.eth").first().waitFor();
     context.expect(await slot(demo, "account-panel").isVisible()).toBe(screen.width >= 640);
     // It starts with the tokens that the page has.
     const css = demo.locator(".preview-readout pre");
@@ -425,9 +425,9 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     const { page, demo } = await open(screen, "reference/ui", "connect-button", context);
     context.expect(await codeOf(demo)).toContain("<ConnectButton resolveEns showBalance />");
     const button = slot(demo, "connect-button");
-    await button.getByText("vitalik.eth").waitFor();
+    await button.getByText("atg.eth").waitFor();
     await demo.getByRole("checkbox", { name: "resolveEns" }).uncheck();
-    await button.getByText("0xd8dA…6045").waitFor();
+    await button.getByText("0x34aA…fDF3").waitFor();
     const account = page.getByRole("dialog");
     await button.click();
     await account.getByText("0.00414 ETH").waitFor();
@@ -472,7 +472,7 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     await demo.getByRole("radio", { name: "0x7099…79C8" }).check();
     const second = await drawing();
     context.expect(second).not.toBe(first);
-    await demo.getByRole("radio", { name: "0xd8dA…6045" }).check();
+    await demo.getByRole("radio", { name: "0x34aA…fDF3" }).check();
     context.expect(await drawing()).toBe(first);
   });
 

@@ -638,7 +638,7 @@ function Terminal({ live, w, h }: Dimensions & { live: boolean }): ReactNode {
         ANVIL :8545
       </text>
       <text x="14" y="51" fontSize="10.75">
-        <tspan fill="var(--ck-violet)">$ </tspan>cropskit dev fund --address 0xd8dA…6045 --json
+        <tspan fill="var(--ck-violet)">$ </tspan>cropskit dev fund --address 0x34aA…fDF3 --json
       </text>
       <g fill="var(--ck-syn-punct)" fontSize="10">
         <text x="16" y="72">

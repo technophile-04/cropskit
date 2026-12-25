@@ -4,10 +4,10 @@ import { type ReactNode, useRef, useState } from "react";
 import { DemoStage } from "@/components/demo-stage";
 import { Toggle } from "@/components/toggle";
 import { returningApp } from "@/lib/sandbox/demo-app";
-import { VITALIK } from "@/lib/sandbox/demo-chain";
+import { ATG } from "@/lib/sandbox/demo-chain";
 import { Sandbox } from "@/lib/sandbox/sandbox";
 
-const namedApp = () => returningApp({ accounts: [VITALIK] });
+const namedApp = () => returningApp({ accounts: [ATG] });
 
 /** The two props that look something up. */
 export default function ConnectButtonDemo(): ReactNode {

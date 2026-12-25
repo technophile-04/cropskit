@@ -7,5 +7,5 @@ export type Value = string | number | boolean;
 export const FUND_SAMPLE = {
   ok: true,
   node: { kind: "anvil", blockNumber: 1482 },
-  account: { address: "0xd8dA…", balance: "10" },
+  account: { address: "0x34aA…", balance: "10" },
 } satisfies Record<string, Value | Record<string, Value>>;
