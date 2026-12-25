@@ -61,7 +61,7 @@ export function Features(): ReactNode {
         </h2>
         <p className="mt-3 max-w-[70ch] text-fd-muted-foreground text-pretty">
           The core reads connection state from wagmi, so you can change the UI or swap adapters and
-          verify the same behavior with Hostile Wallets.{" "}
+          verify every failure state in automated tests.{" "}
           <Link
             to="/docs/$"
             params={{ _splat: "learn/architecture" }}

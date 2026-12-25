@@ -4,7 +4,7 @@ const loop = "M101 108v22M181 182h38M299 130v-22";
 
 export function DevLoopIllustration() {
   return (
-    <Figure label="devWallet creates a temporary local account and auto-approves requests. The CLI returns JSON. Hostile Wallet tests cover hung, locked and rejected connections.">
+    <Figure label="The burner wallet auto-approves requests on Anvil. The CLI returns JSON. Failure tests simulate wallets that hang, stay locked or reject requests.">
       <path className="plot-back" d="M39 29h318l10 10v69H39z" />
       <path className="plot-panel" d="M33 23h318l10 10v69H33z" />
       <path stroke="var(--ck-violet)" strokeWidth="2" d="m49 42 7 6-7 6m12 0h9" />
@@ -29,7 +29,7 @@ export function DevLoopIllustration() {
       />
       <path className="plot-panel" d="M21 130h150l10 10v93H21z" />
       <text x="36" y="155" fontWeight="650">
-        devWallet
+        Burner Wallet
       </text>
       <g>
         <g transform="translate(36 162)">
@@ -52,7 +52,7 @@ export function DevLoopIllustration() {
       </text>
       <path className="plot-panel" d="M219 130h150l10 10v93H219z" />
       <text x="233" y="155" fontWeight="650">
-        Hostile Wallets
+        Failure tests
       </text>
       {["Hung", "Locked", "Rejected"].map((name, i) => (
         <g key={name} transform={`translate(233 ${177 + i * 21})`}>
