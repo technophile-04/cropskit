@@ -1,42 +1,39 @@
-/** The numbers of `pnpm bench`, for the Benchmarks guide. */
 import results from "../../../../benchmarks/results.json";
 
-const KITS = [
-  { app: "cropskit", name: "cropskit" },
-  { app: "cropskit with WalletConnect", name: "cropskit with WalletConnect" },
-  { app: "@rainbow-me/rainbowkit@2.2.11", name: "RainbowKit 2.2.11" },
-  { app: "connectkit@1.9.2", name: "ConnectKit 1.9.2" },
-  { app: "@reown/appkit@2.0.0", name: "AppKit 2.0.0" },
-] as const;
+const { apps } = results;
+const rainbow = apps["@rainbow-me/rainbowkit@2.2.11"];
+const connect = apps["connectkit@1.9.2"];
+const reown = apps["@reown/appkit@2.0.0"];
 
-const kilobytes = (bytes: number): string => `${(bytes / 1_000).toFixed(1)} kB`;
+const core = { name: "cropskit", ...apps.cropskit };
+const mobile = { name: "cropskit + WalletConnect", ...apps["cropskit with WalletConnect"] };
+const others = [
+  { name: `RainbowKit ${rainbow.dependencies["@rainbow-me/rainbowkit"]}`, ...rainbow },
+  { name: `ConnectKit ${connect.dependencies.connectkit}`, ...connect },
+  { name: `AppKit ${reown.dependencies["@reown/appkit"]}`, ...reown },
+];
 
-const HEADINGS = ["", "Runs on", "JS on load", "JS in total", "CSS", "Idle requests", "Packages"];
+export const benchmarks = {
+  date: results.date,
+  idleSeconds: results.idleSeconds,
+  core,
+  mobile,
+  others,
+  kits: [core, mobile, ...others],
+};
 
-const ROWS = KITS.map(({ app, name }) => {
-  const { kitOnly, idle, nodeModules } = results.apps[app];
-  return [
-    name,
-    kitOnly.baseline,
-    kilobytes(kitOnly.jsLoaded),
-    kilobytes(kitOnly.jsTotal),
-    kilobytes(kitOnly.cssLoaded),
-    String(idle.requests),
-    String(nodeModules.packages),
-  ];
-});
+export const kilobytes = (bytes: number): string => `${(bytes / 1000).toFixed(1)} kB`;
 
-export const benchmarks = { date: results.date, headings: HEADINGS, rows: ROWS };
-
-const line = (cells: readonly string[]): string => `| ${cells.join(" | ")} |`;
-
-/** The same table for the Markdown version of the page. */
 export function benchmarksAsMarkdown(): string {
+  const { date, idleSeconds, kits } = benchmarks;
   return [
-    `Measured on ${results.date}.`,
+    `Measured on ${date}. Gzipped sizes added over each baseline, with ${idleSeconds} seconds of idle traffic.`,
     "",
-    line(HEADINGS),
-    line(HEADINGS.map(() => "---")),
-    ...ROWS.map(line),
+    "| Kit | Baseline | Initial JS | Total JS | CSS | Packages installed | HTTP | WebSockets | Hosts |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...kits.map(({ name, kitOnly, idle, nodeModules }) => {
+      const hosts = Object.entries(idle.hosts).map(([host, count]) => `${host} × ${count}`);
+      return `| ${name} | ${kitOnly.baseline} | ${kilobytes(kitOnly.jsLoaded)} (${kitOnly.jsLoaded} B) | ${kitOnly.jsTotal} B | ${kitOnly.cssLoaded} B | ${nodeModules.packages} | ${idle.requests} requests | ${idle.webSockets} | ${hosts.join(", ") || "None"} |`;
+    }),
   ].join("\n");
 }

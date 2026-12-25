@@ -4,7 +4,7 @@ import "./illustrations.css";
 
 const modules = [
   {
-    label: "EIP-6963",
+    label: "Discovery",
     x: 280,
     y: 120,
     angle: 90,
@@ -54,7 +54,7 @@ const modules = [
 ] as const;
 
 type Module = (typeof modules)[number];
-const defaults: readonly Module["label"][] = ["EIP-6963", "Sessions", "Dev Wallet"];
+const defaults: readonly Module["label"][] = ["Discovery", "Sessions", "Dev Wallet"];
 const pins = [-14, 0, 14];
 
 function Board(): ReactNode {

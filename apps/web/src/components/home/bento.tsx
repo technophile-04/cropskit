@@ -1,73 +1,103 @@
+import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import {
   DevLoopIllustration,
-  DiscoveryIllustration,
-  MinimalSetupIllustration,
   OwnableUiIllustration,
   QuietWireIllustration,
+  RestoreIllustration,
+  StoreIllustration,
 } from "@/components/illustrations";
 
 type Tile = { title: string; text: ReactNode; illustration: ReactNode };
 
 const tiles: readonly Tile[] = [
   {
-    title: "Single state store in wagmi",
+    title: "Customizable UI you can own",
     text: (
       <>
-        Drop <code>{"<ConnectButton />"}</code> directly inside <code>WagmiProvider</code>. No
-        wrapper context, no duplicate state store.
-      </>
-    ),
-    illustration: <MinimalSetupIllustration />,
-  },
-  {
-    title: "Ownable, liquid UI",
-    text: (
-      <>
-        Theme with zero-specificity CSS tokens, build headless over <code>useConnectDialog</code>,
-        or copy component source into your repo via shadcn.
+        Drop in <code>{"<ConnectButton />"}</code> with cascade-layered CSS that inherits your
+        shadcn/ui tokens. For full control of the markup, copy the source from the shadcn registry
+        or build your own dialog with the same <code>useConnectDialog</code> hook.
       </>
     ),
     illustration: <OwnableUiIllustration />,
   },
   {
-    title: "Deduplicated EIP-6963 discovery",
+    title: "Local dev, testing & agent tooling",
     text: (
       <>
-        Browser extensions, mobile relays, and auth adapters share one list—deduplicated by{" "}
-        <code>rdns</code> with zero <code>window.ethereum</code> collisions.
-      </>
-    ),
-    illustration: <DiscoveryIllustration />,
-  },
-  {
-    title: "Deterministic local chain & agent loop",
-    text: (
-      <>
-        Auto-approve on Anvil or Hardhat with <code>devWallet</code>, script the node with{" "}
-        <code>cropskit dev --json</code>, and verify edge cases with hostile wallets.
+        Test without extension prompts using <code>devWallet</code> to auto-approve on Anvil or
+        Hardhat. Use <code>cropskit dev status --json</code> to inspect the chain and{" "}
+        <code>cropskit doctor --json</code> to check config. Reproduce hangs, locks and rejections
+        with <code>@cropskit/testing</code>. Agents can read the bundled <code>AGENTS.md</code> or{" "}
+        <Link to="/llms.txt" reloadDocument>
+          /llms.txt
+        </Link>
+        .
       </>
     ),
     illustration: <DevLoopIllustration />,
   },
   {
-    title: "Zero pre-intent egress",
-    text: "Zero requests, relay sockets, or analytics beacons on page load. WalletConnect and vendor SDKs load only on user intent.",
+    title: "No state drift, no broken mixed pickers",
+    text: (
+      <>
+        A second store can put your header and form out of sync, while replacing{" "}
+        <code>createConfig</code> to add login can hide extensions. Browser wallets, WalletConnect,
+        Privy, Dynamic, thirdweb, Para, Safe and Base Account all use plain connectors in one{" "}
+        <code>wagmi</code> store.
+      </>
+    ),
+    illustration: <StoreIllustration />,
+  },
+  {
+    title: "Reloads that don't hang or ghost-reconnect",
+    text: (
+      <>
+        A stalled extension can block reload, and a different wallet can reconnect after logout.
+        cropskit deduplicates extensions discovered through{" "}
+        <a href="https://eips.ethereum.org/EIPS/eip-6963">EIP-6963</a>, gives only the last-used
+        wallet three seconds to restore and clears every session in one click.
+      </>
+    ),
+    illustration: <RestoreIllustration />,
+  },
+  {
+    title: "Zero activity before the user clicks",
+    text: (
+      <>
+        A connect button can load hundreds of kilobytes, open relay sockets and send analytics
+        before anyone clicks. On a first visit, cropskit makes zero network calls because mobile
+        pairing and vendor SDKs wait for user intent.
+      </>
+    ),
     illustration: <QuietWireIllustration />,
   },
 ];
 
-/** Two wide tiles over three narrow ones, with nothing but rules between them. */
+function animateInView(node: HTMLDivElement) {
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      node.toggleAttribute("data-playing", (entry?.intersectionRatio ?? 0) >= 0.4);
+    },
+    { threshold: 0.4 },
+  );
+  observer.observe(node);
+  return () => observer.disconnect();
+}
+
 export function Bento(): ReactNode {
   return (
     <section className="seam" aria-label="What you get">
       <ul className="bento">
         {tiles.map(({ title, text, illustration }) => (
           <li key={title}>
-            <div className="mx-auto w-full max-w-[27rem]">{illustration}</div>
-            <div className="mt-auto">
-              <h2 className="text-xl font-semibold tracking-[-0.02em]">{title}</h2>
-              <p className="mt-2 max-w-[46ch] text-fd-muted-foreground text-pretty">{text}</p>
+            <div ref={animateInView} className="mx-auto w-full max-w-[27rem]">
+              {illustration}
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold tracking-[-0.02em] text-balance">{title}</h2>
+              <p className="mt-2 max-w-[50ch] text-fd-muted-foreground text-pretty">{text}</p>
             </div>
           </li>
         ))}

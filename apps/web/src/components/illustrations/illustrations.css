@@ -81,12 +81,6 @@
   stroke-width: 2.5;
   animation: ck-flow 3s linear infinite;
 }
-.ck-channels > g:nth-child(2) .ck-flow {
-  animation-delay: -1s;
-}
-.ck-channels > g:nth-child(3) .ck-flow {
-  animation-delay: -2s;
-}
 .ck-glow {
   animation: ck-glow 3s ease-in-out infinite alternate;
 }
@@ -250,36 +244,6 @@
   }
 }
 
-.ck-pulse {
-  transform: translate(200px, 129px);
-  animation: ck-pulse 1.55s ease-in-out both;
-  filter: drop-shadow(0 0 4px #8b82ff);
-}
-@keyframes ck-pulse {
-  0% {
-    transform: translate(125px, 129px) scaleY(0);
-  }
-  20% {
-    transform: translate(135px, 129px) scaleY(1);
-  }
-  80% {
-    transform: translate(265px, 129px) scaleY(1);
-  }
-  100% {
-    transform: translate(275px, 129px) scaleY(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ck-figure .ck-pulse {
-    animation: ck-hold 1.55s both !important;
-  }
-  @keyframes ck-hold {
-    from,
-    to {
-      opacity: 1;
-    }
-  }
-}
 .ck-slider,
 .ck-route {
   transition: transform 0.6s cubic-bezier(0.22, 0.7, 0.25, 1);
@@ -294,104 +258,125 @@
 .ck-slider.ck-mainnet {
   transform: translateX(190px);
 }
-.ck-block {
-  animation: ck-block 3s ease-in-out infinite;
-}
-@keyframes ck-block {
-  0%,
-  75%,
-  100% {
-    translate: 0;
-  }
-  88% {
-    translate: 0 -8px;
-  }
-}
 
-.ck-setup .ck-mono {
-  font-size: 15px;
-}
-.ck-plug .ck-mono {
-  font-size: 18px;
-  font-weight: 600;
-}
-.ck-plug {
-  animation: ck-snap 0.7s cubic-bezier(0.4, 0, 0.6, 1);
-}
-.ck-contact {
-  filter: drop-shadow(0 0 4px var(--ck-violet));
-  animation: ck-seat 0.7s;
-}
-@keyframes ck-snap {
-  0%,
-  25% {
-    transform: translateY(-20px);
-  }
-  65%,
-  100% {
-    transform: translateY(0);
-  }
-  80% {
-    transform: translateY(-2px);
+.bento .ck-figure {
+  font-size: 17px;
+  & .ck-mono {
+    font-size: 16px;
   }
 }
-@keyframes ck-seat {
-  0%,
-  60% {
-    opacity: 0.15;
-  }
-  75% {
-    filter: drop-shadow(0 0 9px var(--ck-violet));
-  }
+.plot-panel,
+.plot-back {
+  fill: var(--ck-paper);
+  stroke: var(--ck-rule);
 }
-
-.ck-window,
-.ck-action {
-  transition:
-    rx 180ms,
-    x 180ms,
-    width 180ms,
-    fill 150ms,
-    opacity 120ms;
-}
-.ck-action {
-  fill: var(--ck-violet);
-}
-.ck-ownable[data-mode="win95"] {
-  font-family: Tahoma, Arial, sans-serif;
-}
-.ck-ownable[data-mode="win95"] .ck-action {
-  fill: #c0c0c0;
-}
-.ck-ownable[data-mode="source"] .ck-action {
+.plot-back {
   fill: var(--ck-tint);
-  stroke: var(--ck-violet);
+  stroke: var(--ck-line);
 }
-.ck-ownable .ck-mono {
-  font-size: 15px;
+.plot-packet {
+  stroke-dasharray: 8 92;
+  stroke-dashoffset: 8;
+  stroke-linecap: round;
+  stroke-width: 3.5;
 }
-.ck-imprint {
-  transform-origin: 200px 183px;
-  animation: ck-imprint 220ms ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .bento [data-playing] {
+    & .plot-swatch {
+      animation: theme-select 4.5s ease-in-out;
+    }
+    & .plot-theme {
+      animation: theme-inherit 4.5s ease-in-out;
+    }
+    & .plot-source {
+      animation: plot-in 0.6s 0.8s backwards;
+    }
+    & .plot-reveal {
+      animation: plot-in 0.5s 1.4s backwards;
+    }
+    & .plot-caret {
+      animation: plot-blink 0.8s 5 steps(1);
+    }
+    & .plot-error {
+      animation: plot-blink 0.8s 2 ease-out;
+    }
+    & .plot-pass {
+      stroke-dasharray: 1;
+      animation: plot-draw 0.4s 1s backwards;
+      stroke-linecap: round;
+    }
+    & g:nth-last-child(2) > .plot-pass {
+      animation-delay: 1.6s;
+    }
+    & g:last-child > .plot-pass {
+      animation-delay: 2.2s;
+    }
+    & .plot-packet {
+      animation: ck-flow 1.5s 3 linear;
+    }
+    & .plot-deadline {
+      stroke-dasharray: 1;
+      animation: plot-draw 3s 1.4s linear backwards;
+    }
+    & .plot-pointer {
+      animation: plot-move 1.5s ease-in-out;
+    }
+    & .plot-click {
+      transform-origin: 199px 203px;
+      animation: plot-click 0.32s 1.5s;
+    }
+    & .plot-traffic {
+      stroke-dasharray: 1;
+      animation: plot-draw 1.7s 1.7s linear backwards;
+    }
+  }
 }
-@keyframes ck-imprint {
+@keyframes theme-select {
+  25%,
+  40% {
+    transform: translateX(25px);
+  }
+  55%,
+  75% {
+    transform: translateX(50px);
+  }
+}
+@keyframes theme-inherit {
+  25%,
+  40% {
+    fill: var(--ck-green);
+    rx: 19px;
+  }
+  55%,
+  75% {
+    fill: var(--ck-sky);
+    rx: 0;
+  }
+}
+@keyframes plot-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
-  }
-  70% {
-    transform: scale(1.012);
+    transform: translateY(12px);
   }
 }
-.ck-controls .ck-mode {
-  border-radius: 6px;
-  transition: transform 120ms;
+@keyframes plot-blink {
+  50% {
+    opacity: 0.25;
+  }
 }
-.ck-controls .ck-mode[aria-pressed="true"] {
-  background: var(--ck-violet);
-  border-color: var(--ck-violet);
-  color: var(--ck-paper);
+@keyframes plot-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
-.ck-controls .ck-mode:active {
-  transform: translateY(2px);
+@keyframes plot-click {
+  50% {
+    transform: scale(0.94);
+  }
+}
+@keyframes plot-move {
+  0%,
+  35% {
+    transform: translate(72px, -12px);
+  }
 }

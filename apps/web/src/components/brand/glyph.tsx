@@ -8,11 +8,11 @@ const GLYPHS = {
   check: "m4 12 5 5L20 6",
   copy: "M8 8h12v12H8zM4 16V4h12",
   cross: "M5 5l14 14M19 5 5 19",
-  license: "M12 3v18M5 7h14M5 7l-3 7h6zm14 0-3 7h6zM8 21h8",
+  gas: "M3 21h12M5 21V4h9v17M5 11h9m0 3h2v3a2 2 0 0 0 4 0V9l-3-3m3 6h-2V8",
   play: "M7 4v16l13-8z",
   signature: "M3 20h18M4 15c4 0 7-11 9-11s-2 11 0 11 2-4 4-4 1 4 4 4",
   standards: "M12 3 4 7v5c0 5 3 8 8 9 5-1 8-4 8-9V7zM9 12l2 2 4-4",
-  types: "M4 4h16v16H4zM8 10h5m-2.5 0v7M17 11c-3-2-4 2-1.5 2.5S17 17.5 14 16.5",
+  delegation: "M11 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM2 20v-2a5 5 0 0 1 10 0v2m1-10h9m-4-4 4 4-4 4",
 } as const;
 
 export function Glyph({
