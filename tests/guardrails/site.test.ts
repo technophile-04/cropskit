@@ -8,10 +8,20 @@ const script = resolve(import.meta.dirname, "../../scripts/check-site.ts");
 /** A page as the build writes it. */
 const PAGE = `<!DOCTYPE html><html><body><p>Hi</p><script type="module" async="" src="/assets/index.js"></script></body></html>`;
 
+type Options = {
+  env?: Record<string, string>;
+  /** The anchors on record. */
+  urls?: Record<string, string[]>;
+};
+
 /** Checks a site whose build wrote these docs pages, or for `undefined` left one out. */
-function check(pages: Record<string, string | undefined>, env: Record<string, string> = {}) {
+function check(pages: Record<string, string | undefined>, { env = {}, urls = {} }: Options = {}) {
   const output = env["VERCEL"] ? "apps/web/.vercel/output/static" : "apps/web/.output/public";
-  const files = { [`${output}/assets/index.js`]: "", [`${output}/index.html`]: PAGE };
+  const files = {
+    "apps/web/docs-urls.json": JSON.stringify(urls),
+    [`${output}/assets/index.js`]: "",
+    [`${output}/index.html`]: PAGE,
+  };
   for (const [name, html] of Object.entries(pages)) {
     files[`apps/web/content/docs/learn/${name}.mdx`] = `---\ntitle: ${name}\n---\n`;
     if (html !== undefined) files[`${output}/docs/learn/${name}/index.html`] = html;
@@ -25,7 +35,7 @@ function check(pages: Record<string, string | undefined>, env: Record<string, st
 
 // On Vercel, Nitro writes somewhere else.
 test.each([{}, { VERCEL: "1" }])("passes a site whose pages are whole (%o)", (env) => {
-  expect(check({ greeting: PAGE }, env)).toEqual({ status: 0, lines: ["✓ 2 pages are whole"] });
+  expect(check({ greeting: PAGE }, { env })).toEqual({ status: 0, lines: ["✓ 2 pages are whole"] });
 });
 
 test("fails for every page that is missing or cannot hydrate", () => {
@@ -45,6 +55,21 @@ test("fails for every page that is missing or cannot hydrate", () => {
       "✗ /docs/learn/gone was not built",
       "✗ /docs/learn/scriptless has no script to hydrate it",
       "✗ /docs/learn/stale loads /assets/old.js, which was not built",
+    ],
+  });
+});
+
+test("fails for a heading whose anchor is not on record, wherever the build got it from", () => {
+  // What a component, the table of contents and React's `useId` render, next to a page's own.
+  const headings = `<h2 class="a" id="greeting">Greeting</h2>
+<h3 id="toc-title">On this page</h3><h3 id="_R_2ckqqj6H1_">Size</h3><h2
+ id="from-a-component">More</h2><p id="note">Not a heading</p><h2>No anchor</h2>`;
+  const page = PAGE.replace("<p>Hi</p>", headings);
+  const urls = { "/docs/learn/hello": ["greeting"], "/docs/learn/other": ["from-a-component"] };
+  expect(check({ hello: page, other: PAGE }, { urls })).toEqual({
+    status: 1,
+    lines: [
+      "✗ /docs/learn/hello renders a heading #from-a-component that is not in apps/web/docs-urls.json. Write it in the page, or drop its id",
     ],
   });
 });

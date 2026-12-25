@@ -7,7 +7,7 @@ Judgement calls for authors and reviewers. Anything a tool can decide lives in t
 - **Deep modules.** A small interface over a lot of behaviour. If deleting a module would only move its lines into its one caller, inline it.
 - **One way to do each thing.** A new export must not overlap an existing one. Extend or replace it.
 - **States are discriminated unions.** Model what can happen as named states, so impossible combinations can't be written. Two booleans that are never both true are a union.
-- **Options earn their place.** Add one when a second real caller needs different behaviour. Until then, choose the default.
+- **Options and exports earn their place.** Add one when a second real caller needs different behaviour. Until then, choose the default.
 - **A seam needs two adapters.** One implementation behind an interface is indirection. The exceptions are the seams an ADR names.
 
 ## Behaviour
@@ -29,6 +29,7 @@ Judgement calls for authors and reviewers. Anything a tool can decide lives in t
 - Test through public exports, and assert what a user or caller could observe.
 - Expected values come from the spec, an EIP or a worked example, never from repeating the implementation's arithmetic.
 - Fake only what we don't control: wallets, vendor SDKs, the clock and the network. A fake's behaviour comes from the real thing's docs or a recording.
+- Run an invariant through every way in: each prop, hook or component that reaches it.
 - Before trusting a new test, see it fail for the reason it names.
 
 ## Comments
