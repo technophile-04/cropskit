@@ -17,7 +17,7 @@ export default function QuickStartNetwork(): ReactNode {
           ref={stage}
           note="Connects to a mock Wallet on Ethereum, so the switcher asks for Base."
         >
-          <ConnectButton portalContainer={stage} />
+          <ConnectButton resolveEns portalContainer={stage} />
           <NetworkSwitcher chainId={base.id} />
           <ScanButton stage={stage} onScan={scan}>
             Simulate phone scan

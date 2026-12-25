@@ -46,7 +46,7 @@ if (!root) throw new Error("Missing #root");
 createRoot(root).render(
   <WagmiProvider config={config} reconnectOnMount={false}>
     <QueryClientProvider client={queryClient}>
-      <ConnectButton /> {/* [!code focus] */}
+      <ConnectButton resolveEns /> {/* [!code focus] */}
       <NetworkSwitcher chainId={base.id} /> {/* [!code focus] */}
     </QueryClientProvider>
   </WagmiProvider>,
