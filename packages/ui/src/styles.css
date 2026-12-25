@@ -271,14 +271,20 @@
       block-size: 22px;
       border-radius: 50%;
     }
+    /* As large as the logo of a network that the app supports, with the corners of the avatar. */
     :where([data-slot="chain-badge"]:has(> [data-icon="alert"])) {
+      inline-size: 20px;
+      block-size: 20px;
+      border-radius: calc(0.8 * var(--_r));
       background: color-mix(in srgb, var(--_warn) 14%, var(--_paper));
-      box-shadow: 0 0 0 1.5px var(--_warn);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--_warn) 55%, transparent);
       color: var(--_warn);
     }
     :where([data-slot="chain-badge"] > [data-icon]) {
-      inline-size: 14px;
-      block-size: 14px;
+      inline-size: 13px;
+      block-size: 13px;
+      /* A triangle is heavier at its base, and looks too low in the middle. */
+      translate: 0 -0.5px;
     }
     :where([data-slot="chain-logo"]) {
       display: grid;
@@ -936,6 +942,8 @@
       inline-size: 18px;
       block-size: 18px;
       margin-inline: 2px;
+      /* The pill around it is round at any radius. */
+      border-radius: 50%;
     }
     :where([data-slot="network-button"] > [data-slot="chain-badge"] > [data-icon]) {
       inline-size: 12px;
