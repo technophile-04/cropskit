@@ -148,10 +148,13 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     async (name, context) => {
       const id = name === "shadcn" ? "quick-start-network" : "quick-start";
       const { page, demo } = await open(screen, `quick-start/${name}`, id, context);
-      context.expect(await codeOf(demo)).toContain("<ConnectButton />");
-      await slot(demo, "connect-button").click();
-      await page.getByRole("dialog").getByRole("button", { name: "Sandbox Browser" }).click();
-      await demo.locator('[data-slot="connect-button"][data-state="connected"]').waitFor();
+      context.expect(await codeOf(demo)).toContain("<ConnectButton resolveEns />");
+      const button = slot(demo, "connect-button");
+      await button.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Dev Wallet" }).click();
+      await button.getByText("vitalik.eth").waitFor();
+      // The portrait of the name, which replaces the Blockie.
+      await button.locator('img[src^="data:image/webp"]').waitFor();
       await page.getByRole("dialog").waitFor({ state: "detached" });
     },
   );
