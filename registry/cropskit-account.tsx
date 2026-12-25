@@ -2,20 +2,13 @@
 
 import type { WalletState } from "@cropskit/core";
 import { useDisconnectWallet, useWallet } from "@cropskit/react";
-import {
-  ChevronDown,
-  ChevronLeft,
-  ExternalLink,
-  LogOut,
-  QrCode as QrGlyph,
-  TriangleAlert,
-} from "lucide-react";
+import { ChevronDown, ExternalLink, LogOut, QrCode as QrGlyph, TriangleAlert } from "lucide-react";
 import { Fragment, type RefObject, useRef, useState } from "react";
 import { formatUnits } from "viem";
 import { useBalance, useEnsAddress, useEnsAvatar, useEnsName } from "wagmi";
 import { Blockie } from "@/components/cropskit-blockie";
 import { NetworkSwitcher } from "@/components/cropskit-network";
-import { ChainLogo, CopyButton, Frame } from "@/components/cropskit-parts";
+import { BackButton, ChainLogo, CopyButton, Frame, Panel } from "@/components/cropskit-parts";
 import { QrCode } from "@/components/cropskit-qr";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -145,18 +138,7 @@ export function Account({ buttonRef, onConnect, ...options }: AccountProps) {
         data-slot="account-popover"
         data-view={view}
       >
-        {view !== "account" && (
-          <Button
-            variant="ghost"
-            size="icon-lg"
-            className="absolute top-0.5 left-0.5 size-11"
-            aria-label="Back"
-            data-slot="back"
-            onClick={() => goTo("account")}
-          >
-            <ChevronLeft />
-          </Button>
-        )}
+        {view !== "account" && <BackButton onClick={() => goTo("account")} />}
         <p
           ref={titleRef}
           tabIndex={-1}
@@ -166,21 +148,51 @@ export function Account({ buttonRef, onConnect, ...options }: AccountProps) {
           {TITLES[view]}
         </p>
         <Frame>
-          {connected && view === "account" && (
-            <Overview
+          {connected && (
+            <Views
+              view={view}
               wallet={connected}
               identity={identity}
               showBalance={options.showBalance}
               onView={goTo}
             />
           )}
-          {connected && view === "receive" && (
-            <Receive address={connected.address} avatar={identity.avatar} />
-          )}
-          {view === "network" && <NetworkSwitcher onSwitched={() => goTo("account")} />}
         </Frame>
       </PopoverContent>
     </Popover>
+  );
+}
+
+type AccountPanelProps = AccountOptions & {
+  /** Adds a close button. */
+  onClose?: () => void;
+  className?: string;
+};
+
+/** The connected account right in the page. Renders nothing while disconnected. */
+export function AccountPanel({ onClose, className, ...options }: AccountPanelProps) {
+  const wallet = useWallet();
+  const [view, setView] = useState<View>("account");
+  const connected = "address" in wallet ? wallet : undefined;
+  const identity = useIdentity(connected?.address, options);
+  if (!connected) return null;
+  return (
+    <Panel
+      slot="account-panel"
+      title={TITLES[view]}
+      view={view}
+      onBack={view === "account" ? undefined : () => setView("account")}
+      onClose={onClose}
+      className={className}
+    >
+      <Views
+        view={view}
+        wallet={connected}
+        identity={identity}
+        showBalance={options.showBalance}
+        onView={setView}
+      />
+    </Panel>
   );
 }
 
@@ -200,6 +212,14 @@ const ROW = "h-11 justify-start gap-3 px-2!";
 /** On the edge of the portrait. The pill is smaller than what a finger can hit around it. */
 const DOCKED =
   "absolute -right-4 -bottom-3.5 isolate h-11 min-w-11 gap-px py-0 pr-1.25 pl-0.5 hover:bg-transparent dark:hover:bg-transparent before:absolute before:-inset-x-px before:inset-y-2 before:-z-10 before:rounded-full before:bg-muted before:shadow-[0_0_0_2.5px_var(--popover),0_3px_8px_2px_rgb(0_0_0/0.2)] before:transition-colors hover:before:bg-accent";
+
+/** The same in the popover and in the page. */
+function Views({ view, ...props }: OverviewProps & { view: View }) {
+  if (view === "receive")
+    return <Receive address={props.wallet.address} avatar={props.identity.avatar} />;
+  if (view === "network") return <NetworkSwitcher onSwitched={() => props.onView("account")} />;
+  return <Overview {...props} />;
+}
 
 type OverviewProps = {
   wallet: Connected;

@@ -143,6 +143,16 @@ describe("choosing a wallet", () => {
     expect(app.view()).toMatchObject({ name: "picker" });
   });
 
+  test("opens by itself for a wallet that the app lets the user choose elsewhere", async () => {
+    const app = await start([mockWallet({ connectDelayMs: 100 })]);
+    app.choose("mock");
+    expect(app.dialog().isOpen).toBe(true);
+    expect(app.view()).toMatchObject({ name: "pending", connector: { id: "mock" } });
+    await wait(100);
+    expect(connectedIds(app.config)).toEqual(["mock"]);
+    expect(app.view()).toMatchObject({ name: "connected" });
+  });
+
   test("explains a failure, tries again, and goes back to the other wallets", async () => {
     const app = await start([rejectingWallet(), lockedWallet()]);
     app.open();

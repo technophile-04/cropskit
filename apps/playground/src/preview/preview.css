@@ -8,7 +8,7 @@
   --dot: light-dark(#cfd5e4, #2a3040);
   --accent: var(--cropskit-primary, light-dark(#5044c8, #b5aeff));
   --on-accent: var(--cropskit-primary-foreground, light-dark(#fff, #171331));
-  --corner: var(--cropskit-radius, 10px);
+  --corner: var(--cropskit-radius, 0px);
   --good: light-dark(#126749, #73ddb4);
   --bad: light-dark(#b4233e, #ff96a7);
 }

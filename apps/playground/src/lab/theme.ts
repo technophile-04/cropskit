@@ -2,8 +2,8 @@ export type Scheme = "light" | "dark";
 export type Theme = { primary: string; foreground: string; radius: string };
 
 export const DEFAULTS: Record<Scheme, Theme> = {
-  light: { primary: "#5044c8", foreground: "#ffffff", radius: "10px" },
-  dark: { primary: "#b5aeff", foreground: "#171331", radius: "10px" },
+  light: { primary: "#5044c8", foreground: "#ffffff", radius: "0px" },
+  dark: { primary: "#b5aeff", foreground: "#171331", radius: "0px" },
 };
 export const JADE: Record<Scheme, Theme> = {
   light: { primary: "#096450", foreground: "#ffffff", radius: "4px" },

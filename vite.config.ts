@@ -5,6 +5,15 @@ import { playwright } from "vite-plus/test/browser-playwright";
 
 const standIn = (path: string): string => resolve(import.meta.dirname, "packages", path);
 
+/**
+ * Drops the `@__PURE__` mark that the compiler puts on every element. It helps a bundler only with
+ * elements that a module makes while it loads, and ours make theirs inside of components.
+ */
+const plainElements = {
+  name: "cropskit:plain-elements",
+  renderChunk: (code: string) => code.replaceAll(/\/\* @__PURE__ \*\/ (?=jsxs?\()/g, ""),
+};
+
 export default defineConfig({
   fmt: {
     // Not formatted: prose that we own by hand, and files that scripts write.
@@ -101,7 +110,12 @@ export default defineConfig({
         },
       },
       {
-        test: { name: "playground", include: ["tests/playground/*.test.ts"], testTimeout: 40_000 },
+        test: {
+          name: "playground",
+          include: ["tests/playground/*.test.ts"],
+          testTimeout: 40_000,
+          globalSetup: "tests/playground/serve-site.ts",
+        },
       },
       {
         test: {
@@ -134,6 +148,7 @@ export default defineConfig({
       platform: "neutral",
       target: "es2023",
       dts: true,
+      plugins: [plainElements],
       // Only `@cropskit/ui` has these. It is plain CSS, so there is nothing to build.
       copy: ({ cwd }) => globSync("src/styles.{css,d.ts}", { cwd }),
     },

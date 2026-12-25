@@ -76,13 +76,13 @@ const styleOf = (element: Locator, property: string): Promise<string> =>
   element.evaluate((node, name) => getComputedStyle(node).getPropertyValue(name), property);
 
 /**
- * Runs in the page: notes what the open dialog says about itself through the DOM contract, each
+ * Runs in the page: notes what the open dialog or panel says about itself through the DOM contract, each
  * time that changes. Slots of buttons stand for what the user can do next.
  */
 const RECORD_DIALOG = `
 window.moments = [];
 new MutationObserver(() => {
-  const modal = document.querySelector('[data-slot="connect-modal"]');
+  const modal = document.querySelector('[data-slot="connect-modal"], [data-slot="connect-panel"]');
   if (!modal) return;
   const { view, state, errorCode = "" } = modal.dataset;
   const textOf = (slot) => modal.querySelector('[data-slot="' + slot + '"]')?.textContent;
@@ -94,15 +94,16 @@ new MutationObserver(() => {
   if (moment !== window.moments.at(-1)) window.moments.push(moment);
 }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });`;
 
-/** Takes a dialog through every view, and returns what it showed on the way. */
-async function walk(page: Page, area: string): Promise<string[]> {
+/** Takes the dialog in `area`, or the panel, through every view. Returns what it showed on the way. */
+async function walk(page: Page, area?: string): Promise<string[]> {
   const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
   const on = (view: string): Promise<void> => page.locator(`[data-view="${view}"]`).waitFor();
   const choose = (name: string): Promise<void> =>
     slot("wallet-option").filter({ hasText: name }).click();
   // Wallets remember a prompt that nobody answered. Nothing else is left from an earlier walk.
   await page.reload();
-  await page.locator(area).getByRole("button", { name: "Connect wallet" }).click();
+  if (area) await page.locator(area).getByRole("button", { name: "Connect wallet" }).click();
+  else await slot("show-links").click();
   await slot("mobile-link").and(page.locator("[data-availability=available]")).waitFor();
   // The link would open an app, and leave the page if there is none.
   await slot("mobile-link").evaluate((link) =>
@@ -122,7 +123,7 @@ async function walk(page: Page, area: string): Promise<string[]> {
   await on("error");
   await slot("back").click();
   await choose("Lost Wallet");
-  await slot("connect-modal").waitFor({ state: "detached" });
+  await slot(area ? "connect-modal" : "connect-panel").waitFor({ state: "detached" });
   return page.evaluate<string[]>("window.moments");
 }
 
@@ -160,6 +161,35 @@ describe.concurrent("the shadcn registry", () => {
       );
     },
   );
+
+  test("has the same panels as the kit, for the login and account pages of an app", async ({
+    onTestFinished,
+  }) => {
+    const url = await serveStatic(join(await appIn("base-nova"), "dist"), onTestFinished);
+    const seen: string[][] = [];
+    for (const panels of ["kit", "block"]) {
+      const { page, complaints } = await visit(browser, url, phone + RECORD_DIALOG, onTestFinished);
+      await page.setViewportSize({ width: 320, height: 640 });
+      page.setDefaultTimeout(12_000);
+      await page.goto(`${url}?panels=${panels}`);
+      seen.push(await walk(page));
+      const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
+      expect(await slot("account-panel").getAttribute("data-view"), panels).toBe("account");
+      expect(await page.evaluate("document.documentElement.scrollWidth"), panels).toBe(320);
+      await slot("receive").click();
+      await slot("receive-qr").waitFor();
+      await slot("back").click();
+      await slot("network-button").click();
+      await slot("network-switcher").waitFor();
+      await slot("back").click();
+      await slot("disconnect").click();
+      await slot("account-panel").waitFor({ state: "detached" });
+      await slot("connect-panel").and(page.locator('[data-view="picker"]')).waitFor();
+      expect(complaints, panels).toEqual([]);
+    }
+    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0]?.length).toBeGreaterThan(8);
+  });
 
   test.for(["base-nova", "radix-nova"])(
     "installs in a %s app, takes its theme and connects a wallet",

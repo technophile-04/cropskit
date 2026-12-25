@@ -1,7 +1,5 @@
 import { type ReactNode, useMemo } from "react";
 
-const SIZE = 8;
-
 /** Draws the numbers that every blockies implementation draws, so that all of them agree. */
 function randomFrom(seed: string): () => number {
   const state: [number, number, number, number] = [0, 0, 0, 0];
@@ -28,26 +26,24 @@ function draw(address: string) {
     return `hsl(${hue} ${saturation}% ${lightness}%)`;
   };
   const [main, background, spots] = [color(), color(), color()];
-  const paths = { main: "", spots: "" };
-  for (let y = 0; y < SIZE; y += 1)
-    for (let x = 0; x < SIZE / 2; x += 1) {
+  const cells: string[] = [];
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 4; x += 1) {
       const kind = Math.floor(random() * 2.3);
-      if (kind === 0) continue;
       // The right half mirrors the left one.
-      const cells = `M${x} ${y}h1v1h-1zM${SIZE - 1 - x} ${y}h1v1h-1z`;
-      paths[kind === 1 ? "main" : "spots"] += cells;
+      cells[kind] = `${cells[kind] ?? ""}M${x} ${y}h1v1h-1zM${7 - x} ${y}h1v1h-1z`;
     }
-  return { main, background, spots, paths };
+  return { main, background, spots, cells };
 }
 
 /** The picture that wallets and block explorers show for an address. Made here, not fetched. */
 export function Blockie({ address }: { address: string }): ReactNode {
-  const { main, background, spots, paths } = useMemo(() => draw(address), [address]);
+  const { main, background, spots, cells } = useMemo(() => draw(address), [address]);
   return (
     <svg viewBox="0 0 8 8" shapeRendering="crispEdges" aria-hidden="true">
       <path fill={background} d="M0 0h8v8H0z" />
-      <path fill={main} d={paths.main} />
-      <path fill={spots} d={paths.spots} />
+      <path fill={main} d={cells[1]} />
+      <path fill={spots} d={cells[2]} />
     </svg>
   );
 }

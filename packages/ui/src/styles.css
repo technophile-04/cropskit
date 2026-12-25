@@ -18,7 +18,9 @@
     --_warn: var(--cropskit-warning, light-dark(#855000, #ffce83));
     --_ok: var(--cropskit-success, light-dark(#126749, #73ddb4));
     --_ring: var(--cropskit-ring, var(--ring, var(--_p)));
-    --_r: var(--cropskit-radius, var(--radius, 10px));
+    --_r: var(--cropskit-radius, var(--radius, 0px));
+    /* A corner is either cut or round: any radius at all takes the cut away. */
+    --_cut: max(0px, var(--cropskit-cut, 8px) - 1000 * var(--_r));
     --_sans: var(
       --cropskit-font-sans,
       var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif)
@@ -129,6 +131,7 @@
   :where(
     [data-slot="wallet-option"],
     [data-slot="pairing-option"],
+    [data-slot="show-links"],
     [data-slot="switch"],
     [data-slot="notice"] > *,
     [data-slot="exits"] > *,
@@ -154,6 +157,29 @@
   /* A title only takes the focus so that screen readers start there. */
   :where([data-cropskit][tabindex="-1"], [data-cropskit] [tabindex="-1"]):where(:focus) {
     outline: none;
+  }
+
+  /*
+   * The one thing to do has a corner cut at 45°. This cuts a triangle out of an area far larger than
+   * the button, so that the focus ring and shadows around it stay whole.
+   */
+  :where(
+    [data-cropskit] [data-primary],
+    [data-cropskit] [data-slot="empty"] ~ * [data-slot="pairing-option"],
+    [data-cropskit][data-slot="connect-button"][data-state="disconnected"]
+  ) {
+    --_far: calc(100% + 999px);
+    clip-path: polygon(
+      -999px -999px,
+      var(--_far) -999px,
+      var(--_far) var(--_far),
+      100% 100%,
+      100% calc(100% - var(--_cut)),
+      calc(100% - var(--_cut)) 100%,
+      100% 100%,
+      var(--_far) var(--_far),
+      -999px var(--_far)
+    );
   }
 
   /* The button in the page. */
@@ -283,7 +309,7 @@
       stroke-width: 3;
     }
     :where([data-slot="progress"] rect) {
-      rx: calc(1.4 * var(--_r) + 6px);
+      rx: min(calc(1.4 * var(--_r) + 6px), calc(99 * var(--_r)));
       stroke: var(--_line);
     }
     :where([data-slot="progress"] rect + rect) {
@@ -325,7 +351,9 @@
     [data-cropskit]:is(
       [data-slot="connect-modal"],
       [data-slot="siwe-modal"],
-      [data-slot="account-popover"]
+      [data-slot="account-popover"],
+      [data-slot="connect-panel"],
+      [data-slot="account-panel"]
     )
   ) {
     display: flex;
@@ -365,6 +393,12 @@
     inline-size: min(344px, var(--available-width, 100vw));
     max-block-size: var(--available-height, 100dvh);
     transform-origin: var(--transform-origin);
+  }
+  /* Part of the page, so it takes the room that it gets and casts no shadow. */
+  :where([data-cropskit]:is([data-slot="connect-panel"], [data-slot="account-panel"])) {
+    inline-size: 100%;
+    max-inline-size: 408px;
+    box-shadow: none;
   }
   @media (max-width: 479.98px) {
     :where([data-cropskit][data-slot="account-positioner"]) {
@@ -453,7 +487,10 @@
       overflow: clip;
       transition: height 240ms var(--_drawer);
     }
-    :where([data-cropskit][data-slot="account-popover"] [data-slot="frame"]) {
+    :where(
+      [data-cropskit]:is([data-slot="account-popover"], [data-slot="account-panel"])
+        [data-slot="frame"]
+    ) {
       transition: height 200ms var(--_out);
     }
     :where([data-slot="view"]) {
@@ -463,7 +500,10 @@
       padding: 6px 20px 20px;
       transition: opacity 180ms var(--_out);
     }
-    :where([data-cropskit][data-slot="account-popover"] [data-slot="view"]) {
+    :where(
+      [data-cropskit]:is([data-slot="account-popover"], [data-slot="account-panel"])
+        [data-slot="view"]
+    ) {
       gap: 12px;
       padding: 4px 12px 12px;
     }
@@ -480,7 +520,7 @@
       font-weight: 550;
       line-height: 1.125rem;
     }
-    :where([data-slot="wallet-option"], [data-slot="pairing-option"]) {
+    :where([data-slot="wallet-option"], [data-slot="pairing-option"], [data-slot="show-links"]) {
       justify-content: flex-start;
       gap: 12px;
       inline-size: 100%;
@@ -1135,7 +1175,9 @@
         [data-cropskit]:is(
             [data-slot="connect-modal"],
             [data-slot="siwe-modal"],
-            [data-slot="account-popover"]
+            [data-slot="account-popover"],
+            [data-slot="connect-panel"],
+            [data-slot="account-panel"]
           ):not([data-starting-style], [data-instant])
       )
       :where(

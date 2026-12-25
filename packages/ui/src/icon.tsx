@@ -41,6 +41,16 @@ export function Progress(): ReactNode {
   );
 }
 
+/** Holds the place of text that is on its way. */
+export function Skeleton({ label }: { label?: string }): ReactNode {
+  return (
+    <>
+      <span data-slot="skeleton" />
+      <span data-visually-hidden="">{label}</span>
+    </>
+  );
+}
+
 type WalletIconProps = { name: string; icon?: string | undefined; children?: ReactNode };
 
 /**

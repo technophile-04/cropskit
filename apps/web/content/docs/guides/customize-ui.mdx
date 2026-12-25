@@ -17,6 +17,8 @@ Assumes you are using [Prebuilt UI components](/docs/learn/connection-flow#compo
 }
 ```
 
+Out of the box, corners are square and the primary button of each view has one cut corner. Any radius above zero makes every corner whole again.
+
 Applications using shadcn/ui can skip this block: `@cropskit/ui` automatically inherits `--primary`, `--radius`, and other standard shadcn/ui variables when `--cropskit-*` tokens are unset.
 
 See [Styles](/docs/reference/ui/styles#variables) for the full token reference.
@@ -77,6 +79,7 @@ export function Checkout() {
 When CSS tokens and slot overrides are not enough, step down one layer:
 
 - Wrap custom trigger buttons with [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover).
+- Lay the same views out in a page with [`ConnectPanel`](/docs/reference/ui#ConnectPanel) and [`AccountPanel`](/docs/reference/ui#AccountPanel).
 - [Install the shadcn/ui registry blocks](/docs/quick-start/shadcn) to own and edit component source directly.
 - Build a fully bespoke dialog using the headless [`useConnectDialog`](/docs/reference/react#useConnectDialog) hook.
 

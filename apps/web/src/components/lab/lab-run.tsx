@@ -1,15 +1,15 @@
 import "@cropskit/ui/styles.css";
 import "@/components/playground/themes.css";
+import { useConnectDialog } from "@cropskit/react";
 import { useCapabilities } from "@cropskit/react/capabilities";
-import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { AccountPanel, ConnectButton, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { type Config, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
-import { WalletPanel } from "@/components/playground/wallet-panel";
 import type { Recorder, Sight } from "./recorder";
 import type { ScenarioId } from "./scenarios";
-import { type Pilot, SETUPS } from "./setups";
+import { type Pilot, SETUPS, STILL_WAITING } from "./setups";
 
 type Props = {
   id: ScenarioId;
@@ -46,12 +46,24 @@ export default function LabRun({ id, recorder, portal }: Props): ReactNode {
             <strong>Your app</strong>
             <ConnectButton showBalance portalContainer={portal} />
           </header>
-          <WalletPanel />
+          <Wallet />
           <NetworkSwitcher chainId={mainnet.id} />
           {id === "capabilities" && <Abilities />}
         </div>
       </QueryClientProvider>
     </WagmiProvider>
+  );
+}
+
+/** The dialog and the account of the kit, laid out in the page, where a visitor sees every step. */
+function Wallet(): ReactNode {
+  const dialog = useConnectDialog();
+  return (
+    <>
+      <ConnectPanel dialog={dialog} />
+      {/* The other panel first says that it worked. */}
+      {!dialog.isOpen && <AccountPanel showBalance />}
+    </>
   );
 }
 
@@ -71,17 +83,25 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** The first element that matches, as soon as there is one. */
-function appear(app: Element, selector: string, signal: AbortSignal): Promise<HTMLElement> {
+/** Texts too, because a panel changes its words in place. */
+const CHANGES = { subtree: true, childList: true, attributes: true, characterData: true };
+
+/** The first element that matches and has this text, as soon as there is one. */
+function appear(
+  app: Element,
+  selector: string,
+  signal: AbortSignal,
+  text = "",
+): Promise<HTMLElement> {
   return new Promise((resolve, reject) => {
     const observer = new MutationObserver(look);
     function look(): void {
       const found = app.querySelector<HTMLElement>(selector);
-      if (!found) return;
+      if (!found?.textContent.includes(text)) return;
       observer.disconnect();
       resolve(found);
     }
-    observer.observe(app, { subtree: true, childList: true, attributes: true });
+    observer.observe(app, CHANGES);
     signal.addEventListener("abort", () => {
       observer.disconnect();
       reject(signal.reason);
@@ -95,8 +115,8 @@ const pilotOf = (app: Element, signal: AbortSignal): Pilot => ({
     const target = await appear(app, selector, signal);
     target.click();
   },
-  async see(selector) {
-    await appear(app, selector, signal);
+  async see(selector, text) {
+    await appear(app, selector, signal, text);
   },
   sleep: (ms) => sleep(ms, signal),
 });
@@ -104,7 +124,7 @@ const pilotOf = (app: Element, signal: AbortSignal): Pilot => ({
 function watch(app: Element, config: Config, recorder: Recorder): () => void {
   const look = (): void => recorder.record(sightOf(app, config));
   const observer = new MutationObserver(look);
-  observer.observe(app, { subtree: true, childList: true, attributes: true });
+  observer.observe(app, CHANGES);
   look();
   return () => observer.disconnect();
 }
@@ -113,13 +133,13 @@ function sightOf(app: Element, config: Config): Sight {
   const slot = (name: string): HTMLElement | null =>
     app.querySelector<HTMLElement>(`[data-slot="${name}"]`);
   const button = slot("connect-button")?.dataset.state ?? "";
-  const panel = slot("connect-modal");
+  const panel = slot("connect-panel") ?? slot("account-panel");
   const abilities = app.querySelector<HTMLElement>("[data-abilities]")?.dataset;
   return {
     button,
     view: panel?.dataset.view ?? "",
     error: panel?.dataset.errorCode,
-    isDelayed: app.querySelector('[data-delayed="true"]') !== null,
+    isDelayed: slot("status")?.textContent.includes(STILL_WAITING) ?? false,
     wallets: app.querySelectorAll('[data-slot="wallet-option"]').length,
     // While it loads, `wagmi` keeps a stand-in for the session that it is looking for.
     sessions: button === "loading" ? 0 : config.state.connections.size,

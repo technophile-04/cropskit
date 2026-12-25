@@ -1,12 +1,17 @@
 import "./index.css";
 import { pairingConnector } from "@cropskit/core/pairing";
-import { ConnectButton as Kit } from "@cropskit/ui";
+import {
+  ConnectButton as Kit,
+  AccountPanel as KitAccountPanel,
+  ConnectPanel as KitConnectPanel,
+} from "@cropskit/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createConfig, custom, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
-import { ConnectButton } from "@/components/cropskit-connect";
+import { AccountPanel } from "@/components/cropskit-account";
+import { ConnectButton, ConnectPanel } from "@/components/cropskit-connect";
 import { NetworkSwitcher } from "@/components/cropskit-network";
 import { ens } from "./ens";
 
@@ -31,7 +36,8 @@ const missing = {
 };
 
 /** With `?owner=0x…`, a chain where every account claims `alice.eth`, which belongs to that one. */
-const owner = new URLSearchParams(location.search).get("owner");
+const search = new URLSearchParams(location.search);
+const owner = search.get("owner");
 const hasNames = owner !== null;
 const names = ens({ claims: "alice.eth", owner: owner as `0x${string}` });
 const inMemory = custom({
@@ -56,18 +62,38 @@ const queryClient = new QueryClient();
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
+/** With `?panels=kit` or `?panels=block`, a page with the panels of one of them and nothing else. */
+const panels = {
+  kit: (
+    <>
+      <KitConnectPanel mobileWallets={[missing]} />
+      <KitAccountPanel />
+    </>
+  ),
+  block: (
+    <>
+      <ConnectPanel mobileWallets={[missing]} />
+      <AccountPanel />
+    </>
+  ),
+}[search.get("panels") ?? ""];
+
+const buttons = (
+  <>
+    <header>
+      <Kit mobileWallets={[missing]} />
+    </header>
+    <main>
+      <ConnectButton mobileWallets={[missing]} resolveEns={hasNames} showBalance={hasNames} />
+      <NetworkSwitcher chainId={base.id} />
+    </main>
+  </>
+);
+
 createRoot(root).render(
   <StrictMode>
     <WagmiProvider config={config} reconnectOnMount={false}>
-      <QueryClientProvider client={queryClient}>
-        <header>
-          <Kit mobileWallets={[missing]} />
-        </header>
-        <main>
-          <ConnectButton mobileWallets={[missing]} resolveEns={hasNames} showBalance={hasNames} />
-          <NetworkSwitcher chainId={base.id} />
-        </main>
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{panels ?? buttons}</QueryClientProvider>
     </WagmiProvider>
   </StrictMode>,
 );

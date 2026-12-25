@@ -43,7 +43,7 @@ export function Providers(props: { children: ReactNode; initialState?: State | u
 - `useWallet()`: the `WalletState` of `@cropskit/core`. It is `loading` on the server, during hydration, and until the last session is restored, which it starts itself. Render a placeholder for `loading`, not a Connect button.
 - `useWallets()`: picker rows, as `{ connector, meta, isRecent }`. An empty list means this browser has no way to connect.
 - `useConnectFlow({ delayedMs, timeoutMs })`: `attempt`, `connect(connector)`, `cancel()`, `retry()` and `reset()`. A pending attempt has `delayed` and maybe a pairing `uri`; a failed one has a `CropsKitError`. Each call tracks its own attempt, so call it once per picker.
-- `useConnectDialog({ mobileWallets })`: everything a connect dialog does, for drawing your own. Render `view` by its `name`, and pass clicks to `choose`, `follow`, `retry` and `back`. The last view is `connected`, whose `from` is the one before it; it closes by itself after 750 ms. It has `useConnectFlow` inside, so do not call both.
+- `useConnectDialog({ mobileWallets })`: everything a connect dialog does, for drawing your own. Render `view` by its `name`, and pass clicks to `choose`, which also opens a closed dialog, `follow`, `retry` and `back`. The last view is `connected`, whose `from` is the one before it; it closes by itself after 750 ms. It has `useConnectFlow` inside, so do not call both.
 - `useDisconnectWallet()`: a function that ends every connection. It never rejects; see `failures`.
 - `<CropsKitSession />`: restores the session and renders nothing. Only for pages that never call `useWallet`.
 
