@@ -263,6 +263,19 @@ describe("the connect panel", () => {
     },
   );
 
+  test("keeps the focus of a user whose button makes way for the links", async () => {
+    pretendIphone();
+    const mobile = phone();
+    render(<ConnectPanel mobileWallets={[rainbow]} />, [mobile.connector]);
+    const title = page.getByRole("heading", { name: "Connect wallet" });
+    await row("Open a wallet app").click();
+    await expect.element(title).toHaveFocus();
+    mobile.fail(new Error("No relay"));
+    await row("Try again").click();
+    await expect.element(page.getByRole("link", { name: "Rainbow" })).toBeVisible();
+    await expect.element(title).toHaveFocus();
+  });
+
   test("leaves the focus and the scroll position alone unless the user was in it", async () => {
     render(
       <>

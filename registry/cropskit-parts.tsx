@@ -77,6 +77,11 @@ export function Panel(props: PanelProps) {
     // Nobody else in the page has their focus taken, or the page scrolled to here.
     if (hasChanged && hasFocus.current) titleRef.current?.focus();
   }, [view]);
+  useEffect(() => {
+    // The pressed button made way for something else in the same view.
+    if (hasFocus.current && document.activeElement === document.body)
+      titleRef.current?.focus({ preventScroll: true });
+  });
   return (
     <section
       className={`relative grid w-full max-w-sm gap-4 rounded-xl border bg-popover p-4 text-sm text-popover-foreground ${props.className ?? ""}`}
