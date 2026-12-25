@@ -80,17 +80,18 @@ The first three v2 names remain deprecated aliases in wagmi v3. Connectors impor
 
 Replace `RainbowKitAuthenticationProvider` with [`useSiwe`](/docs/reference/react/siwe#useSiwe) as shown in the [Sign-In with Ethereum guide](/docs/guides/sign-in-with-ethereum). Map the remaining APIs as follows:
 
-| RainbowKit                  | cropskit                                                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| RainbowKit ConnectButton    | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                    |
-| `showBalance` prop          | Same prop; renders inside the account popover and defaults to `false`                                                                  |
-| ConnectButton.Custom        | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping custom triggers   |
-| `useConnectModal`           | [`ConnectModal`](/docs/reference/ui#ConnectModal) wrapping the trigger element                                                         |
-| `useAccountModal`           | [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping the trigger element                                                     |
-| `useChainModal`             | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                |
-| `darkTheme`, `lightTheme`   | Automatic; tokens [follow the system color scheme](/docs/reference/ui/styles#color-scheme)                                             |
-| `theme.colors.accentColor`  | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                               |
-| `theme.radii`               | `--cropskit-radius`                                                                                                                    |
+| RainbowKit                    | cropskit                                                                                                                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RainbowKit ConnectButton      | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                                                                                                                                        |
+| `showBalance` prop            | Same prop; renders inside the account popover and defaults to `false`                                                                                                                                                                                      |
+| Automatic ENS name and avatar | Opt in with `resolveEns` on [`ConnectButton`](/docs/reference/ui#ConnectButton), [`AccountPopover`](/docs/reference/ui#AccountPopover), or [`AccountPanel`](/docs/reference/ui#AccountPanel). See [ENS names and avatars](/docs/learn/connection-flow#ens) |
+| ConnectButton.Custom          | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping custom triggers                                                                                                                       |
+| `useConnectModal`             | [`ConnectModal`](/docs/reference/ui#ConnectModal) wrapping the trigger element                                                                                                                                                                             |
+| `useAccountModal`             | [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping the trigger element                                                                                                                                                                         |
+| `useChainModal`               | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                                                                                                                                    |
+| `darkTheme`, `lightTheme`     | Automatic; tokens [follow the system color scheme](/docs/reference/ui/styles#color-scheme)                                                                                                                                                                 |
+| `theme.colors.accentColor`    | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                                                                                                                                                   |
+| `theme.radii`                 | `--cropskit-radius`                                                                                                                                                                                                                                        |
 
 Custom triggers branch on [Wallet State](/docs/learn/connection-flow#wallet-state):
 
@@ -139,7 +140,7 @@ export function App() {
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
-        <ConnectButton mobileWallets={mobileWallets} showBalance />
+        <ConnectButton mobileWallets={mobileWallets} resolveEns showBalance />
         <NetworkSwitcher />
       </QueryClientProvider>
     </WagmiProvider>

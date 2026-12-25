@@ -47,6 +47,8 @@ createRoot(root).render(
 
 [`ConnectButton`](/docs/reference/ui#ConnectButton) discovers injected browser [Wallets](/docs/learn/wallets-and-discovery#wallet) via EIP-6963 and switches to the account trigger once connected.
 
+`resolveEns` is off by default so your app controls mainnet RPC and avatar requests. Turning it on is recommended Ethereum UX best practice whenever your config includes `mainnet`. See [ENS names and avatars](/docs/learn/connection-flow#ens).
+
 Client-only apps still require `ssr: true` alongside `reconnectOnMount={false}` so wagmi defers hydration to cropskit's bounded restore routine. See [Passive session restore](/docs/learn/connection-flow#restore).
 
 ## Run static diagnostics [#check]

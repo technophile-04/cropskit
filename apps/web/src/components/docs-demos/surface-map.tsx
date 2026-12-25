@@ -50,8 +50,8 @@ export default function SurfaceMap(): ReactNode {
       <Sandbox create={demoApp}>
         {({ scan }) => (
           <>
-            <ConnectButton portalContainer={stage} />
-            <WalletApp />
+            <ConnectButton resolveEns portalContainer={stage} />
+            <WalletApp resolveEns />
             <ScanButton stage={stage} onScan={scan}>
               Simulate phone scan
             </ScanButton>

@@ -65,7 +65,7 @@ export default function Customizer(): ReactNode {
         <Sandbox create={browserApp}>
           {() => (
             <div>
-              <ConnectButton portalContainer={portalContainer} />
+              <ConnectButton resolveEns portalContainer={portalContainer} />
               <ConnectPanel />
             </div>
           )}
