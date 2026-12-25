@@ -29,6 +29,8 @@ A boolean cannot represent the period before session restore resolves, nor can i
 
 [`useWallet`](/docs/reference/react#useWallet) returns this union so TypeScript enforces exhaustive handling:
 
+<ExamplePreview demo="wallet-state" title="One button in four states">
+
 ```tsx
 import { useWallet } from "@cropskit/react";
 
@@ -46,6 +48,8 @@ export function Header() {
   }
 }
 ```
+
+</ExamplePreview>
 
 Because Wallet State is projected on every read rather than cached in a secondary store, it cannot drift from `wagmi`.
 
@@ -80,6 +84,8 @@ Suppose a user clicks a slow extension, cancels, and picks a second Wallet, only
 
 A **Connection Attempt** assigns every user-initiated flow a unique identifier so stale resolutions are discarded automatically. [`useConnectFlow`](/docs/reference/react#useConnectFlow) exposes the active attempt along with cancellation and retry actions:
 
+<ExamplePreview demo="connection-attempt" title="Two attempts without a yes">
+
 ```tsx
 import { useConnectFlow, useWallets } from "@cropskit/react";
 
@@ -107,6 +113,8 @@ export function Picker() {
   ));
 }
 ```
+
+</ExamplePreview>
 
 By default, an attempt sets `delayed` after 4 seconds and times out after 5 minutes; both thresholds are configurable. Success returns the attempt to `idle` while [Wallet State](#wallet-state) transitions to `connected`, keeping connection ownership in one place.
 
@@ -169,19 +177,11 @@ Replacing an entire transaction form with a blocking "wrong network" screen disc
 
 [`<NetworkSwitcher />`](/docs/reference/ui#NetworkSwitcher) mounts inline beside the action that requires a specific chain. It renders a switch prompt only when the active chain differs from `chainId`, and renders nothing once the Wallet matches:
 
-```tsx
-import { NetworkSwitcher } from "@cropskit/ui";
-import { base } from "wagmi/chains";
+<ExamplePreview demo="send-form" title="A form that needs Base">
 
-export function SendForm() {
-  return (
-    <form>
-      <NetworkSwitcher chainId={base.id} /> {/* [!code focus] */}
-      <input name="amount" />
-    </form>
-  );
-}
-```
+<include lang="tsx">../../../src/components/docs-demos/send-form.tsx</include>
+
+</ExamplePreview>
 
 ## Headless connect dialog [#connect-dialog]
 

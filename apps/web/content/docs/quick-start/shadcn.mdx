@@ -21,6 +21,8 @@ npm install @tanstack/react-query
 
 ## Configure wagmi and mount components [#app]
 
+<ExamplePreview demo="quick-start-network" title="Try the result">
+
 ```tsx title="src/main.tsx"
 import "./index.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -50,6 +52,8 @@ createRoot(root).render(
   </WagmiProvider>,
 );
 ```
+
+</ExamplePreview>
 
 For server-rendered apps, use the cookie-backed config and provider setup from the [Next.js (App Router)](/docs/quick-start/nextjs#config) or [TanStack Start](/docs/quick-start/tanstack-start#config) quick start.
 

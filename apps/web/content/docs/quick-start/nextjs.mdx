@@ -78,6 +78,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
 ## Render ConnectButton [#button]
 
+<ExamplePreview demo="quick-start" title="Try the result">
+
 ```tsx title="app/page.tsx"
 import { ConnectButton } from "@cropskit/ui";
 
@@ -85,6 +87,8 @@ export default function Page() {
   return <ConnectButton />;
 }
 ```
+
+</ExamplePreview>
 
 [`ConnectButton`](/docs/reference/ui#ConnectButton) discovers injected browser [Wallets](/docs/learn/wallets-and-discovery#wallet) via EIP-6963 and switches to the account trigger once connected.
 

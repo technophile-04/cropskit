@@ -1,11 +1,12 @@
 import "@cropskit/ui/styles.css";
 import { useConnectDialog } from "@cropskit/react";
 import { useCapabilities } from "@cropskit/react/capabilities";
-import { AccountPanel, ConnectButton, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import { type Config, WagmiProvider } from "wagmi";
+import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import type { Config } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
+import { WalletPanels } from "@/components/wallet-panels";
+import { Sandbox } from "@/lib/sandbox/sandbox";
 import type { Recorder, Sight } from "./recorder";
 import type { ScenarioId } from "./scenarios";
 import { type Pilot, type Setup, SETUPS, STILL_WAITING } from "./setups";
@@ -19,22 +20,13 @@ type Props = {
 
 /** One app with one Hostile Wallet, which plays itself. Give it another `key` for each run. */
 export default function LabRun(props: Props): ReactNode {
-  const { id } = props;
-  const [setup, setSetup] = useState<Setup>();
-  // Not while rendering: React may start a render over, and a wallet that nobody disposes of stays on
-  // the page, where it keeps the next one from being heard.
-  useEffect(() => {
-    const next = SETUPS[id]();
-    setSetup(next);
-    return next.dispose;
-  }, [id]);
-  return setup && <App {...props} setup={setup} />;
+  return <Sandbox create={SETUPS[props.id]}>{(setup) => <App {...props} setup={setup} />}</Sandbox>;
 }
 
 function App({ id, recorder, portal, setup }: Props & { setup: Setup }): ReactNode {
   const { config, play } = setup;
-  const [queryClient] = useState(() => new QueryClient());
   const root = useRef<HTMLDivElement>(null);
+  const dialog = useConnectDialog();
   useEffect(() => {
     const app = root.current;
     if (!app) return undefined;
@@ -50,31 +42,15 @@ function App({ id, recorder, portal, setup }: Props & { setup: Setup }): ReactNo
     };
   }, [config, play, recorder]);
   return (
-    <WagmiProvider config={config} reconnectOnMount={false}>
-      <QueryClientProvider client={queryClient}>
-        <div ref={root} className="lab-app">
-          <header>
-            <strong>Your app</strong>
-            <ConnectButton showBalance portalContainer={portal} />
-          </header>
-          <WalletPanels />
-          <NetworkSwitcher chainId={mainnet.id} />
-          {id === "capabilities" && <Abilities />}
-        </div>
-      </QueryClientProvider>
-    </WagmiProvider>
-  );
-}
-
-/** The dialog and the account of the kit, laid out in the page, where a visitor sees every step. */
-function WalletPanels(): ReactNode {
-  const dialog = useConnectDialog();
-  return (
-    <>
-      <ConnectPanel dialog={dialog} />
-      {/* The other panel first says that it worked. */}
-      {!dialog.isOpen && <AccountPanel showBalance />}
-    </>
+    <div ref={root} className="lab-app">
+      <header>
+        <strong>Your app</strong>
+        <ConnectButton showBalance portalContainer={portal} />
+      </header>
+      <WalletPanels dialog={dialog} showBalance />
+      <NetworkSwitcher chainId={mainnet.id} />
+      {id === "capabilities" && <Abilities />}
+    </div>
   );
 }
 

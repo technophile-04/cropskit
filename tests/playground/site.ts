@@ -16,13 +16,15 @@ export type Extension = Parameters<typeof installExtension>[0];
 type Visit = {
   onFinished: (cleanUp: () => Promise<void>) => void;
   extensions?: readonly Extension[];
+  /** What to set up before the page loads. */
+  prepare?: (context: BrowserContext) => Promise<void>;
   options?: Parameters<Browser["newContext"]>[0];
 };
 
 /** A page of the site for a new visitor. An error, or a request to anywhere else, fails the test. */
 export async function visit(
   path: string,
-  { onFinished, extensions = [], options }: Visit,
+  { onFinished, extensions = [], prepare, options }: Visit,
 ): Promise<{ page: Page; context: BrowserContext; asked: string[] }> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
   context.setDefaultTimeout(10_000);
@@ -42,6 +44,7 @@ export async function visit(
     },
   );
   for (const extension of extensions) await context.addInitScript(installExtension, extension);
+  await prepare?.(context);
   const page = await context.newPage();
   page.on("pageerror", (error) => complaints.push(error.message));
   await page.goto(url + path);

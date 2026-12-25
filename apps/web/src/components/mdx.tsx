@@ -5,12 +5,14 @@ import type { MDXComponents } from "mdx/types";
 import { Aside } from "./aside";
 import { Benchmarks } from "./benchmarks";
 import { Code } from "./code";
+import { ExamplePreview } from "./example-preview";
 import { TypePopup } from "./type-popup";
 
 export const mdxComponents = {
   ...defaultMdxComponents,
   Aside,
   Benchmarks,
+  ExamplePreview,
   Popup,
   PopupContent: TypePopup,
   PopupTrigger,

@@ -5,7 +5,7 @@ import { lazy, type ReactNode, Suspense, useRef, useState, useSyncExternalStore 
 import { Glyph } from "@/components/brand/glyph";
 import { Choice } from "@/components/choice";
 import { FIRST_LOOK, variablesOf } from "@/components/playground/themes";
-import { usePageScheme } from "@/components/playground/use-page-scheme";
+import { usePageScheme } from "@/lib/sandbox/use-page-scheme";
 import { createRecorder, type Moment } from "./recorder";
 import { type Check, type Scenario, type ScenarioId, SCENARIOS } from "./scenarios";
 

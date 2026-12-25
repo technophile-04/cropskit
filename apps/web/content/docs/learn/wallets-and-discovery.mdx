@@ -42,6 +42,8 @@ Flag sniffing breaks whenever a user installs multiple extensions or adopts a wa
 
 [`useWallets`](/docs/reference/react#useWallets) returns the live, deduplicated list ready to render:
 
+<ExamplePreview demo="discovery" title="A late extension in the list">
+
 ```tsx
 import { useWallets } from "@cropskit/react";
 
@@ -57,6 +59,8 @@ export function Picker() {
   );
 }
 ```
+
+</ExamplePreview>
 
 The list updates automatically when an extension announces itself after initial mount. An empty array means the current browser exposes no announced or configured Wallets.
 

@@ -18,8 +18,8 @@ function pairingCode(): string {
   return `cropskit-demo:${random(32).slice(2)}@2?relay=this-page&symKey=${random(32).slice(2)}&expiryTimestamp=${expiry}`;
 }
 
-/** A phone inside this page. */
-function demoPhone() {
+/** A phone inside this page, as a wallet that pairs. */
+export function demoPhone() {
   const phone = mockWallet({ accounts: [PHONE_ACCOUNT] });
   let approve: (() => void) | undefined;
   const transport: PairingTransport = {
@@ -37,12 +37,21 @@ function demoPhone() {
     restore: async () => phone.provider,
     disconnect: async () => phone.emitAccountsChanged([]),
   };
-  return { transport, scan: () => approve?.() };
+  const connector = pairingConnector({
+    transport,
+    name: "Phone QR (demo)",
+    icon: icon("#15151d", "M11 6h10v20H11zm4 17h2"),
+  });
+  return {
+    connector,
+    /** Points the camera of the phone at the code that is showing. */
+    scan: () => approve?.(),
+  };
 }
 
 /** Sandbox wallets that say what they are. None of them borrows the name of a real one. */
 export function demoWallets() {
-  const { transport, scan } = demoPhone();
+  const phone = demoPhone();
   const dev = mockWallet({
     id: "dev",
     name: "Dev Wallet",
@@ -57,15 +66,9 @@ export function demoWallets() {
     accounts: [LOCAL_ACCOUNT],
     connectDelayMs: 1_100,
   });
-  const phone = pairingConnector({
-    transport,
-    name: "Phone QR (demo)",
-    icon: icon("#15151d", "M11 6h10v20H11zm4 17h2"),
-  });
   return {
-    connectors: [dev, browser, wallet(phone, { group: "mobile" })],
-    /** Points the camera of the phone at the code that is showing. */
-    scan,
+    connectors: [dev, browser, wallet(phone.connector, { group: "mobile" })],
+    scan: phone.scan,
     /** The user approves this page in the Dev Wallet before it asks. */
     approve: () => dev.emitAccountsChanged([VITALIK]),
   };

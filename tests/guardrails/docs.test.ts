@@ -189,6 +189,36 @@ describe("examples", () => {
   });
 });
 
+const include = (path: string): string => `${LEARN}\n<include lang="tsx">${path}</include>\n`;
+
+describe("an example that is a file of the site", () => {
+  const FILE = "apps/web/src/components/docs-demos/greeting.tsx";
+  const files = (code: string): Record<string, string> => ({
+    [page("learn/greeting")]: include("../../../src/components/docs-demos/greeting.tsx"),
+    [FILE]: code,
+  });
+
+  test("passes when its code does", () => {
+    const code = 'import { greet } from "@acme/kit";\n\nexport const text = greet("Ada");\n';
+    expect(run(site(files(code)))).toMatchObject({ status: 0 });
+  });
+
+  test("is checked like any other, and reported where it is", () => {
+    const code = 'import { greet } from "@acme/kit";\n\nexport const text = greet(7);\n';
+    const { status, output } = run(site(files(code)));
+    expect(output).toContain(`${FILE}:3 TS2345`);
+    expect(status).toBe(1);
+  });
+
+  test("has to exist", () => {
+    const { status, output } = run(site({ [page("learn/greeting")]: include("./gone.tsx") }));
+    expect(output).toContain(
+      `${page("learn/greeting")}:16 includes ./gone.tsx, which does not exist`,
+    );
+    expect(status).toBe(1);
+  });
+});
+
 describe("coverage", () => {
   test.each<[string, Record<string, string>, string]>([
     [

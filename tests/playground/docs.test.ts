@@ -203,7 +203,7 @@ describe.concurrent("a long signature", () => {
     const block = blockWith(page, "type WalletState =");
     const visibleLines = async () =>
       (await block.locator(".line:visible").allTextContents()).map((line) => line.trimEnd());
-    expect(await visibleLines()).toEqual(["type WalletState ="]);
+    await expect.poll(visibleLines).toEqual(["type WalletState ="]);
 
     const toggle = page.getByRole("button", { name: "Show full type" }).first();
     expect(await toggle.getAttribute("aria-expanded")).toBe("false");

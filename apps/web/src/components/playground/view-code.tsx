@@ -1,5 +1,6 @@
 import { lazy, type ReactNode, Suspense, useId, useState } from "react";
-import type { Look, Scheme } from "./themes";
+import type { Scheme } from "@/lib/sandbox/themes";
+import type { Look } from "./themes";
 
 const CodePanel = lazy(() => import("./code-panel"));
 

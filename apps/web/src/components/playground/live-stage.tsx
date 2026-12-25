@@ -4,16 +4,14 @@ import "./styles/win95.css";
 import { useWallet } from "@cropskit/react";
 import { ConnectButton } from "@cropskit/ui";
 import { base as baseWallet, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { type ComponentProps, type ReactNode, type RefObject, useState } from "react";
-import { createPortal } from "react-dom";
-import { WagmiProvider } from "wagmi";
+import type { ComponentProps, ReactNode, RefObject } from "react";
+import { Sandbox } from "@/lib/sandbox/sandbox";
+import { KIT_CODE, ScanButton } from "@/lib/sandbox/scan-button";
 import type { Surface } from "./on-stage";
 import { Preview } from "./preview";
 import { type AppId, SETUPS } from "./setups";
 import type { StateId } from "./state-ids";
 import { CommandButton } from "./styles/command";
-import { useSlot } from "./use-slot";
 
 const PHONE_WALLETS = [metaMask, rainbow, rabby, baseWallet];
 
@@ -38,40 +36,45 @@ type Props = {
 /** An app that is all wallet. Give it another `key` for each `app`: a config cannot change its wallets. */
 export default function LiveStage(props: Props): ReactNode {
   const { app, isHeadless, stage, portal, found, open, request } = props;
-  const [{ config, queryClient, scan, approve }] = useState(SETUPS[app]);
   return (
-    <WagmiProvider config={config} reconnectOnMount={false}>
-      <QueryClientProvider client={queryClient}>
-        <div className="pg-scene">
-          {isHeadless ? (
-            <CommandButton />
-          ) : (
-            <ConnectButton
-              showBalance
-              resolveEns
-              mobileWallets={app === "yours" ? PHONE_WALLETS : undefined}
-              portalContainer={portal}
-            />
+    <Sandbox create={SETUPS[app]}>
+      {({ scan, approve }) => (
+        <>
+          <div className="pg-scene">
+            {isHeadless ? (
+              <CommandButton />
+            ) : (
+              <ConnectButton
+                showBalance
+                resolveEns
+                mobileWallets={app === "yours" ? PHONE_WALLETS : undefined}
+                portalContainer={portal}
+              />
+            )}
+            {/* It disconnects whoever is in its way, which must never be a wallet of the visitor. */}
+            {request && app !== "yours" ? (
+              <Preview
+                key={request.count}
+                id={request.id}
+                isHeadless={isHeadless}
+                stage={stage}
+                // Nobody presses a button to see it wait.
+                delayedMs={app === "locked" ? 1_500 : undefined}
+                approve={approve}
+                onClose={props.onClose}
+              />
+            ) : (
+              <Cue isHeadless={isHeadless} found={found} open={open} />
+            )}
+          </div>
+          {scan && (
+            <ScanButton stage={stage} selector={`${KIT_CODE}, .command-code`} onScan={scan}>
+              Simulate scan
+            </ScanButton>
           )}
-          {/* It disconnects whoever is in its way, which must never be a wallet of the visitor. */}
-          {request && app !== "yours" ? (
-            <Preview
-              key={request.count}
-              id={request.id}
-              isHeadless={isHeadless}
-              stage={stage}
-              // Nobody presses a button to see it wait.
-              delayedMs={app === "locked" ? 1_500 : undefined}
-              approve={approve}
-              onClose={props.onClose}
-            />
-          ) : (
-            <Cue isHeadless={isHeadless} found={found} open={open} />
-          )}
-        </div>
-        {scan && <ScanButton stage={stage} onScan={scan} />}
-      </QueryClientProvider>
-    </WagmiProvider>
+        </>
+      )}
+    </Sandbox>
   );
 }
 
@@ -98,25 +101,5 @@ function Cue({ isHeadless, found, open }: CueProps): ReactNode {
       </svg>
       {(isHeadless ? HEADLESS_CUES : CUES)[surface]}
     </p>
-  );
-}
-
-/** Below a pairing code. */
-const EXITS =
-  ':is([data-slot="connect-modal"], [data-slot="connect-panel"])[data-view="qr"] [data-slot="exits"], .command-code';
-
-type ScanButtonProps = { stage: Props["stage"]; onScan: () => void };
-
-/** Stands in for a phone, next to any code that the sandbox shows. */
-function ScanButton({ stage, onScan }: ScanButtonProps): ReactNode {
-  const exits = useSlot(stage, EXITS);
-  return (
-    exits &&
-    createPortal(
-      <button type="button" data-slot="demo-scan" data-primary="" onClick={onScan}>
-        Simulate scan
-      </button>,
-      exits,
-    )
   );
 }

@@ -1,17 +1,7 @@
-import {
-  delayedDiscoveryWallet,
-  eip5792Wallet,
-  hungAuthorizedWallet,
-  lockedWallet,
-  mockWallet,
-  rejectingWallet,
-  wrongChainWallet,
-} from "@cropskit/testing";
-import type { EIP1193Provider } from "viem";
-import { type Config, type CreateConnectorFn, createConfig, createStorage } from "wagmi";
-import { base, mainnet } from "wagmi/chains";
-import { demoChain } from "@/components/playground/demo-chain";
-import { icon } from "@/components/playground/demo-wallets";
+import { eip5792Wallet, mockWallet } from "@cropskit/testing";
+import { sandboxConfig } from "@/lib/sandbox/config";
+import { HOSTILE_APPS } from "@/lib/sandbox/hostile-apps";
+import type { SandboxApp } from "@/lib/sandbox/sandbox";
 import type { ScenarioId } from "./scenarios";
 
 /** The hands of the run. Each step waits until the page has what it needs. */
@@ -21,11 +11,9 @@ export type Pilot = {
   sleep: (ms: number) => Promise<void>;
 };
 
-export type Setup = {
-  config: Config;
+export type Setup = SandboxApp & {
   /** What a user would do. */
   play: (pilot: Pilot) => Promise<void>;
-  dispose?: () => void;
 };
 
 const PANEL = '[data-slot="connect-panel"]';
@@ -38,50 +26,6 @@ export const STILL_WAITING = "Still waiting?";
 /** Time for a visitor to read a screen before the next click. */
 const READ_MS = 900;
 
-type AppOptions = {
-  connectors?: CreateConnectorFn[];
-  /** The wallet that this browser used last, before the page loaded. */
-  recent?: string;
-  discovers?: boolean;
-};
-
-/** A fresh app with a storage of its own, so that no run learns from the one before. */
-function appWith({ connectors = [], recent, discovers = false }: AppOptions): Config {
-  const items = new Map<string, string>();
-  const storage = createStorage({
-    storage: {
-      getItem: (key) => items.get(key) ?? null,
-      setItem: (key, value) => void items.set(key, value),
-      removeItem: (key) => void items.delete(key),
-    },
-  });
-  if (recent !== undefined) void storage.setItem("recentConnectorId", recent);
-  const chain = demoChain();
-  return createConfig({
-    chains: [mainnet, base],
-    connectors,
-    transports: { [mainnet.id]: chain, [base.id]: chain },
-    batch: { multicall: false },
-    multiInjectedProviderDiscovery: discovers,
-    ssr: true,
-    storage,
-  });
-}
-
-/**
- * Keeps the visitor's own extensions out of a run: nothing on the page hears of any wallet but
- * `known`. Call it before `createConfig`, which asks around at once.
- */
-function hearOnly(known: EIP1193Provider): () => void {
-  const onAnnounce = (event: Event): void => {
-    const provider: unknown = event instanceof CustomEvent ? event.detail?.provider : undefined;
-    if (provider !== known) event.stopImmediatePropagation();
-  };
-  window.addEventListener("eip6963:announceProvider", onAnnounce, { capture: true });
-  return () =>
-    window.removeEventListener("eip6963:announceProvider", onAnnounce, { capture: true });
-}
-
 /** Picks the only wallet, once a visitor could have read the list. */
 async function choose({ see, sleep, click }: Pilot): Promise<void> {
   await see(WALLET);
@@ -90,12 +34,9 @@ async function choose({ see, sleep, click }: Pilot): Promise<void> {
 }
 
 export const SETUPS: Record<ScenarioId, () => Setup> = {
-  hung: () => ({
-    config: appWith({ connectors: [hungAuthorizedWallet()], recent: "hung" }),
-    play: choose,
-  }),
+  hung: () => ({ ...HOSTILE_APPS.hung(), play: choose }),
   locked: () => ({
-    config: appWith({ connectors: [lockedWallet()] }),
+    ...HOSTILE_APPS.locked(),
     async play(pilot) {
       const { click, see, sleep } = pilot;
       await choose(pilot);
@@ -105,7 +46,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
     },
   }),
   rejecting: () => ({
-    config: appWith({ connectors: [rejectingWallet({ connectDelayMs: READ_MS })] }),
+    ...HOSTILE_APPS.rejecting(),
     async play(pilot) {
       const { click, see, sleep } = pilot;
       await choose(pilot);
@@ -116,14 +57,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
     },
   }),
   wrongChain: () => ({
-    config: appWith({
-      connectors: [
-        wrongChainWallet({
-          connectDelayMs: READ_MS,
-          onSwitchChain: () => new Promise((resolve) => setTimeout(resolve, READ_MS)),
-        }),
-      ],
-    }),
+    ...HOSTILE_APPS.wrongChain(),
     async play(pilot) {
       const { click, sleep, see } = pilot;
       await choose(pilot);
@@ -133,31 +67,16 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
       await see('[data-slot="connect-button"][data-state="connected"]');
     },
   }),
-  delayed() {
-    const late = delayedDiscoveryWallet({
-      announceAfterMs: 1_500,
-      connectDelayMs: READ_MS,
-      icon: icon("#3d33b8", "M16 6a10 10 0 1 0 .1 0M16 10v6l4 3"),
-    });
-    const stopFilter = hearOnly(late.provider);
-    return {
-      config: appWith({ discovers: true }),
-      play: choose,
-      dispose() {
-        late.uninstall();
-        stopFilter();
-      },
-    };
-  },
+  delayed: () => ({ ...HOSTILE_APPS.delayed(), play: choose }),
   capabilities: () => ({
-    config: appWith({ connectors: [eip5792Wallet({ connectDelayMs: READ_MS })] }),
+    config: sandboxConfig({ connectors: [eip5792Wallet({ connectDelayMs: READ_MS })] }),
     async play(pilot) {
       await choose(pilot);
       await pilot.see("[data-abilities]");
     },
   }),
   ghost: () => ({
-    config: appWith({
+    config: sandboxConfig({
       connectors: ["First", "Second", "Third"].map((name) =>
         mockWallet({ id: name, name: `${name} Wallet`, isAuthorized: true }),
       ),

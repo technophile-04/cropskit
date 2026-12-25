@@ -2,25 +2,16 @@ import "./playground.css";
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react";
 import { Choice } from "@/components/choice";
+import { ACCENTS, CORNERS, type Scheme, SCHEMES } from "@/lib/sandbox/themes";
+import { usePageScheme } from "@/lib/sandbox/use-page-scheme";
+import { useStage } from "@/lib/sandbox/use-slot";
 import type { StageRequest } from "./live-stage";
 import { stateOn, type Surface, surfaceOn } from "./on-stage";
 import type { Source } from "./setups";
 import { isEdgeCase, type StateId } from "./state-ids";
 import { States } from "./states";
-import {
-  ACCENTS,
-  CORNERS,
-  FIRST_LOOK,
-  isFixed,
-  type Look,
-  lookOf,
-  type Scheme,
-  STYLES,
-  variablesOf,
-} from "./themes";
+import { FIRST_LOOK, isFixed, type Look, lookOf, STYLES, variablesOf } from "./themes";
 import { useHasInstalledWallet } from "./use-installed-wallets";
-import { usePageScheme } from "./use-page-scheme";
-import { useStage } from "./use-slot";
 import { ViewCode } from "./view-code";
 
 const LiveStage = lazy(() => import("./live-stage"));
@@ -28,10 +19,6 @@ const LiveStage = lazy(() => import("./live-stage"));
 const SOURCES: Record<Source, { name: string }> = {
   yours: { name: "Your wallet" },
   sandbox: { name: "Sandbox" },
-};
-const SCHEMES: Record<Scheme, { name: string }> = {
-  light: { name: "Light" },
-  dark: { name: "Dark" },
 };
 
 export function Playground(): ReactNode {

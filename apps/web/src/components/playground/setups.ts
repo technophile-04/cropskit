@@ -1,10 +1,10 @@
-import { lockedWallet, rejectingWallet, wrongChainWallet } from "@cropskit/testing";
+import { wrongChainWallet } from "@cropskit/testing";
 import { walletConnectWallet } from "@cropskit/walletconnect";
-import { QueryClient } from "@tanstack/react-query";
-import { type Config, type CreateConnectorFn, createConfig, createStorage, http } from "wagmi";
+import { type Config, createConfig, createStorage, http } from "wagmi";
 import { base, mainnet, sepolia } from "wagmi/chains";
-import { demoChain } from "./demo-chain";
-import { demoWallets } from "./demo-wallets";
+import { sandboxConfig } from "@/lib/sandbox/config";
+import { demoWallets } from "@/lib/sandbox/demo-wallets";
+import { answerLater, HOSTILE_APPS } from "@/lib/sandbox/hostile-apps";
 import type { EdgeCaseId } from "./state-ids";
 
 /** Which wallets the stage offers: the visitor's own, or ones that live in this page. */
@@ -18,7 +18,6 @@ const RELAY_PROJECT_ID = "3a8170812b534d0ff9d794f19a901d64";
 
 export type Setup = {
   config: Config;
-  queryClient: QueryClient;
   /** Stands in for a phone that scans the pairing code on show. */
   scan?: () => void;
   /** The user of the first wallet approves this page before anyone asks. */
@@ -28,34 +27,8 @@ export type Setup = {
 /** Each app has wallets of its own. */
 export type AppId = Source | EdgeCaseId;
 
-/** An app of its own inside this page, which never asks a network for anything. */
-function sandboxWith(connectors: CreateConnectorFn[], memory = new Map<string, string>()): Setup {
-  const chain = demoChain();
-  const config = createConfig({
-    chains: [mainnet, base, sepolia],
-    connectors,
-    transports: { [mainnet.id]: chain, [base.id]: chain, [sepolia.id]: chain },
-    // It answers plain requests, not a multicall.
-    batch: { multicall: false },
-    // The visitor's extensions stay out of it.
-    multiInjectedProviderDiscovery: false,
-    ssr: true,
-    storage: createStorage({
-      storage: {
-        getItem: (key) => memory.get(key) ?? null,
-        setItem: (key, value) => void memory.set(key, value),
-        removeItem: (key) => void memory.delete(key),
-      },
-    }),
-  });
-  return { config, queryClient: new QueryClient() };
-}
-
 /** The browser of the sandbox: its wallets, and what the app has stored there. */
 const sandbox = { ...demoWallets(), memory: new Map<string, string>() };
-
-/** Long enough to see that the wallet was asked. */
-const ANSWER_MS = 900;
 
 export const SETUPS: Record<AppId, () => Setup> = {
   yours() {
@@ -67,20 +40,18 @@ export const SETUPS: Record<AppId, () => Setup> = {
       ssr: true,
       storage: createStorage({ key: "cropskit-playground", storage: localStorage }),
     });
-    return { config, queryClient: new QueryClient() };
+    return { config };
   },
   // A new app each time, which finds the wallet that the last one used, as after a reload.
   sandbox() {
     const { connectors, memory, scan, approve } = sandbox;
-    return { ...sandboxWith(connectors, memory), scan, approve };
+    return { config: sandboxConfig({ connectors, memory }), scan, approve };
   },
-  locked: () => sandboxWith([lockedWallet()]),
-  declined: () => sandboxWith([rejectingWallet({ connectDelayMs: ANSWER_MS })]),
-  "wrong-network": () =>
-    sandboxWith([
-      wrongChainWallet({
-        isAuthorized: true,
-        onSwitchChain: () => new Promise((resolve) => setTimeout(resolve, ANSWER_MS)),
-      }),
-    ]),
+  locked: HOSTILE_APPS.locked,
+  declined: HOSTILE_APPS.rejecting,
+  "wrong-network": () => ({
+    config: sandboxConfig({
+      connectors: [wrongChainWallet({ isAuthorized: true, onSwitchChain: answerLater })],
+    }),
+  }),
 };
