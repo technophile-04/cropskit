@@ -1,7 +1,7 @@
 "use client";
 
 export * from "./config.ts";
-export { linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
+export type { MobileLink, MobileWallet } from "./mobile-links.ts";
 export {
   type ConnectDialog,
   type ConnectDialogOptions,
