@@ -8,7 +8,7 @@ import { type Config, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 import type { Recorder, Sight } from "./recorder";
 import type { ScenarioId } from "./scenarios";
-import { type Pilot, SETUPS, STILL_WAITING } from "./setups";
+import { type Pilot, type Setup, SETUPS, STILL_WAITING } from "./setups";
 
 type Props = {
   id: ScenarioId;
@@ -18,8 +18,21 @@ type Props = {
 };
 
 /** One app with one Hostile Wallet, which plays itself. Give it another `key` for each run. */
-export default function LabRun({ id, recorder, portal }: Props): ReactNode {
-  const [{ config, play, dispose }] = useState(SETUPS[id]);
+export default function LabRun(props: Props): ReactNode {
+  const { id } = props;
+  const [setup, setSetup] = useState<Setup>();
+  // Not while rendering: React may start a render over, and a wallet that nobody disposes of stays on
+  // the page, where it keeps the next one from being heard.
+  useEffect(() => {
+    const next = SETUPS[id]();
+    setSetup(next);
+    return next.dispose;
+  }, [id]);
+  return setup && <App {...props} setup={setup} />;
+}
+
+function App({ id, recorder, portal, setup }: Props & { setup: Setup }): ReactNode {
+  const { config, play } = setup;
   const [queryClient] = useState(() => new QueryClient());
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -34,9 +47,8 @@ export default function LabRun({ id, recorder, portal }: Props): ReactNode {
     return () => {
       run.abort();
       stopWatching();
-      dispose?.();
     };
-  }, [config, play, dispose, recorder]);
+  }, [config, play, recorder]);
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
