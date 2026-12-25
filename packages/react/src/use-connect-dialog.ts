@@ -314,6 +314,7 @@ export function useConnectDialog({
     browse: () => open(false),
     choose(connector) {
       setWantsOpen(true);
+      setConnected(undefined);
       setPath(CHOOSING);
       connect(connector);
     },

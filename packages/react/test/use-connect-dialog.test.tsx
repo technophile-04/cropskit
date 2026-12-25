@@ -181,6 +181,18 @@ describe("choosing a wallet", () => {
     expect(app.dialog().isOpen).toBe(false);
   });
 
+  test("shows the next wallet at once to a user who swaps right away", async () => {
+    const app = await start([mockWallet(), lockedWallet()]);
+    app.open();
+    app.choose("mock");
+    await wait();
+    expect(app.view()).toMatchObject({ name: "connected" });
+    app.act((dialog) => dialog.disconnect());
+    await wait();
+    app.choose("locked");
+    expect(app.view()).toMatchObject({ name: "pending", connector: { id: "locked" } });
+  });
+
   test("steps aside while a wallet shows its own UI, and never comes back once connected", async () => {
     const app = await start([vendor()]);
     app.open();
