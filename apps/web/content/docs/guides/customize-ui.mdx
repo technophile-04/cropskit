@@ -60,6 +60,8 @@ See [Data attributes](/docs/reference/ui/styles#attributes) for the contract of 
 
 Define CSS tokens on a container element to theme a specific region. Because dialogs and popovers portal into `<body>` by default, pass `portalContainer` so portaled surfaces inherit the scoped tokens:
 
+<ExamplePreview demo="customizer" title="One section with its own tokens">
+
 ```tsx
 import { ConnectButton } from "@cropskit/ui";
 import { useRef } from "react";
@@ -73,6 +75,8 @@ export function Checkout() {
   );
 }
 ```
+
+</ExamplePreview>
 
 ## Replace or own the markup [#markup]
 

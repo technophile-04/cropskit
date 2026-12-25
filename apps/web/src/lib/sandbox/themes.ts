@@ -61,10 +61,20 @@ export function themeOf(accent: AccentId, corners: CornersId, scheme: Scheme): V
   };
 }
 
+/** The same for an app that is light or dark, whichever the page or its visitor prefers. */
+export function themeOfBoth(accent: AccentId, corners: CornersId): Variables {
+  const { light, dark } = ACCENTS[accent];
+  return {
+    "--cropskit-primary": `light-dark(${light.primary}, ${dark.primary})`,
+    "--cropskit-primary-foreground": `light-dark(${light.foreground}, ${dark.foreground})`,
+    "--cropskit-radius": CORNERS[corners].radius,
+  };
+}
+
 /** What to paste into a stylesheet to get the same. */
-export function cssOf(variables: Variables, scheme: Scheme): string {
+export function cssOf(variables: Variables, selector: string): string {
   const lines = Object.entries(variables).map(([name, value]) => `  ${name}: ${value};`);
-  return [scheme === "dark" ? ".dark {" : ":root {", ...lines, "}"].join("\n");
+  return [`${selector} {`, ...lines, "}"].join("\n");
 }
 
 /** Lets React set custom properties, which its types leave out. */

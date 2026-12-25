@@ -55,6 +55,8 @@ export const config = createConfig({
 
 Query elements using stable [data attributes](/docs/reference/ui/styles#attributes) rather than copy text so specs survive UI copy updates:
 
+<ExamplePreview demo="dom-inspector" title="What a spec can select">
+
 ```ts title="tests/wallet.spec.ts"
 import { expect, type Page, test } from "@playwright/test";
 
@@ -91,6 +93,8 @@ test("notices a wallet on another network", async ({ page }) => {
   await expect(page.locator(button)).toHaveAttribute("data-state", "unsupported-chain");
 });
 ```
+
+</ExamplePreview>
 
 ## Run locally against Anvil [#run]
 

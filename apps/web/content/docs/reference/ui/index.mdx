@@ -26,11 +26,15 @@ function ConnectButton(props: ConnectButtonProps): ReactNode;
 
 All-in-one trigger that opens the connect dialog while disconnected and switches to the account popover once connected.
 
+<ExamplePreview demo="connect-button" title="ConnectButton, connected">
+
 ```tsx
 import { ConnectButton } from "@cropskit/ui";
 
 export const Header = () => <ConnectButton resolveEns showBalance />;
 ```
+
+</ExamplePreview>
 
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
@@ -108,6 +112,8 @@ function ConnectPanel(props: ConnectPanelProps): ReactNode;
 
 The views of `ConnectModal` in the flow of the page, for a `/login` route or an onboarding step. It has no backdrop, focus trap, or scroll lock, and leaves focus alone until the visitor uses it. Renders `null` while a Wallet is connected.
 
+<ExamplePreview demo="panels" title="ConnectPanel and AccountPanel">
+
 ```tsx
 import { useConnectDialog } from "@cropskit/react";
 import { AccountPanel, ConnectPanel } from "@cropskit/ui";
@@ -122,6 +128,8 @@ export function LoginPage() {
   );
 }
 ```
+
+</ExamplePreview>
 
 After a connection, the panel confirms it for 750 ms. Sharing `dialog` lets the account wait for that.
 
@@ -230,6 +238,8 @@ function Blockie(props: { address: string }): ReactNode;
 
 Deterministic address identicon computed locally with zero network requests. Fills its parent container dimensions.
 
+<ExamplePreview demo="blockie" title="Blockie">
+
 ```tsx
 import { Blockie } from "@cropskit/ui";
 
@@ -239,6 +249,8 @@ export const Avatar = ({ address }: { address: string }) => (
   </span>
 );
 ```
+
+</ExamplePreview>
 
 Concept: [Prebuilt UI components](/docs/learn/connection-flow#components).
 
@@ -252,12 +264,16 @@ function NetworkSwitcher(props: NetworkSwitcherProps): ReactNode;
 
 Inline chain switcher and mismatch notice. Place alongside forms or transaction controls rather than blocking page content.
 
+<ExamplePreview demo="network-switcher" title="NetworkSwitcher">
+
 ```tsx
 import { NetworkSwitcher } from "@cropskit/ui";
 import { base } from "wagmi/chains";
 
 export const BaseOnly = () => <NetworkSwitcher chainId={base.id} />;
 ```
+
+</ExamplePreview>
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 
