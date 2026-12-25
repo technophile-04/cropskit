@@ -64,7 +64,7 @@ describe.concurrent("the playground of the homepage", () => {
     const button = page.locator('[data-slot="connect-button"]');
     await button.click();
     await page.getByRole("button", { name: "Dev Wallet" }).click();
-    await button.getByText("vitalik.eth").waitFor();
+    await button.getByText("atg.eth").waitFor();
     const cue = page.getByText("Click to inspect Account, Receive QR & Switch Network");
     await cue.waitFor();
 
@@ -108,21 +108,21 @@ describe.concurrent("the playground of the homepage", () => {
 
     await pill(page, "Connect").click();
     await panel.getByRole("button", { name: "Dev Wallet" }).click();
-    await page.locator('[data-slot="account-panel"]').getByText("vitalik.eth").waitFor();
-    await button.getByText("vitalik.eth").waitFor();
+    await page.locator('[data-slot="account-panel"]').getByText("atg.eth").waitFor();
+    await button.getByText("atg.eth").waitFor();
     expect(await pressed(page)).toEqual(["Account"]);
 
     // The pressed one puts the panel away, and nothing else.
     await pill(page, "Account").click();
     await page.locator('[data-slot="account-panel"]').waitFor({ state: "detached" });
     expect(await pressed(page)).toEqual([]);
-    await button.getByText("vitalik.eth").waitFor();
+    await button.getByText("atg.eth").waitFor();
 
     // An edge case is an app of its own, and leaves this one as it was.
     await pill(page, "Declined").click();
     await panel.getByRole("button", { name: "Try again" }).waitFor();
     await pill(page, "Declined").click();
-    await button.getByText("vitalik.eth").waitFor();
+    await button.getByText("atg.eth").waitFor();
 
     await pill(page, "Connect").click();
     await panel.getByRole("button", { name: "Dev Wallet" }).waitFor();
@@ -196,7 +196,7 @@ describe.concurrent("the playground of the homepage", () => {
     await page.locator('[data-slot="connect-button"]').waitFor();
     await pill(page, "Account").click();
     const account = page.locator('[data-slot="account-panel"]');
-    await account.getByText("vitalik.eth").waitFor();
+    await account.getByText("atg.eth").waitFor();
     // Their extension did not hear of it.
     expect(await page.evaluate(() => window.fakeExtension?.prompts)).toEqual([]);
     expect(await isChosen(page, "Sandbox")).toBe(true);
@@ -296,7 +296,7 @@ describe.concurrent("the Command style", () => {
     expect(await palette.getByRole("option").allTextContents()).toEqual(["Dev Wallet"]);
     await page.keyboard.press("Enter");
     const trigger = page.locator(".command-trigger");
-    await trigger.getByText("vitalik.eth").waitFor();
+    await trigger.getByText("atg.eth").waitFor();
     await palette.waitFor({ state: "detached" });
     // The search of the site listens to the same keys, and would be next to it.
     expect(await page.locator('[role="dialog"], dialog').count()).toBe(0);

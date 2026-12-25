@@ -2,7 +2,7 @@ import { wallet } from "@cropskit/core/config";
 import { pairingConnector, type PairingTransport } from "@cropskit/core/pairing";
 import { mockWallet } from "@cropskit/testing";
 import { type Hex, toHex } from "viem";
-import { LOCAL_ACCOUNT, PHONE_ACCOUNT, VITALIK } from "./demo-chain";
+import { ATG, LOCAL_ACCOUNT, PHONE_ACCOUNT } from "./demo-chain";
 
 const random = (bytes: number): Hex => toHex(crypto.getRandomValues(new Uint8Array(bytes)));
 
@@ -63,7 +63,7 @@ export function demoWallets() {
     id: "dev",
     name: "Dev Wallet",
     icon: icon("#3d33b8", "m9 11 5 5-5 5m8 0h7"),
-    accounts: [VITALIK],
+    accounts: [ATG],
     connectDelayMs: 1_100,
   });
   const browser = mockWallet({
@@ -75,6 +75,6 @@ export function demoWallets() {
     connectors: [dev, browser, wallet(phone.connector, { group: "mobile" })],
     scan: phone.scan,
     /** The user approves this page in the Dev Wallet before it asks. */
-    approve: () => dev.emitAccountsChanged([VITALIK]),
+    approve: () => dev.emitAccountsChanged([ATG]),
   };
 }

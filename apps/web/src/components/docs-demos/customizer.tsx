@@ -5,7 +5,7 @@ import { Choice } from "@/components/choice";
 import { DemoStage, Readout } from "@/components/demo-stage";
 import { Toggle } from "@/components/toggle";
 import { browserApp, returningApp } from "@/lib/sandbox/demo-app";
-import { VITALIK } from "@/lib/sandbox/demo-chain";
+import { ATG } from "@/lib/sandbox/demo-chain";
 import { Sandbox } from "@/lib/sandbox/sandbox";
 import {
   type AccentId,
@@ -19,7 +19,7 @@ import {
 } from "@/lib/sandbox/themes";
 import { usePageScheme } from "@/lib/sandbox/use-page-scheme";
 
-const connectedApp = () => returningApp({ accounts: [VITALIK] });
+const connectedApp = () => returningApp({ accounts: [ATG] });
 
 /** The `Checkout` section of the page, with tokens to choose. */
 export default function Customizer(): ReactNode {
