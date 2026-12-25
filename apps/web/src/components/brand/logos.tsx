@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
  * `simple-icons` (CC0), Safe and Base from `@web3icons/core` (MIT), Dynamic from its SDK (MIT), and
  * Privy and Para from their own websites. Each is a trademark of its owner.
  */
-const LOGOS = {
+export const LOGOS = {
   nextjs: {
     name: "Next.js",
     viewBox: "0 0 24 24",
