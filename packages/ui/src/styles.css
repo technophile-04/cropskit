@@ -18,7 +18,7 @@
     --_warn: var(--cropskit-warning, light-dark(#855000, #ffce83));
     --_ok: var(--cropskit-success, light-dark(#126749, #73ddb4));
     --_ring: var(--cropskit-ring, var(--ring, var(--_p)));
-    --_r: var(--cropskit-radius, var(--radius, 0px));
+    --_r: var(--cropskit-radius, var(--radius, 8px));
     /* A corner is either cut or round: any radius at all takes the cut away. */
     --_cut: max(0px, var(--cropskit-cut, 8px) - 1000 * var(--_r));
     --_sans: var(

@@ -358,11 +358,11 @@ describe("the account", () => {
         expect(part.isShown).toBe(true);
         expect(part.offCenter).toBeLessThan(0.6);
       }
-      // A square portrait, with the logo on a ground that stands out from the chip around it.
+      // A portrait with soft corners, with the logo on a ground that stands out from the chip around it.
       const [portrait] = slot("portrait").children;
       const [badge] = control.children;
       if (!portrait || !badge) throw new Error("No portrait, or no logo on it");
-      expect(getComputedStyle(portrait).borderRadius).toBe("0px");
+      expect(getComputedStyle(portrait).borderRadius).toBe("14.4px");
       const ground = getComputedStyle(badge);
       const chip = getComputedStyle(control, "::before");
       expect(ground.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");

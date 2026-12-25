@@ -114,6 +114,18 @@
     box-shadow: var(--pressed);
     transform: none;
   }
+  /* A small button on the portrait. What a finger can hit around it stays out of sight. */
+  & [data-slot="network-button"]::before {
+    background: #c0c0c0;
+    box-shadow: var(--raised);
+    transition: none;
+  }
+  & [data-cropskit] [data-slot="network-button"]:active {
+    box-shadow: none;
+  }
+  & [data-slot="network-button"]:active::before {
+    box-shadow: var(--pressed);
+  }
   & [data-slot="connect-button"][data-state="disconnected"] {
     font-weight: 700;
   }
@@ -131,6 +143,5 @@
   & [data-slot="progress"] rect + rect {
     stroke: #000080;
     stroke-linecap: butt;
-    animation-timing-function: steps(12);
   }
 }

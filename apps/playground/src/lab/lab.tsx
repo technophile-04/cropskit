@@ -324,7 +324,7 @@ function MakeItYours({ theme, isJade, onJade, onChange }: MakeItYoursProps): Rea
             value={theme.radius}
             onChange={(event) => onChange({ radius: event.target.value })}
           >
-            {["0px", "4px", "10px", "16px"].map((radius) => (
+            {["0px", "4px", "8px", "16px"].map((radius) => (
               <option key={radius}>{radius}</option>
             ))}
           </select>

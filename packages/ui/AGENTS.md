@@ -53,7 +53,7 @@ Pointing at or focusing `pairing-option` in the open dialog lets its connector g
 These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, `--cropskit-radius`. The others are `--cropskit-` plus `cut`, `background`, `foreground`, `popover`, `popover-foreground`, `muted`, `muted-foreground`, `border`, `ring`, `destructive`, `warning`, `success`, `backdrop`, `shadow`, `font-sans`, `font-mono`, `ease-out`, `ease-in-out`, `ease-drawer`.
 
 - Unset ones fall back to shadcn's (`--primary`, `--radius`, …), then to our defaults. Values are whole CSS colors.
-- Corners are square by default, and the main button of each view has one cut off, `--cropskit-cut` in size. Any radius above 0 makes them all whole.
+- Every corner follows `--cropskit-radius`, 8px by default. At 0px, corners are square and the main button of each view has one cut off, `--cropskit-cut` in size.
 - To theme one part of a page, set them on an ancestor and pass an element inside it as `portalContainer`.
 - Colors follow the system. `dark` or `light` as a class or `data-theme` on an ancestor decides instead, so an app with only a light theme needs `<html class="light">`.
 - Dialogs, popovers and backdrops share `--cropskit-z-index`, 2147483000 by default, so that they cover sticky headers. Lower it on `:root` if something of yours has to stay on top.
@@ -64,7 +64,7 @@ These three change most: `--cropskit-primary`, `--cropskit-primary-foreground`, 
 Select these in tests and CSS. Anything else may change.
 
 - `data-cropskit`: on the root of each component and surface.
-- `data-slot`: the part. Surfaces: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, `network-switcher`. Layout: `header`, `title`, `view`, `label`, `notice`, `exits`, `account-actions`. Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, `disconnect`. Pictures: `wallet-icon`, `avatar`, `portrait`, `pairing-qr`, `progress`.
+- `data-slot`: the part. Surfaces: `connect-button`, `connect-modal`, `connect-panel`, `siwe-modal`, `account-popover`, `account-panel`, `network-switcher`. Layout: `header`, `title`, `view`, `label`, `notice`, `exits`, `account-actions`. Actions: `wallet-option`, `pairing-option`, `mobile-link`, `show-links`, `network-button`, `switch`, `refresh`, `retry`, `sign-in`, `back`, `close`, `disconnect`. Pictures: `wallet-icon`, `avatar`, `portrait`, `pairing-qr`, `progress`.
 - `data-primary`: on the main button of a view.
 - `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialogs, connect panel and switcher. The connect dialog and panel are also `connected` for a moment, before they close by themselves.
 - `data-view`: what a dialog, popover or panel shows. `data-error-code`: why it failed, an `E_*` code.

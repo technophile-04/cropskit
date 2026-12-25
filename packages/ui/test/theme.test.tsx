@@ -120,8 +120,22 @@ function inCorner(name: string, inset: number): Element | null {
 /** Whether a corner of 8 px is cut at 45°. A round one of the same size still has this point. */
 const isCut = (name: string): boolean => !slot(name).contains(inCorner(name, 3));
 
+const SHARP = ":root { --cropskit-radius: 0px }";
+
 describe("the shape", () => {
-  test("is square, and the one thing to do has a corner cut", async () => {
+  test("has soft corners when the app sets none", async () => {
+    render(<ConnectButton />, [mockWallet()]);
+    await expect.element(connectButton).toBeVisible();
+    await settled();
+    expect(styleOf("connect-button").borderRadius).toBe("8px");
+    expect(isCut("connect-button")).toBe(false);
+    await connectButton.click();
+    await settled();
+    expect(styleOf("connect-modal").borderRadius).toBe("16px");
+  });
+
+  test("is square at 0px, and the one thing to do has a corner cut", async () => {
+    appCss(SHARP);
     render(<ConnectButton />, [rejectingWallet()]);
     await expect.element(connectButton).toBeVisible();
     expect(styleOf("connect-button").borderRadius).toBe("0px");
@@ -138,6 +152,7 @@ describe("the shape", () => {
   });
 
   test("is whole once the user is connected", async () => {
+    appCss(SHARP);
     render(<ConnectButton />, [mockWallet()]);
     await connectButton.click();
     await row("Mock Wallet").click();
@@ -146,20 +161,22 @@ describe("the shape", () => {
     expect(isCut("connect-button")).toBe(false);
   });
 
-  test.each(["--radius: 0.5rem", "--cropskit-radius: 1px", "--cropskit-cut: 0px", "--radius: 50%"])(
-    "is whole in an app with %s",
-    async (declaration) => {
-      appCss(`:root { ${declaration} }`);
-      render(<ConnectButton />, [mockWallet()]);
-      await expect.element(connectButton).toBeVisible();
-      await settled();
-      const { right, bottom, height } = slot("connect-button").getBoundingClientRect();
-      // On the edge itself, as far in as the cut would reach.
-      const edge = document.elementFromPoint(right - 1, bottom - height / 2);
-      expect(slot("connect-button").contains(edge)).toBe(true);
-      if (declaration !== "--radius: 50%") expect(isCut("connect-button")).toBe(false);
-    },
-  );
+  test.each([
+    "--radius: 0.5rem",
+    "--cropskit-radius: 1px",
+    "--cropskit-radius: 0px; --cropskit-cut: 0px",
+    "--radius: 50%",
+  ])("is whole in an app with %s", async (declaration) => {
+    appCss(`:root { ${declaration} }`);
+    render(<ConnectButton />, [mockWallet()]);
+    await expect.element(connectButton).toBeVisible();
+    await settled();
+    const { right, bottom, height } = slot("connect-button").getBoundingClientRect();
+    // On the edge itself, as far in as the cut would reach.
+    const edge = document.elementFromPoint(right - 1, bottom - height / 2);
+    expect(slot("connect-button").contains(edge)).toBe(true);
+    if (declaration !== "--radius: 50%") expect(isCut("connect-button")).toBe(false);
+  });
 
   test("leaves the background to any rule of the app", async () => {
     appCss(`button { background-color: rgb(1, 2, 3) }`);
@@ -176,7 +193,7 @@ describe("the shape", () => {
     async (offset) => {
       onRoot("light");
       appCss(
-        `button { background-color: #ff0000; border-color: #ff0000 } body { margin: 0; padding: ${20 + offset}px; background: #ffffff }`,
+        `${SHARP} button { background-color: #ff0000; border-color: #ff0000 } body { margin: 0; padding: ${20 + offset}px; background: #ffffff }`,
       );
       render(<ConnectButton />, [mockWallet()]);
       await expect.element(connectButton).toBeVisible();
@@ -193,7 +210,9 @@ describe("the shape", () => {
 
   test("keeps the focus ring in one piece", async () => {
     onRoot("light");
-    appCss(`:root { --cropskit-ring: #ff0000 } body { margin: 20px; background: #ffffff }`);
+    appCss(
+      `${SHARP} :root { --cropskit-ring: #ff0000 } body { margin: 20px; background: #ffffff }`,
+    );
     render(<ConnectButton />, [mockWallet()]);
     await expect.element(connectButton).toBeVisible();
     await userEvent.keyboard("{Tab}");
