@@ -12,10 +12,7 @@ export default function QuickStart(): ReactNode {
   return (
     <Sandbox create={demoApp}>
       {({ scan }) => (
-        <DemoStage
-          ref={stage}
-          note="Scripted Wallets on a chain inside this page. Your extensions stay out of it, and no request leaves the page."
-        >
+        <DemoStage ref={stage} note="Connects to a mock Wallet.">
           <ConnectButton portalContainer={stage} />
           <ScanButton stage={stage} onScan={scan}>
             Simulate phone scan
