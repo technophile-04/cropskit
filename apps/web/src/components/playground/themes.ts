@@ -1,5 +1,5 @@
 export type Scheme = "light" | "dark";
-export type ThemeId = "default" | "jade" | "mono" | "win95" | "slop";
+export type StyleId = "default" | "mono" | "win95" | "slop" | "command";
 export type AccentId = "violet" | "jade" | "blue" | "amber" | "rose" | "ink";
 export type CornersId = "sharp" | "soft" | "round";
 
@@ -44,52 +44,62 @@ export const CORNERS: Record<CornersId, { name: string; radius: string }> = {
   round: { name: "Round", radius: "16px" },
 };
 
-type Preset =
-  /** What the visitor can go on to change. */
-  | { name: string; accent: AccentId; corners: CornersId }
-  /** Brings a stylesheet of its own, in `themes.css`, and has the last word on both. */
-  | { name: string; fixed: Variables };
+/** Properties of the kit, as an app would set them. */
+export type Variables = Partial<Record<`--cropskit-${string}`, string>>;
 
-/** The three properties that change most, as an app would set them. */
-export type Variables = {
-  "--cropskit-primary": string;
-  "--cropskit-primary-foreground": string;
-  "--cropskit-radius": string;
+type Preset = {
+  name: string;
+  /** What the visitor can go on to change. A style without them brings a stylesheet of its own. */
+  adjusts?: { accent: AccentId; corners: CornersId };
+  neutrals?: Record<Scheme, Variables>;
 };
 
-const fixed = (primary: string, foreground: string, radius: string): Variables => ({
-  "--cropskit-primary": primary,
-  "--cropskit-primary-foreground": foreground,
-  "--cropskit-radius": radius,
+/** Ink and paper, and nothing in between but the hints. */
+const inkOn = (ink: string, paper: string, muted: string, hint: string): Variables => ({
+  "--cropskit-popover": paper,
+  "--cropskit-popover-foreground": ink,
+  "--cropskit-border": ink,
+  "--cropskit-muted": muted,
+  "--cropskit-muted-foreground": hint,
 });
 
-export const THEMES: Record<ThemeId, Preset> = {
-  default: { name: "Default", accent: "violet", corners: "soft" },
-  jade: { name: "Jade", accent: "jade", corners: "round" },
-  mono: { name: "Monochrome", accent: "ink", corners: "sharp" },
-  win95: { name: "Win95", fixed: fixed("#000080", "#ffffff", "0px") },
-  slop: { name: "Slop", fixed: fixed("#7c3aed", "#ffffff", "24px") },
+export const STYLES: Record<StyleId, Preset> = {
+  default: { name: "Default", adjusts: { accent: "violet", corners: "sharp" } },
+  mono: {
+    name: "Monochrome",
+    adjusts: { accent: "ink", corners: "sharp" },
+    neutrals: {
+      light: inkOn("#000000", "#ffffff", "#f0f0f0", "#4a4a4a"),
+      dark: inkOn("#ffffff", "#000000", "#1f1f1f", "#bdbdbd"),
+    },
+  },
+  win95: { name: "Win95" },
+  slop: { name: "Slop" },
+  command: { name: "Command" },
 };
 
-export type Look = { theme: ThemeId; accent: AccentId; corners: CornersId };
+export type Look = { style: StyleId; accent: AccentId; corners: CornersId };
 
-export const FIRST_LOOK: Look = { theme: "default", accent: "violet", corners: "soft" };
+export const FIRST_LOOK: Look = { style: "default", accent: "violet", corners: "sharp" };
 
-/** A preset starts from its own accent and corners. */
-export function lookOf(theme: ThemeId, before: Look): Look {
-  const preset = THEMES[theme];
-  return "fixed" in preset
-    ? { ...before, theme }
-    : { theme, accent: preset.accent, corners: preset.corners };
-}
+/** Each style starts from its own accent and corners. */
+export const lookOf = (style: StyleId, before: Look): Look => ({
+  ...before,
+  ...STYLES[style].adjusts,
+  style,
+});
 
-export const isFixed = (theme: ThemeId): boolean => "fixed" in THEMES[theme];
+export const isFixed = (style: StyleId): boolean => !STYLES[style].adjusts;
 
-export function variablesOf({ theme, accent, corners }: Look, scheme: Scheme): Variables {
-  const preset = THEMES[theme];
-  if ("fixed" in preset) return preset.fixed;
+export function variablesOf({ style, accent, corners }: Look, scheme: Scheme): Variables {
+  if (isFixed(style)) return {};
   const { primary, foreground } = ACCENTS[accent][scheme];
-  return fixed(primary, foreground, CORNERS[corners].radius);
+  return {
+    ...STYLES[style].neutrals?.[scheme],
+    "--cropskit-primary": primary,
+    "--cropskit-primary-foreground": foreground,
+    "--cropskit-radius": CORNERS[corners].radius,
+  };
 }
 
 /** What to paste into a stylesheet for this look. */
@@ -97,11 +107,11 @@ export function cssOf(look: Look, scheme: Scheme): string {
   const lines = Object.entries(variablesOf(look, scheme)).map(
     ([name, value]) => `  ${name}: ${value};`,
   );
-  return [":root {", ...lines, "}"].join("\n");
+  return [scheme === "dark" ? ".dark {" : ":root {", ...lines, "}"].join("\n");
 }
 
 /** Lets React set custom properties, which its types leave out. */
 declare module "react" {
   // oxlint-disable-next-line typescript/no-empty-object-type -- this is how an interface is extended.
-  interface CSSProperties extends Partial<Variables> {}
+  interface CSSProperties extends Variables {}
 }

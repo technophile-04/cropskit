@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { isEdgeCase, type StateId } from "./states";
+import { CommandPalette } from "./styles/command";
 
 type Options = Parameters<typeof useConnectDialog>[0];
 
@@ -11,6 +12,7 @@ type PreviewProps = {
   /** The state that the visitor asked for. */
   id: StateId;
   options: Options;
+  isHeadless: boolean;
   /** The user of the sandbox approved this page before, so that connecting takes no time. */
   approve: (() => void) | undefined;
   /** The visitor went on to another state from here. */
@@ -22,8 +24,12 @@ type PreviewProps = {
 
 /** One state of the kit, right on the stage. Give it another `key` for each time that it is asked for. */
 export function Preview(props: PreviewProps): ReactNode {
-  const { id, onClose } = props;
+  const { id, isHeadless, onClose } = props;
   const { showsAccount, dialog } = useStaged(props);
+  if (isHeadless)
+    return showsAccount || dialog.isOpen ? (
+      <CommandPalette dialog={dialog} onClose={onClose} />
+    ) : null;
   return (
     <>
       {id === "wrong-network" && <NetworkSwitcher chainId={mainnet.id} />}
@@ -78,6 +84,15 @@ function useStaged({ id, options, approve, onMove, onMissing }: PreviewProps) {
       leave();
     };
   }, [isLoading]);
+
+  // The panel of the kit does this by itself.
+  const reopen = useEffectEvent(() => {
+    if (!dialog.isOpen) dialog.setOpen(true);
+  });
+  const isOver = hasArrived && wallet.status === "disconnected";
+  useEffect(() => {
+    if (isOver) reopen();
+  }, [isOver]);
 
   // The dialog first says that it worked.
   const showsAccount = hasArrived ? isConnected && !dialog.isOpen : needsAccount;

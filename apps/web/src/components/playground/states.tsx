@@ -11,7 +11,7 @@ export type StateId = FlowId | EdgeCaseId;
 export const isEdgeCase = (id: StateId): id is EdgeCaseId => id in EDGE_CASES;
 
 const NOTES: Record<EdgeCaseId, string> = {
-  locked: "The prompt never shows. The panel says where to look, and Back cancels cleanly.",
+  locked: "The prompt never shows. The app says where to look, and going back cancels cleanly.",
   declined: "The user said no. The app gets one error code, E_USER_REJECTED, and can ask again.",
   "wrong-network":
     "The wallet is on a network this app does not support. Switching keeps it connected.",

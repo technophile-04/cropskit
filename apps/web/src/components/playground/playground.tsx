@@ -1,26 +1,24 @@
 import "./playground.css";
 import { ClientOnly } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useRef, useState } from "react";
-import { Glyph } from "@/components/brand/glyph";
 import { Choice } from "@/components/choice";
-import { useCopy } from "@/lib/use-copy";
 import type { Request, Surface } from "./live-stage";
 import type { Source } from "./setups";
 import { isEdgeCase, type StateId, States } from "./states";
 import {
   ACCENTS,
   CORNERS,
-  cssOf,
   FIRST_LOOK,
   isFixed,
   type Look,
   lookOf,
   type Scheme,
-  THEMES,
+  STYLES,
   variablesOf,
 } from "./themes";
 import { useHasInstalledWallet } from "./use-installed-wallets";
 import { usePageScheme } from "./use-page-scheme";
+import { ViewCode } from "./view-code";
 
 const LiveStage = lazy(() => import("./live-stage"));
 
@@ -89,18 +87,18 @@ export function Playground(): ReactNode {
             }}
           />
           <Choice
-            label="Theme"
+            label="Style"
             kind="list"
-            options={THEMES}
-            value={look.theme}
-            onChange={(theme) => setLook(lookOf(theme, look))}
+            options={STYLES}
+            value={look.style}
+            onChange={(style) => setLook(lookOf(style, look))}
           />
           <Choice
             label="Accent"
             kind="swatches"
             options={ACCENTS}
             value={look.accent}
-            isDisabled={isFixed(look.theme)}
+            isDisabled={isFixed(look.style)}
             colorOf={(id) => ACCENTS[id][scheme].primary}
             onChange={(accent) => setLook({ ...look, accent })}
           />
@@ -108,17 +106,15 @@ export function Playground(): ReactNode {
             label="Corners"
             options={CORNERS}
             value={look.corners}
-            isDisabled={isFixed(look.theme)}
+            isDisabled={isFixed(look.style)}
             onChange={(corners) => setLook({ ...look, corners })}
           />
           <Choice label="Stage" options={SCHEMES} value={scheme} onChange={setChosen} />
-          <CopyTheme css={cssOf(look, scheme)} />
         </div>
         <div className="pg-main">
           <div
             ref={stage}
-            className={`pg-stage ${scheme}`}
-            data-playground-theme={look.theme}
+            className={`pg-stage ${scheme} ${look.style}`}
             style={variablesOf(look, scheme)}
           >
             <ClientOnly>
@@ -126,6 +122,7 @@ export function Playground(): ReactNode {
                 <LiveStage
                   key={app}
                   app={app}
+                  isHeadless={look.style === "command"}
                   stage={stage}
                   portal={portal}
                   found={found}
@@ -150,19 +147,7 @@ export function Playground(): ReactNode {
           />
         </div>
       </div>
+      <ViewCode look={look} scheme={scheme} />
     </section>
-  );
-}
-
-function CopyTheme({ css }: { css: string }): ReactNode {
-  const { outcome, copy } = useCopy();
-  const isCopied = outcome === "copied";
-  return (
-    <button type="button" className="pg-copy" onClick={() => void copy(css)}>
-      <Glyph name={isCopied ? "check" : "copy"} className="size-4" />
-      <span role="status">
-        {isCopied ? "Copied" : outcome === "failed" ? "Couldn’t copy" : "Copy theme"}
-      </span>
-    </button>
   );
 }

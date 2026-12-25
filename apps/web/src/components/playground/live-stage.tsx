@@ -1,5 +1,6 @@
 import "@cropskit/ui/styles.css";
-import "./themes.css";
+import "./styles/slop.css";
+import "./styles/win95.css";
 import { useWallet } from "@cropskit/react";
 import { ConnectButton } from "@cropskit/ui";
 import { base as baseWallet, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
@@ -17,6 +18,7 @@ import { WagmiProvider } from "wagmi";
 import { Preview } from "./preview";
 import { type AppId, SETUPS } from "./setups";
 import type { StateId } from "./states";
+import { CommandButton } from "./styles/command";
 import { useSlot } from "./use-slot";
 
 const PHONE_WALLETS = [metaMask, rainbow, rabby, baseWallet];
@@ -29,6 +31,8 @@ export type Request = { id: StateId; count: number };
 
 type Props = {
   app: AppId;
+  /** Draws the wallet with components of its own, on the same hooks. */
+  isHeadless: boolean;
   /** The themed part of the page. */
   stage: RefObject<HTMLElement | null>;
   /** Inside the stage, so that dialogs get the theme too. */
@@ -41,23 +45,28 @@ type Props = {
 
 /** An app that is all wallet. Give it another `key` for each `app`: a config cannot change its wallets. */
 export default function LiveStage(props: Props): ReactNode {
-  const { app, stage, portal, found, onFound, request } = props;
+  const { app, isHeadless, stage, portal, found, onFound, request } = props;
   const [{ config, queryClient, scan, approve }] = useState(SETUPS[app]);
   const mobileWallets = app === "yours" ? PHONE_WALLETS : undefined;
   return (
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
         <div className="pg-scene">
-          <ConnectButton
-            showBalance
-            resolveEns
-            mobileWallets={mobileWallets}
-            portalContainer={portal}
-          />
+          {isHeadless ? (
+            <CommandButton />
+          ) : (
+            <ConnectButton
+              showBalance
+              resolveEns
+              mobileWallets={mobileWallets}
+              portalContainer={portal}
+            />
+          )}
           {request ? (
             <Preview
               key={request.count}
               id={request.id}
+              isHeadless={isHeadless}
               // Nobody presses a button to see it wait.
               options={{ mobileWallets, delayedMs: app === "locked" ? 1_500 : undefined }}
               approve={approve}
@@ -66,7 +75,7 @@ export default function LiveStage(props: Props): ReactNode {
               onClose={props.onClose}
             />
           ) : (
-            <Cue portal={portal} found={found} onFound={onFound} />
+            <Cue isHeadless={isHeadless} stage={stage} found={found} onFound={onFound} />
           )}
         </div>
         {scan && <ScanButton stage={stage} onScan={scan} />}
@@ -79,14 +88,26 @@ const CUES: Record<Surface, string> = {
   modal: "Click to open the Connect Modal",
   popover: "Click to inspect Account, Receive QR & Switch Network",
 };
+const HEADLESS_CUES: Record<Surface, string> = {
+  modal: "Click to open the command palette",
+  popover: "Click to switch network, copy the address or disconnect",
+};
+
+type CueProps = Pick<Props, "isHeadless" | "stage" | "found" | "onFound">;
 
 /** Says what the button opens, until the visitor has seen that. */
-function Cue({ portal, found, onFound }: Pick<Props, "portal" | "found" | "onFound">): ReactNode {
+function Cue({ isHeadless, stage, found, onFound }: CueProps): ReactNode {
   const { status } = useWallet();
   const surface: Surface = status === "disconnected" ? "modal" : "popover";
-  const isModalOpen = useSlot(portal, '[data-slot="connect-modal"]') !== null;
-  const isPopoverOpen = useSlot(portal, '[data-slot="account-popover"]') !== null;
-  const open = isModalOpen ? "modal" : isPopoverOpen ? "popover" : undefined;
+  const modal = useSlot(
+    stage,
+    '[data-slot="connect-modal"], .command-palette:not([data-view="account"])',
+  );
+  const popover = useSlot(
+    stage,
+    '[data-slot="account-popover"], .command-palette[data-view="account"]',
+  );
+  const open = modal ? "modal" : popover ? "popover" : undefined;
   const onOpen = useEffectEvent(onFound);
   useEffect(() => {
     if (open) onOpen(open);
@@ -97,14 +118,14 @@ function Cue({ portal, found, onFound }: Pick<Props, "portal" | "found" | "onFou
       <svg viewBox="0 0 24 32" aria-hidden="true">
         <path d="M12 30V3M5 10l7-7 7 7" />
       </svg>
-      {CUES[surface]}
+      {(isHeadless ? HEADLESS_CUES : CUES)[surface]}
     </p>
   );
 }
 
-/** The row of buttons below a pairing code. */
+/** Below a pairing code. */
 const EXITS =
-  ':is([data-slot="connect-modal"], [data-slot="connect-panel"])[data-view="qr"] [data-slot="exits"]';
+  ':is([data-slot="connect-modal"], [data-slot="connect-panel"])[data-view="qr"] [data-slot="exits"], .command-code';
 
 type ScanButtonProps = { stage: Props["stage"]; onScan: () => void };
 

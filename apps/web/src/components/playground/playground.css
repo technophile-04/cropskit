@@ -6,19 +6,6 @@
   padding: 1.5rem;
   border-block-end: 1px solid var(--color-fd-border);
 }
-.pg-copy {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  justify-self: start;
-  min-height: 44px;
-  color: var(--color-fd-muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-.pg-copy:hover {
-  color: var(--color-fd-foreground);
-}
 @media (min-width: 640px) and (max-width: 1023.98px) {
   .pg-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -40,9 +27,6 @@
   --muted: #f3f3f6;
   --muted-foreground: #5a5a68;
   --border: #d9d9e1;
-  --field: #858594;
-  --good: #126749;
-  --bad: #b4233e;
   background: var(--stage);
   color: var(--foreground);
   transition: background-color 160ms;
@@ -55,12 +39,41 @@
   --muted: #23232d;
   --muted-foreground: #b0b0be;
   --border: #343441;
-  --field: #7d7d8f;
-  --good: #73ddb4;
-  --bad: #ff96a7;
 }
-.pg-stage :focus-visible {
-  outline-color: var(--cropskit-primary);
+:where(.pg-stage) :focus-visible {
+  outline-color: var(--cropskit-primary, var(--foreground));
+}
+/* What stands behind a skin. */
+.pg-stage.mono {
+  --stage: #ffffff;
+
+  &.dark {
+    --stage: #000000;
+  }
+}
+.pg-stage.win95 {
+  --stage: #008080;
+
+  &.dark {
+    --stage: #000000;
+  }
+  & .pg-cue {
+    color: #ffffff;
+  }
+}
+.pg-stage.slop {
+  background:
+    radial-gradient(40rem 26rem at 12% 8%, #f0abfcb0, transparent 70%),
+    radial-gradient(36rem 28rem at 92% 88%, #818cf8b0, transparent 70%), #f1e8ff;
+
+  &.dark {
+    background:
+      radial-gradient(40rem 26rem at 12% 8%, #86198f99, transparent 70%),
+      radial-gradient(36rem 28rem at 92% 88%, #4338ca99, transparent 70%), #080312;
+  }
+  &:not(.dark) .pg-cue {
+    color: #3b0f7a;
+  }
 }
 /* Room for the tallest panel, so that nothing below the stage moves. */
 .pg-scene {
@@ -71,6 +84,12 @@
   gap: 1.25rem;
   min-height: 36.5rem;
   padding: 1.5rem 1rem;
+}
+/* Not a part of the palette, and the kit has a style for it in its own dialog. */
+.command-code > [data-slot="demo-scan"] {
+  min-height: 44px;
+  padding-inline: 1rem;
+  border: 1px solid var(--popover-foreground);
 }
 /* Points at the button from below. */
 .pg-cue {
@@ -188,5 +207,64 @@
 @media (min-width: 640px) {
   .pg-states {
     padding-inline: 1.5rem;
+  }
+}
+
+.pg-code {
+  border-block-start: 1px solid var(--color-fd-border);
+  font-size: 0.875rem;
+
+  & > button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 52px;
+    padding-inline: 1rem;
+    font-weight: 500;
+  }
+  & > button svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 160ms;
+  }
+  & > button[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
+  & > div {
+    min-height: 20rem;
+    padding: 0 1rem 1rem;
+  }
+  & [role="group"] {
+    display: flex;
+    gap: 1.25rem;
+  }
+  & [role="group"] button {
+    min-height: 44px;
+    border-block-end: 2px solid transparent;
+    color: var(--color-fd-muted-foreground);
+  }
+  & [role="group"] button[aria-pressed="true"] {
+    border-color: var(--color-fd-foreground);
+    color: var(--color-fd-foreground);
+  }
+  & figure {
+    border-radius: 0;
+  }
+  & [role="group"] + p {
+    margin-block: 0.75rem;
+    color: var(--color-fd-muted-foreground);
+    font-size: 0.8125rem;
+  }
+}
+@media (min-width: 640px) {
+  .pg-code > button,
+  .pg-code > div {
+    padding-inline: 1.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-code > button svg {
+    transition: none;
   }
 }

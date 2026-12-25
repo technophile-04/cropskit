@@ -1,0 +1,69 @@
+/*
+ * Slop: every tell from https://impeccable.style/slop at once. A joke, on the same documented slots.
+ * Put the class on `<body>`. The text still has the contrast it needs.
+ */
+.slop {
+  --cropskit-primary: #7c3aed;
+  --cropskit-primary-foreground: #ffffff;
+  --cropskit-radius: 24px;
+  --glow: 0 0 28px 2px #c026d38c, 0 0 90px 12px #7c3aed66;
+  --candy: linear-gradient(100deg, #6d28d9, #a21caf 55%, #be185d);
+  --cropskit-popover: #170c33;
+  --cropskit-popover-foreground: #f8f2ff;
+  --cropskit-foreground: #f8f2ff;
+  --cropskit-muted: #2a1656;
+  --cropskit-muted-foreground: #d3c2f5;
+  --cropskit-border: #b14cf0;
+  --cropskit-ring: #67e8f9;
+  --cropskit-shadow: var(--glow);
+
+  & [data-cropskit] {
+    color-scheme: dark;
+  }
+  &
+    :is(
+      [data-slot="connect-modal"],
+      [data-slot="connect-panel"],
+      [data-slot="account-popover"],
+      [data-slot="account-panel"]
+    ) {
+    border: 1px solid #d946ef;
+    background: linear-gradient(160deg, #24104dee, #12082bee);
+    box-shadow:
+      inset 0 1px #ffffff40,
+      var(--glow);
+    backdrop-filter: blur(18px);
+  }
+  & [data-slot="title"] > span {
+    background: linear-gradient(90deg, #c4b5fd, #f0abfc, #f9a8d4);
+    background-clip: text;
+    color: transparent;
+    font-weight: 800;
+  }
+  & [data-slot="connect-button"][data-state="disconnected"],
+  & [data-cropskit] [data-primary] {
+    border: 0;
+    border-radius: 99px;
+    background: var(--candy);
+    box-shadow: var(--glow);
+    color: #ffffff;
+    font-weight: 700;
+  }
+  & [data-slot="connect-button"][data-state="disconnected"] [data-slot="label"]::before {
+    content: "✨";
+    margin-inline-end: 0.375em;
+  }
+  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]) {
+    border: 1px solid #a855f780;
+    background: linear-gradient(90deg, #3b1a7acc, #6b157099);
+  }
+  & [data-cropskit] :is([data-slot="wallet-option"], [data-slot="pairing-option"]):hover {
+    box-shadow: 0 0 22px #d946ef99;
+    transform: translateY(-3px) scale(1.02);
+  }
+}
+@media (max-width: 1023.98px) {
+  .slop {
+    --glow: 0 0 20px #c026d38c, 0 0 44px #7c3aed4d;
+  }
+}

@@ -1,0 +1,150 @@
+/* On the tokens of shadcn/ui. */
+.command-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font: 500 0.8125rem/1.25rem var(--font-mono);
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--popover-foreground);
+  }
+  & span,
+  & kbd {
+    padding-inline-start: 0.75rem;
+    border-inline-start: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font: inherit;
+  }
+  /* Whether there is a wallet, and on a network that works. */
+  &::before {
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--muted-foreground);
+    content: "";
+  }
+  &[data-state="connected"]::before {
+    border-color: transparent;
+    background: #22a06b;
+  }
+  &[data-state="unsupported-chain"]::before {
+    border-color: transparent;
+    background: #d97706;
+  }
+}
+@media (max-width: 479.98px), (pointer: coarse) {
+  .command-trigger kbd {
+    display: none;
+  }
+}
+.command-palette {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(28rem, 100%);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font: 400 0.8125rem/1.25rem var(--font-mono);
+
+  & .command-status {
+    grid-column: 1 / -1;
+    padding: 0.75rem 1rem;
+    border-block-end: 1px solid var(--border);
+    color: var(--muted-foreground);
+  }
+  & input {
+    min-width: 0;
+    height: 48px;
+    padding-inline: 1rem;
+    background: none;
+    color: inherit;
+    /* Any smaller, and iPhones zoom in. */
+    font: 400 1rem var(--font-mono);
+    outline: 0;
+  }
+  & input::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+  & > button {
+    padding-inline: 1rem;
+    color: var(--muted-foreground);
+  }
+  & > button:hover {
+    color: inherit;
+  }
+  & ul {
+    grid-column: 1 / -1;
+    padding: 0.25rem;
+    border-block-start: 1px solid var(--border);
+  }
+  & li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding-inline: 0.75rem;
+    cursor: pointer;
+  }
+  & li[aria-selected="true"] {
+    background: var(--popover-foreground);
+    color: var(--popover);
+  }
+  & li img {
+    width: 20px;
+    height: 20px;
+  }
+  & li small {
+    margin-inline-start: auto;
+    font-size: 0.75rem;
+  }
+}
+/* Black on white in dark mode too, because many cameras cannot read an inverted code. */
+.command-code {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-block-end: 1px solid var(--border);
+
+  &::before {
+    grid-area: 1 / 1;
+    width: 240px;
+    height: 240px;
+    background: #ffffff;
+    content: "";
+  }
+  & [role="img"] {
+    grid-area: 1 / 1;
+    width: 240px;
+    padding: 12px;
+    color: #000000;
+  }
+}
+dialog:has(> .command-palette) {
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: 80dvh;
+  margin: 12dvh auto auto;
+  box-shadow: 0 24px 64px -16px #00000066;
+
+  &::backdrop {
+    background: #0000007a;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog:has(> .command-palette) {
+    animation: command-in 140ms ease-out;
+  }
+  @keyframes command-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+}
