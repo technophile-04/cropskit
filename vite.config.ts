@@ -112,6 +112,8 @@ export default defineConfig({
           include: ["tests/playground/*.test.ts"],
           testTimeout: 40_000,
           globalSetup: "tests/playground/serve-site.ts",
+          // Each test loads a page of its own, and the runner of CI has few cores to start them with.
+          maxConcurrency: process.env.CI ? 2 : 5,
         },
       },
       {

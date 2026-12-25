@@ -1,14 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode, Ref } from "react";
-
-const FLOW = { connect: "Connect", qr: "QR", account: "Account" };
-const EDGE_CASES = { locked: "Locked", declined: "Declined", "wrong-network": "Wrong network" };
-
-export type FlowId = keyof typeof FLOW;
-export type EdgeCaseId = keyof typeof EDGE_CASES;
-export type StateId = FlowId | EdgeCaseId;
-
-export const isEdgeCase = (id: StateId): id is EdgeCaseId => id in EDGE_CASES;
+import { EDGE_CASES, type EdgeCaseId, FLOW, isEdgeCase, type StateId } from "./state-ids";
 
 const NOTES: Record<EdgeCaseId, string> = {
   locked: "The prompt never shows. The app says where to look, and going back cancels cleanly.",
