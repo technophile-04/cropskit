@@ -1,17 +1,18 @@
-import { Popup, PopupContent, PopupTrigger } from "fumadocs-twoslash/ui";
+import { Popup, PopupTrigger } from "fumadocs-twoslash/ui";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
 import { Aside } from "./aside";
 import { Benchmarks } from "./benchmarks";
 import { Code } from "./code";
+import { TypePopup } from "./type-popup";
 
 export const mdxComponents = {
   ...defaultMdxComponents,
   Aside,
   Benchmarks,
   Popup,
-  PopupContent,
+  PopupContent: TypePopup,
   PopupTrigger,
   pre: Code,
   Tab,

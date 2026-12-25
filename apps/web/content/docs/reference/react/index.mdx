@@ -66,6 +66,18 @@ function CropsKitSession(): null;
 
 Headless component that runs passive session restore on mount and renders `null`. Unnecessary on pages that already mount `useWallet`.
 
+```tsx
+import { CropsKitSession } from "@cropskit/react";
+import type { ReactNode } from "react";
+
+export const Layout = ({ children }: { children: ReactNode }) => (
+  <>
+    <CropsKitSession />
+    {children}
+  </>
+);
+```
+
 Concept: [Passive session restore](/docs/learn/connection-flow#restore).
 
 ## The list [#list]

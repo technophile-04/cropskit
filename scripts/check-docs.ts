@@ -8,8 +8,9 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { isExample } from "./docs/blocks.ts";
 import { checkCoverage, checkVocabularies } from "./docs/coverage.ts";
-import { checkExamples, isExample } from "./docs/examples.ts";
+import { checkExamples } from "./docs/examples.ts";
 import { publicExports, specifiersOf } from "./docs/exports.ts";
 import {
   checkCrossLinks,

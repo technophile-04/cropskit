@@ -20,9 +20,10 @@ export default defineConfig({
         enabled: true,
         crawlLinks: true,
         failOnError: true,
-        // To the crawler, each anchor of a page is a page too. They all wrote the same file at once,
-        // which cut off random pages, and a page without its last scripts never hydrates.
-        filter: ({ path }) => !path.includes("#"),
+        // To the crawler, each anchor or query of a page is a page too. They all wrote the same file at
+        // once, which cut off random pages, and a page without its last scripts never hydrates.
+        // Delete this once TanStack Start's `prerender` drops both before it looks for repeats.
+        filter: ({ path }) => !/[?#]/.test(path),
       },
       // The crawler finds pages by their links. Nothing on a page links to these.
       pages: ["/llms.txt", "/llms-full.txt", ...pages.map((url) => `${url}.md`)].map((path) => ({

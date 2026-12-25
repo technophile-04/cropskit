@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { isExample, isSignature, titleOf } from "./blocks.ts";
 import type { CodeBlock, Page } from "./site.ts";
 
 const tsc = resolve(import.meta.dirname, "../../node_modules/.bin/tsc");
@@ -53,12 +54,6 @@ type Source = {
 };
 
 const lineCount = (code: string): number => code.split("\n").length;
-
-export const isExample = ({ language }: CodeBlock): boolean => /^tsx?$/.test(language);
-export const isSignature = ({ meta }: Pick<CodeBlock, "meta">): boolean =>
-  /\bsignature\b/.test(meta);
-export const titleOf = ({ meta }: Pick<CodeBlock, "meta">): string | undefined =>
-  /\btitle="([^"]+)"/.exec(meta)?.[1];
 
 function typeParameterCount(code: string, name: string): number {
   const start = code.search(new RegExp(`\\btype ${name}<`));
