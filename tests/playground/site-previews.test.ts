@@ -111,7 +111,9 @@ async function open(
     const heights = notes?.heights[name] ?? [];
     // It never outgrows the room that it had before it loaded.
     expect(Math.max(...heights)).toBe(heights[0]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    // Less than the window where the site keeps room for a scrollbar.
+    const content = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(content).toBeLessThanOrEqual(width);
     expect(asked).toEqual([]);
   });
   return { page, demo: page.locator(root) };
