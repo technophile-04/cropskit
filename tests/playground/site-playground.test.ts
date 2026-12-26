@@ -23,6 +23,9 @@ const open = async (name: string, onFinished: (cleanUp: () => Promise<void>) => 
   return { page, asked };
 };
 
+/** The first visits of a run load the whole playground, which takes a busy runner a while. */
+const FIRST_VISIT = { timeout: 30_000 };
+
 describe.concurrent("the playground of the homepage", () => {
   test("asks nobody anything, and offers sandbox wallets to a browser without any", async ({
     expect,
@@ -30,7 +33,7 @@ describe.concurrent("the playground of the homepage", () => {
   }) => {
     const { page, asked } = await visit("/", { onFinished: onTestFinished });
     const button = page.getByRole("button", { name: "Connect wallet" });
-    await button.waitFor();
+    await button.waitFor(FIRST_VISIT);
     expect(await isChosen(page, "Sandbox")).toBe(true);
     await page.getByText("Click to open the Connect Modal").waitFor();
 
@@ -48,7 +51,7 @@ describe.concurrent("the playground of the homepage", () => {
       extensions: [EXTENSION],
     });
     const button = page.getByRole("button", { name: "Connect wallet" });
-    await button.waitFor();
+    await button.waitFor(FIRST_VISIT);
     expect(await isChosen(page, "Your wallet")).toBe(true);
 
     await button.click();

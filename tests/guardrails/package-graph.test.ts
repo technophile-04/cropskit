@@ -12,16 +12,16 @@ const names = globSync("*/package.json", { cwd: packagesDir }).map((path) => pat
 type Manifest = Partial<
   Record<"dependencies" | "peerDependencies" | "devDependencies" | "bin", Record<string, string>>
 > & {
-  private?: boolean;
   peerDependenciesMeta?: Record<string, { optional?: boolean }>;
   exports?: Record<string, unknown>;
   publishConfig?: { exports?: Record<string, unknown> };
 };
 
+const manifestOf = (name: string): Manifest =>
+  JSON.parse(readFileSync(join(packagesDir, name, "package.json"), "utf8"));
+
 function declaredBy(name: string): string[] {
-  const { dependencies, peerDependencies, devDependencies, bin }: Manifest = JSON.parse(
-    readFileSync(join(packagesDir, name, "package.json"), "utf8"),
-  );
+  const { dependencies, peerDependencies, devDependencies, bin } = manifestOf(name);
   // The build of a command has its dev dependencies inside, so that nobody has to install them.
   return Object.keys({ ...dependencies, ...peerDependencies, ...(bin && devDependencies) });
 }
@@ -85,19 +85,35 @@ const OPTIONAL = ["testing"];
 test.each(names.filter((name = "") => !OPTIONAL.includes(name)))(
   "%s has package managers warn about every peer it cannot do without",
   (name = "") => {
-    const { peerDependenciesMeta = {} }: Manifest = JSON.parse(
-      readFileSync(join(packagesDir, name, "package.json"), "utf8"),
-    );
+    const { peerDependenciesMeta = {} } = manifestOf(name);
     expect(peerDependenciesMeta).toEqual({});
   },
 );
 
-/** `exports` is for the workspace, and pnpm swaps in `publishConfig.exports` when it packs. */
-test.each(names)("%s publishes every entry point that the workspace has", (name = "") => {
-  const manifest: Manifest = JSON.parse(
-    readFileSync(join(packagesDir, name, "package.json"), "utf8"),
-  );
-  if (manifest.private) return;
-  const published = Object.keys(manifest.publishConfig?.exports ?? {});
-  expect(published.toSorted()).toEqual(Object.keys(manifest.exports ?? {}).toSorted());
+/**
+ * The entry points that only one of the two export maps has. `exports` is for the workspace, and pnpm
+ * swaps in `publishConfig.exports` when it packs.
+ */
+function unevenEntries({ exports = {}, publishConfig }: Manifest): string[] {
+  const published = publishConfig?.exports ?? {};
+  return [
+    ...Object.keys(exports).filter((entry) => !(entry in published)),
+    ...Object.keys(published).filter((entry) => !(entry in exports)),
+  ];
+}
+
+const mapOf = (entries: readonly string[]): Record<string, string> =>
+  Object.fromEntries(entries.map((entry) => [entry, ""]));
+
+test.each<[string, string[], string[], string[]]>([
+  ["the same entry points in any order", [".", "./siwe"], ["./siwe", "."], []],
+  ["one that is not published", [".", "./siwe"], ["."], ["./siwe"]],
+  ["one that is only published", ["."], [".", "./siwe"], ["./siwe"]],
+])("compares export maps with %s", (_, workspace, published, uneven) => {
+  const manifest = { exports: mapOf(workspace), publishConfig: { exports: mapOf(published) } };
+  expect(unevenEntries(manifest)).toEqual(uneven);
+});
+
+test.each(names)("%s publishes the entry points that the workspace has", (name = "") => {
+  expect(unevenEntries(manifestOf(name))).toEqual([]);
 });

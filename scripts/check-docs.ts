@@ -1,6 +1,6 @@
 /**
- * Checks the docs site against the packages, as `.agents/skills/perfect-docs` asks:
- * examples, previews, coverage, cross-links, links, redirects and prose.
+ * Checks the docs site against the packages: examples, coverage, cross-links, links, redirects and
+ * prose, as `.agents/skills/perfect-docs` asks, and that each preview's demo matches its example.
  *
  * Usage: node scripts/check-docs.ts [repo root] [--urls | --fix]
  *   --urls  records the site's new pages and anchors, instead of checking

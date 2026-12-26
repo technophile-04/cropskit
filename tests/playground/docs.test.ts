@@ -1,19 +1,8 @@
-import axe, { type AxeResults, type RunOptions } from "axe-core";
-import {
-  type Browser,
-  type BrowserContextOptions,
-  chromium,
-  type Locator,
-  type Page,
-} from "playwright";
-import { afterAll, beforeAll, describe, expect, inject, test } from "vite-plus/test";
+import type { BrowserContextOptions, Locator, Page } from "playwright";
+import { describe, expect, inject, test } from "vite-plus/test";
+import { auditOf, newPage } from "./site.ts";
 
 const site = inject("site");
-let browser: Browser;
-beforeAll(async () => {
-  browser = await chromium.launch();
-});
-afterAll(() => browser.close());
 
 /** Opens a page of the site, and waits until it reacts. */
 async function open(
@@ -21,7 +10,7 @@ async function open(
   timeout = 20_000,
   options: BrowserContextOptions = {},
 ): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ...options });
+  const page = await newPage({ viewport: { width: 1280, height: 900 }, ...options });
   page.setDefaultTimeout(timeout);
   await page.goto(new URL(path, site).href);
   // Hydrated once a control answers. A click before that is lost, so it takes another.
@@ -51,21 +40,8 @@ const popupOf = (page: Page): Locator => page.getByRole("dialog", { name: "Type 
 const isFocused = (control: Locator): Promise<boolean> =>
   control.evaluate((element) => element === document.activeElement);
 
-/** What axe has against the part of the page that `selector` matches, by all rules or only some. */
-async function violations(
-  page: Page,
-  selector: string,
-  options: RunOptions = {},
-): Promise<string[]> {
-  await page.evaluate(axe.source);
-  await page.evaluate(() =>
-    Promise.allSettled(document.getAnimations().map(({ finished }) => finished)),
-  );
-  const { violations: found } = await page.evaluate<AxeResults>(
-    `axe.run(${JSON.stringify(selector)}, ${JSON.stringify(options)})`,
-  );
-  return found.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`));
-}
+const isDark = (page: Page): Promise<boolean> =>
+  page.evaluate(() => document.documentElement.classList.contains("dark"));
 
 describe.concurrent("types on hover", () => {
   test("a name from another file of the example has its real type", async () => {
@@ -90,9 +66,8 @@ describe.concurrent("the popup of a type", () => {
     const page = await open("/docs/reference/react", 20_000, { colorScheme });
     const signature = blockWith(page, "function useWallet()");
     expect(await typeOf(page, signature, "WalletState")).toContain("status");
-    const isDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
-    expect(isDark).toBe(colorScheme === "dark");
-    expect(await violations(page, ".fd-twoslash-popover")).toEqual([]);
+    expect(await isDark(page)).toBe(colorScheme === "dark");
+    expect(await auditOf(page, ".fd-twoslash-popover")).toEqual([]);
     await page.close();
   });
 
@@ -167,7 +142,8 @@ describe.concurrent("the colors of code", () => {
       const page = await open(`/docs/${path}`, 20_000, { colorScheme });
       // A busy runner takes a while to draw it.
       await page.locator("figure.shiki").first().waitFor();
-      expect(await violations(page, "figure.shiki", { runOnly: ["color-contrast"] })).toEqual([]);
+      expect(await isDark(page)).toBe(colorScheme === "dark");
+      expect(await auditOf(page, "figure.shiki", { runOnly: ["color-contrast"] })).toEqual([]);
       await page.close();
     },
   );
@@ -197,7 +173,7 @@ describe("focus", () => {
       const [quiet, marked] = await Promise.all([styleOf(setup), styleOf(point)]);
       expect(marked.colors).toBeGreaterThan(1);
       expect(marked.backgroundColor).not.toBe(quiet.backgroundColor);
-      expect(await violations(page, ".has-focused")).toEqual([]);
+      expect(await auditOf(page, ".has-focused")).toEqual([]);
 
       await setup.hover();
       await expect.poll(async () => (await styleOf(setup)).colors).toBeGreaterThan(1);
