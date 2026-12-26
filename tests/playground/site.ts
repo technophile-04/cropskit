@@ -5,10 +5,15 @@ import { afterAll, beforeAll, expect, inject } from "vite-plus/test";
 import { installExtension } from "./extension.ts";
 
 const url = inject("site");
+/** Scrollbars that take room, as on Linux and Windows. Playwright hides them, and macOS floats them. */
+const LINUX_SCROLLBARS = {
+  ignoreDefaultArgs: ["--hide-scrollbars"],
+  args: ["--disable-features=OverlayScrollbar,FluentOverlayScrollbar"],
+};
 let browser: Browser;
 
 beforeAll(async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch(LINUX_SCROLLBARS);
 });
 afterAll(() => browser.close());
 
