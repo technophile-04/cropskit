@@ -95,6 +95,14 @@ html > body[data-scroll-locked] {
   }
 }
 
+/*
+ * GitHub Dark draws comments at a contrast of 3.87 on our card, and AA asks for 4.5. The color is in
+ * the style of each comment, so only `!important` gets past it. Delete this once the theme passes.
+ */
+.dark .shiki [style*="#6a737d" i] {
+  --shiki-dark: #8b949e !important;
+}
+
 /* Fumadocs unsets everything on a name with a type, the focus ring too. */
 .twoslash .twoslash-hover:focus-visible {
   border-radius: 2px;
