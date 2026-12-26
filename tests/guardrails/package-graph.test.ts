@@ -11,7 +11,12 @@ const names = globSync("*/package.json", { cwd: packagesDir }).map((path) => pat
 
 type Manifest = Partial<
   Record<"dependencies" | "peerDependencies" | "devDependencies" | "bin", Record<string, string>>
-> & { peerDependenciesMeta?: Record<string, { optional?: boolean }> };
+> & {
+  private?: boolean;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
+  exports?: Record<string, unknown>;
+  publishConfig?: { exports?: Record<string, unknown> };
+};
 
 function declaredBy(name: string): string[] {
   const { dependencies, peerDependencies, devDependencies, bin }: Manifest = JSON.parse(
@@ -86,3 +91,13 @@ test.each(names.filter((name = "") => !OPTIONAL.includes(name)))(
     expect(peerDependenciesMeta).toEqual({});
   },
 );
+
+/** `exports` is for the workspace, and pnpm swaps in `publishConfig.exports` when it packs. */
+test.each(names)("%s publishes every entry point that the workspace has", (name = "") => {
+  const manifest: Manifest = JSON.parse(
+    readFileSync(join(packagesDir, name, "package.json"), "utf8"),
+  );
+  if (manifest.private) return;
+  const published = Object.keys(manifest.publishConfig?.exports ?? {});
+  expect(published.toSorted()).toEqual(Object.keys(manifest.exports ?? {}).toSorted());
+});
