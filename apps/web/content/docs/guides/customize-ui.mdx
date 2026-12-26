@@ -80,7 +80,7 @@ export function Checkout() {
   const section = useRef<HTMLElement>(null);
   return (
     <section ref={section} className="checkout"> {/* [!code focus] */}
-      <ConnectButton portalContainer={section} /> {/* [!code focus] */}
+      <ConnectButton resolveEns portalContainer={section} /> {/* [!code focus] */}
     </section>
   );
 }

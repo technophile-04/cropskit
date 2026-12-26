@@ -25,6 +25,8 @@ export type CodeBlock = {
   line: number;
   /** The entry it is part of. */
   entry: string | undefined;
+  /** The demo of the `<ExamplePreview>` around it. */
+  preview: string | undefined;
 };
 
 export type PageLink = { href: string; line: number; entry: string | undefined };
@@ -79,6 +81,12 @@ function attributeOf(node: Nodes, name: string): string | undefined {
   return undefined;
 }
 
+const previewAround = (parents: readonly Nodes[]): string | undefined =>
+  parents
+    .filter((parent) => "name" in parent && parent.name === "ExamplePreview")
+    .map((parent) => attributeOf(parent, "demo"))
+    .at(-1);
+
 /** Fumadocs reads a trailing `[#id]` as the anchor. */
 function readHeading(node: HeadingNode): Heading {
   const [, text = "", id] = /^(.*?)\s*(?:\[#([^\]\s]+)\])?$/s.exec(textOf(node.children)) ?? [];
@@ -106,7 +114,7 @@ function readPage(root: string, path: string): Page {
 
   let entry: { name: string; depth: number } | undefined;
   /** `<include lang="tsx">../file.tsx</include>`, which Fumadocs turns into a code block. */
-  const include = (node: Nodes, line: number): void => {
+  const include = (node: Nodes, line: number, preview: string | undefined): void => {
     const link = "children" in node ? textOf(node.children).trim() : "";
     const target = join(dirname(file), link);
     if (!existsSync(join(root, target))) {
@@ -120,6 +128,7 @@ function readPage(root: string, path: string): Page {
       file: target,
       line: 1,
       entry: entry?.name,
+      preview,
     });
   };
   const tree = parsePage(source);
@@ -150,6 +159,7 @@ function readPage(root: string, path: string): Page {
           file,
           line: line + 1,
           entry: entry?.name,
+          preview: previewAround(parents),
         });
         return undefined;
       case "link":
@@ -158,7 +168,7 @@ function readPage(root: string, path: string): Page {
       case "mdxJsxFlowElement":
       case "mdxJsxTextElement": {
         if (node.name === "include") {
-          include(node, line);
+          include(node, line, previewAround(parents));
           return SKIP;
         }
         if (node.name !== null && /^[A-Z]/.test(node.name))

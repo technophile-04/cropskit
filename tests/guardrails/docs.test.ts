@@ -109,7 +109,7 @@ function run(root: string, ...flags: string[]): { status: number | null; output:
 test("a site that is complete and true passes", () => {
   expect(run(site())).toEqual({
     status: 0,
-    output: "✓ examples\n✓ coverage\n✓ cross-links\n✓ links\n✓ redirects\n✓ prose\n",
+    output: "✓ examples\n✓ previews\n✓ coverage\n✓ cross-links\n✓ links\n✓ redirects\n✓ prose\n",
   });
 });
 
@@ -215,6 +215,83 @@ describe("an example that is a file of the site", () => {
     expect(output).toContain(
       `${page("learn/greeting")}:16 includes ./gone.tsx, which does not exist`,
     );
+    expect(status).toBe(1);
+  });
+});
+
+/** A page whose one example is around a preview, and the demo that runs there. */
+const preview = (shown: string, live: string): Record<string, string> => ({
+  [page("guides/greet")]: `${GUIDE}
+<ExamplePreview demo="hello" title="Hello">
+
+\`\`\`tsx
+import { ConnectButton } from "@cropskit/ui";
+
+export const Shown = () => ${shown};
+\`\`\`
+
+</ExamplePreview>
+`,
+  "apps/web/src/components/example-preview.tsx": `const PREVIEWS = {
+  hello: {
+    Demo: lazy(() => import("./docs-demos/greeting")),
+    height: "",
+  },
+};
+`,
+  "apps/web/src/components/docs-demos/greeting.tsx": `import { AccountPanel, ConnectButton as Button } from "@cropskit/ui";
+
+export default () => ${live};
+`,
+});
+
+describe("previews", () => {
+  test.each([
+    [
+      "has the same props, whatever their values",
+      "<ConnectButton resolveEns />",
+      "<Button resolveEns={isOn} />",
+    ],
+    ["keeps its dialog in the page", "<ConnectButton />", "<Button portalContainer={stage} />"],
+    [
+      "renders another component too",
+      "<ConnectButton />",
+      "<><Button /><AccountPanel showBalance /></>",
+    ],
+    ["renders the component through one of its own", "<ConnectButton resolveEns />", "<App />"],
+  ])("accepts a demo that %s", (_, shown, live) => {
+    expect(run(site(preview(shown, live))).output).toContain("✓ previews");
+  });
+
+  const place = `${page("guides/greet")}:23`;
+  test.each([
+    [
+      "a prop that only the demo has",
+      preview("<ConnectButton />", "<Button resolveEns />"),
+      `${place} <ConnectButton> lacks \`resolveEns\`, which its preview "hello" has`,
+    ],
+    [
+      "a prop that only the code has",
+      preview("<ConnectButton showBalance />", "<Button />"),
+      `${place} <ConnectButton> has \`showBalance\`, which its preview "hello" lacks`,
+    ],
+    [
+      "a container that only the code has",
+      preview("<ConnectButton portalContainer={section} />", "<Button />"),
+      `${place} <ConnectButton> has \`portalContainer\`, which its preview "hello" lacks`,
+    ],
+    [
+      "a demo that it cannot find",
+      {
+        ...preview("<ConnectButton />", "<Button />"),
+        "apps/web/src/components/example-preview.tsx": "const PREVIEWS = {};\n",
+      },
+      `${page("guides/greet")}:21 apps/web/src/components/example-preview.tsx has no preview "hello"`,
+    ],
+  ])("reports %s", (_, changes, problem) => {
+    const { status, output } = run(site(changes));
+    expect(output).toContain(problem);
+    expect(output).toContain("✗ previews");
     expect(status).toBe(1);
   });
 });
