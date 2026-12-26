@@ -1,6 +1,13 @@
 import { createRequire } from "node:module";
 import type Axe from "axe-core";
-import { type Browser, type BrowserContext, chromium, type Page } from "playwright";
+import type { RunOptions } from "axe-core";
+import {
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  chromium,
+  type Page,
+} from "playwright";
 import { afterAll, beforeAll, expect, inject } from "vite-plus/test";
 import { installExtension } from "./extension.ts";
 
@@ -16,6 +23,9 @@ beforeAll(async () => {
   browser = await chromium.launch(LINUX_SCROLLBARS);
 });
 afterAll(() => browser.close());
+
+/** A page in the browser that the tests of a file share. */
+export const newPage = (options: BrowserContextOptions): Promise<Page> => browser.newPage(options);
 
 export type Extension = Parameters<typeof installExtension>[0];
 type Visit = {
@@ -68,8 +78,12 @@ export async function visit(
 
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
-/** What axe has to say about a part of the page, once it has stopped moving. */
-export async function auditOf(page: Page, selector: string): Promise<string[]> {
+/** What axe has to say about a part of the page, by all rules or only some, once it stopped moving. */
+export async function auditOf(
+  page: Page,
+  selector: string,
+  options: RunOptions = {},
+): Promise<string[]> {
   await page.evaluate(() =>
     Promise.all(
       document
@@ -80,12 +94,15 @@ export async function auditOf(page: Page, selector: string): Promise<string[]> {
     ),
   );
   if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: axe });
-  return page.evaluate(async (root) => {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the script above puts it there.
-    const { run } = (window as unknown as { axe: typeof Axe }).axe;
-    const { violations } = await run(root);
-    return violations.flatMap(({ id, nodes }) =>
-      nodes.map(({ target, failureSummary }) => `${id}: ${target.join()} ${failureSummary}`),
-    );
-  }, selector);
+  return page.evaluate(
+    async ([root, rules]) => {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the script above puts it there.
+      const { run } = (window as unknown as { axe: typeof Axe }).axe;
+      const { violations } = await run(root, rules);
+      return violations.flatMap(({ id, nodes }) =>
+        nodes.map(({ target, failureSummary }) => `${id}: ${target.join()} ${failureSummary}`),
+      );
+    },
+    [selector, options] as const,
+  );
 }

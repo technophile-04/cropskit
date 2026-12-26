@@ -25,8 +25,8 @@ export type CodeBlock = {
   line: number;
   /** The entry it is part of. */
   entry: string | undefined;
-  /** The demo of the `<ExamplePreview>` around it. */
-  preview: string | undefined;
+  /** The `<ExamplePreview>` around it. It has no name if that is not a plain string. */
+  preview: { name: string | undefined; line: number } | undefined;
 };
 
 export type PageLink = { href: string; line: number; entry: string | undefined };
@@ -72,20 +72,28 @@ const textOf = (nodes: readonly Nodes[]): string =>
     .map((node) => ("value" in node ? node.value : "children" in node ? textOf(node.children) : ""))
     .join("");
 
-/** The value of an attribute that is a plain string. */
+/** The value of an attribute that is a plain string, such as `a="b"` or `a={"b"}`. */
 function attributeOf(node: Nodes, name: string): string | undefined {
   if (!("attributes" in node)) return undefined;
   for (const attribute of node.attributes)
-    if (attribute.type === "mdxJsxAttribute" && attribute.name === name)
-      if (typeof attribute.value === "string") return attribute.value;
+    if (attribute.type === "mdxJsxAttribute" && attribute.name === name) {
+      const { value } = attribute;
+      if (typeof value === "string") return value;
+      const [statement] = value?.data?.estree?.body ?? [];
+      if (statement?.type !== "ExpressionStatement") return undefined;
+      const { expression } = statement;
+      if (expression.type === "Literal" && typeof expression.value === "string")
+        return expression.value;
+    }
   return undefined;
 }
 
-const previewAround = (parents: readonly Nodes[]): string | undefined =>
-  parents
-    .filter((parent) => "name" in parent && parent.name === "ExamplePreview")
-    .map((parent) => attributeOf(parent, "demo"))
-    .at(-1);
+function previewAround(parents: readonly Nodes[]): CodeBlock["preview"] {
+  const preview = parents.findLast(
+    (parent) => "name" in parent && parent.name === "ExamplePreview",
+  );
+  return preview && { name: attributeOf(preview, "demo"), line: preview.position?.start.line ?? 0 };
+}
 
 /** Fumadocs reads a trailing `[#id]` as the anchor. */
 function readHeading(node: HeadingNode): Heading {
@@ -114,7 +122,7 @@ function readPage(root: string, path: string): Page {
 
   let entry: { name: string; depth: number } | undefined;
   /** `<include lang="tsx">../file.tsx</include>`, which Fumadocs turns into a code block. */
-  const include = (node: Nodes, line: number, preview: string | undefined): void => {
+  const include = (node: Nodes, line: number, preview: CodeBlock["preview"]): void => {
     const link = "children" in node ? textOf(node.children).trim() : "";
     const target = join(dirname(file), link);
     if (!existsSync(join(root, target))) {

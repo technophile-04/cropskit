@@ -11,7 +11,8 @@ export async function scan(element: HTMLElement): Promise<string | undefined> {
 
 /**
  * The browser measures the element first, and then takes a picture of that place. If the page moved
- * in between, such as when a panel above went away, the picture shows something else.
+ * in between, such as when a panel above went away, the picture shows something else. The
+ * retries can go once Vitest measures and captures an element in one step.
  */
 async function photograph(element: HTMLElement): Promise<string> {
   const place = (): string => JSON.stringify(element.getBoundingClientRect());

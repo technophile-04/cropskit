@@ -219,79 +219,212 @@ describe("an example that is a file of the site", () => {
   });
 });
 
-/** A page whose one example is around a preview, and the demo that runs there. */
-const preview = (shown: string, live: string): Record<string, string> => ({
-  [page("guides/greet")]: `${GUIDE}
-<ExamplePreview demo="hello" title="Hello">
+const DEMOS = "apps/web/src/components";
+const PREVIEWS_FILE = `${DEMOS}/example-preview.tsx`;
+const HELLO = `${DEMOS}/docs-demos/greeting.tsx`;
 
-\`\`\`tsx
-import { ConnectButton } from "@cropskit/ui";
-
-export const Shown = () => ${shown};
-\`\`\`
-
-</ExamplePreview>
+/** Just enough of `@cropskit/ui` and React for an example to typecheck. */
+const UI_STUB = {
+  "node_modules/@cropskit/ui/package.json": JSON.stringify({
+    name: "@cropskit/ui",
+    type: "module",
+    exports: { ".": { types: "./index.d.ts" }, "./siwe": { types: "./siwe.d.ts" } },
+  }),
+  "node_modules/@cropskit/ui/index.d.ts": `type Props = { resolveEns?: boolean; showBalance?: boolean; portalContainer?: string };
+export declare const ConnectButton: (props: Props) => null;
+export declare const AccountPanel: (props: Props) => null;
 `,
-  "apps/web/src/components/example-preview.tsx": `const PREVIEWS = {
-  hello: {
-    Demo: lazy(() => import("./docs-demos/greeting")),
-    height: "",
-  },
+  "node_modules/@cropskit/ui/siwe.d.ts":
+    "export declare const SiweVerifyStep: (props: { compact?: boolean }) => null;\n",
+  "node_modules/react/package.json": JSON.stringify({
+    name: "react",
+    type: "module",
+    exports: { "./jsx-runtime": { types: "./jsx-runtime.d.ts" } },
+  }),
+  "node_modules/react/jsx-runtime.d.ts": `export declare const jsx: unknown, jsxs: unknown, Fragment: unknown;
+export declare namespace JSX {
+  type Element = unknown;
+  interface IntrinsicElements { p: { children?: unknown } }
+}
+`,
+};
+
+const SHOWN_IMPORT = 'import { ConnectButton } from "@cropskit/ui";';
+const LIVE_IMPORT = 'import { AccountPanel, ConnectButton as Button } from "@cropskit/ui";';
+const shownFile = (jsx: string, from = SHOWN_IMPORT): string =>
+  `${from}\n\nexport const Shown = () => ${jsx};\n`;
+const pageWith = (content: string, demo = 'demo="hello"'): string =>
+  `${GUIDE}\n<ExamplePreview ${demo} title="Hello">\n\n${content}\n\n</ExamplePreview>\n`;
+const fenced = (code: string): string => `\`\`\`tsx\n${code}\`\`\``;
+
+/** A site with one preview: `shown` is its code, and `live` is what its demo renders. */
+const preview = (
+  shown: string,
+  live: string,
+  { shownFrom = SHOWN_IMPORT, liveFrom = LIVE_IMPORT, demo = 'demo="hello"' } = {},
+): Record<string, string> => ({
+  ...UI_STUB,
+  [page("guides/greet")]: pageWith(fenced(shownFile(shown, shownFrom)), demo),
+  // `height` comes first here, and last on the site.
+  [PREVIEWS_FILE]: `const PREVIEWS: Record<string, Preview> = {
+  "good-bye": { height: "", Demo: lazy(() => import("./docs-demos/good-bye")) },
+  hello: { height: "", Demo: lazy(() => import("./docs-demos/greeting")) },
 };
 `,
-  "apps/web/src/components/docs-demos/greeting.tsx": `import { AccountPanel, ConnectButton as Button } from "@cropskit/ui";
-
-export default () => ${live};
-`,
+  [HELLO]: `${liveFrom}\n\nexport default () => ${live};\n`,
 });
 
 describe("previews", () => {
-  test.each([
+  test.each<[string, Record<string, string>]>([
     [
-      "has the same props, whatever their values",
-      "<ConnectButton resolveEns />",
-      "<Button resolveEns={isOn} />",
+      "the same props, whatever their values",
+      preview("<ConnectButton resolveEns />", "<Button resolveEns={isOn} />"),
     ],
-    ["keeps its dialog in the page", "<ConnectButton />", "<Button portalContainer={stage} />"],
     [
-      "renders another component too",
-      "<ConnectButton />",
-      "<><Button /><AccountPanel showBalance /></>",
+      "a container for its dialog",
+      preview("<ConnectButton />", "<Button portalContainer={stage} />"),
     ],
-    ["renders the component through one of its own", "<ConnectButton resolveEns />", "<App />"],
-  ])("accepts a demo that %s", (_, shown, live) => {
-    expect(run(site(preview(shown, live))).output).toContain("✓ previews");
+    [
+      "another component too",
+      preview("<ConnectButton />", "<><Button /><AccountPanel showBalance /></>"),
+    ],
+    [
+      "the component inside one of its own",
+      preview("<ConnectButton resolveEns />", "<App {...props} />"),
+    ],
+    [
+      "each of its buttons like one in the code",
+      preview(
+        "<p><ConnectButton /><ConnectButton resolveEns /></p>",
+        "<><Button resolveEns /><Button /><Button resolveEns /></>",
+      ),
+    ],
+    [
+      "a spread object where the code has a prop",
+      preview("<ConnectButton resolveEns />", '<Button {...{ "resolveEns": isOn }} />'),
+    ],
+    [
+      "a prop where the code has a spread object",
+      preview("<ConnectButton {...{ ...{ resolveEns: true } }} />", "<Button resolveEns />"),
+    ],
+    [
+      "its component from a namespace",
+      preview("<ConnectButton resolveEns />", "<UI.ConnectButton resolveEns />", {
+        liveFrom: 'import * as UI from "@cropskit/ui";',
+      }),
+    ],
+    [
+      "a name that the page has in an expression",
+      preview("<ConnectButton />", "<Button />", { demo: 'demo={"hello"}' }),
+    ],
+  ])("accepts a demo that has %s", (_, changes) => {
+    expect(run(site(changes))).toEqual({
+      status: 0,
+      output: expect.stringContaining("✓ examples\n✓ previews\n"),
+    });
   });
 
-  const place = `${page("guides/greet")}:23`;
-  test.each([
+  const at = `${page("guides/greet")}:23`;
+  const same = "Give both the same props";
+  const SIWE = {
+    shownFrom: 'import { SiweVerifyStep } from "@cropskit/ui/siwe";',
+    liveFrom: 'import { SiweVerifyStep } from "@cropskit/ui/siwe";',
+  };
+  const NAMESPACE = 'import * as UI from "@cropskit/ui";';
+  const included = "apps/web/src/components/docs-demos/shown.tsx";
+
+  test.each<[string, Record<string, string>, string]>([
     [
       "a prop that only the demo has",
       preview("<ConnectButton />", "<Button resolveEns />"),
-      `${place} <ConnectButton> lacks \`resolveEns\`, which its preview "hello" has`,
+      `${at} <ConnectButton> lacks \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
     ],
     [
       "a prop that only the code has",
       preview("<ConnectButton showBalance />", "<Button />"),
-      `${place} <ConnectButton> has \`showBalance\`, which its preview "hello" lacks`,
+      `${at} <ConnectButton> has \`showBalance\`, unlike ${HELLO}:3. ${same}`,
     ],
     [
       "a container that only the code has",
-      preview("<ConnectButton portalContainer={section} />", "<Button />"),
-      `${place} <ConnectButton> has \`portalContainer\`, which its preview "hello" lacks`,
+      preview('<ConnectButton portalContainer="main" />', "<Button />"),
+      `${at} <ConnectButton> has \`portalContainer\`, unlike ${HELLO}:3. ${same}`,
     ],
     [
-      "a demo that it cannot find",
+      "one of two buttons that lost a prop",
+      preview("<ConnectButton resolveEns />", "<>\n  <Button resolveEns />\n  <Button />\n</>"),
+      `${at} <ConnectButton> has \`resolveEns\`, unlike ${HELLO}:5. ${same}`,
+    ],
+    [
+      "a prop in a spread object of the demo",
+      preview("<ConnectButton />", "<Button {...{ resolveEns: true }} />"),
+      `${at} <ConnectButton> lacks \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "a prop in a spread object of the code",
+      preview("<ConnectButton {...{ resolveEns: true }} />", "<Button />"),
+      `${at} <ConnectButton> has \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "a component of another entry point",
+      preview("<SiweVerifyStep />", "<SiweVerifyStep compact />", SIWE),
+      `${at} <SiweVerifyStep> lacks \`compact\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "a component from a namespace",
+      preview("<UI.ConnectButton />", "<UI.ConnectButton resolveEns />", {
+        shownFrom: NAMESPACE,
+        liveFrom: NAMESPACE,
+      }),
+      `${at} <ConnectButton> lacks \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "code that is a file of the site",
+      {
+        ...preview("<ConnectButton />", "<Button resolveEns />"),
+        [page("guides/greet")]: pageWith(
+          '<include lang="tsx">../../../src/components/docs-demos/shown.tsx</include>',
+        ),
+        [included]: shownFile("<ConnectButton />"),
+      },
+      `${included}:3 <ConnectButton> lacks \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "a mismatch when the name is an expression",
+      preview("<ConnectButton />", "<Button resolveEns />", { demo: 'demo={"hello"}' }),
+      `${at} <ConnectButton> lacks \`resolveEns\`, unlike ${HELLO}:3. ${same}`,
+    ],
+    [
+      "a spread that it cannot read",
+      preview("<ConnectButton />", "<Button {...props} />"),
+      `${HELLO}:3 <ConnectButton> spreads props that nobody can read here. Write them out`,
+    ],
+    [
+      "a name that it cannot read",
+      preview("<ConnectButton />", "<Button />", { demo: "demo={name}" }),
+      `${page("guides/greet")}:18 <ExamplePreview> needs its demo as a string, such as demo="quick-start"`,
+    ],
+    [
+      "a preview that is not on the list",
+      preview("<ConnectButton />", "<Button />", { demo: 'demo="helo"' }),
+      `${page("guides/greet")}:18 there is no preview "helo". Add it to PREVIEWS in ${PREVIEWS_FILE}`,
+    ],
+    [
+      "a preview whose demo is gone",
+      preview("<ConnectButton />", "<Button />", { demo: 'demo="good-bye"' }),
+      `${PREVIEWS_FILE} imports ${DEMOS}/docs-demos/good-bye.tsx for "good-bye", which does not exist`,
+    ],
+    [
+      "a preview that imports no demo",
       {
         ...preview("<ConnectButton />", "<Button />"),
-        "apps/web/src/components/example-preview.tsx": "const PREVIEWS = {};\n",
+        [PREVIEWS_FILE]: 'const PREVIEWS = { hello: { Demo: Hello, height: "" } };\n',
       },
-      `${page("guides/greet")}:21 apps/web/src/components/example-preview.tsx has no preview "hello"`,
+      `${PREVIEWS_FILE} has to load "hello" as Demo: lazy(() => import("./docs-demos/…"))`,
     ],
   ])("reports %s", (_, changes, problem) => {
     const { status, output } = run(site(changes));
-    expect(output).toContain(problem);
-    expect(output).toContain("✗ previews");
+    expect(output).toContain(`✓ examples\n✗ previews\n`);
+    expect(output).toContain(`  ${problem}`);
     expect(status).toBe(1);
   });
 });
