@@ -1,4 +1,4 @@
-import axe, { type AxeResults } from "axe-core";
+import axe, { type AxeResults, type RunOptions } from "axe-core";
 import {
   type Browser,
   type BrowserContextOptions,
@@ -51,14 +51,18 @@ const popupOf = (page: Page): Locator => page.getByRole("dialog", { name: "Type 
 const isFocused = (control: Locator): Promise<boolean> =>
   control.evaluate((element) => element === document.activeElement);
 
-/** What axe has against the part of the page that `selector` matches. */
-async function violations(page: Page, selector: string): Promise<string[]> {
+/** What axe has against the part of the page that `selector` matches, by all rules or only some. */
+async function violations(
+  page: Page,
+  selector: string,
+  options: RunOptions = {},
+): Promise<string[]> {
   await page.evaluate(axe.source);
   await page.evaluate(() =>
     Promise.allSettled(document.getAnimations().map(({ finished }) => finished)),
   );
   const { violations: found } = await page.evaluate<AxeResults>(
-    `axe.run(${JSON.stringify(selector)})`,
+    `axe.run(${JSON.stringify(selector)}, ${JSON.stringify(options)})`,
   );
   return found.flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`));
 }
@@ -147,6 +151,26 @@ describe.concurrent("the popup of a type", () => {
     expect(last && last.y + last.height).toBeLessThanOrEqual(y + height);
     await page.close();
   });
+});
+
+describe.concurrent("the colors of code", () => {
+  const pages = [
+    "learn/testing-and-dev-wallet",
+    "learn/connection-flow",
+    "guides/sign-in-with-ethereum",
+    "reference/react",
+  ];
+  const themes = ["light", "dark"] as const;
+  test.each(pages.flatMap((path) => themes.map((theme) => [path, theme] as const)))(
+    "can be read on %s in the %s theme",
+    async (path, colorScheme) => {
+      const page = await open(`/docs/${path}`, 20_000, { colorScheme });
+      // A busy runner takes a while to draw it.
+      await page.locator("figure.shiki").first().waitFor();
+      expect(await violations(page, "figure.shiki", { runOnly: ["color-contrast"] })).toEqual([]);
+      await page.close();
+    },
+  );
 });
 
 const styleOf = (line: Locator) =>
