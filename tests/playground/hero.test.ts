@@ -7,7 +7,7 @@ let browser: Browser;
 beforeAll(async () => {
   browser = await chromium.launch();
 });
-afterAll(() => browser.close());
+afterAll(() => browser?.close());
 
 test("the homepage does not use a name that the glossary retired", async ({ onTestFinished }) => {
   const page = await browser.newPage();

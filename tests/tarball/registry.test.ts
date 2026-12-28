@@ -35,17 +35,20 @@ const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 beforeAll(async () => {
   work = await workDir("registry");
   await Promise.all([packAll(work), exec(shadcn, "build", "--output", join(work, "registry"))]);
-  [browser, extension, phone, stubborn] = await Promise.all([
-    chromium.launch(),
+  browser = await chromium.launch();
+  [extension, phone, stubborn] = await Promise.all([
     bundleExtension(),
     bundleExtension(PHONE),
     bundleExtension(STUBBORN),
   ]);
 });
 afterAll(async () => {
-  await rm(work, { recursive: true, force: true });
-  // Not there if `beforeAll` failed.
-  await browser?.close();
+  // Either is missing if `beforeAll` failed before it got there.
+  try {
+    await browser?.close();
+  } finally {
+    if (work) await rm(work, { recursive: true, force: true });
+  }
 });
 
 const apps = new Map<string, Promise<string>>();

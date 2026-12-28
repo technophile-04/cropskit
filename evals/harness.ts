@@ -53,7 +53,7 @@ export async function openLab(): Promise<Lab> {
   const cleanUps = [() => rm(work, { recursive: true, force: true })];
   const close = async (): Promise<void> => {
     // One that fails must not keep the others from running, nor hide what went wrong before.
-    for (const cleanUp of cleanUps) await cleanUp().catch(console.error);
+    for (const cleanUp of cleanUps.toReversed()) await cleanUp().catch(console.error);
   };
   try {
     return { ...(await setUp(work, cleanUps)), close };
