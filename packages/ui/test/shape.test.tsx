@@ -1,6 +1,6 @@
 import { CropsKitError, getWalletMeta } from "@cropskit/core";
 import type { ConnectDialog, ConnectView, MobileLink } from "@cropskit/react";
-import { mockWallet, wrongChainWallet } from "@cropskit/testing";
+import { mockChain, mockPairingWallet, mockWallet, wrongChainWallet } from "@cropskit/testing";
 import { AccountPanel, ConnectButton, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
 import { rainbow } from "@cropskit/walletconnect/catalog";
 import type { ReactNode } from "react";
@@ -10,7 +10,6 @@ import { useConnectors } from "wagmi";
 import { connect } from "wagmi/actions";
 import { mainnet } from "wagmi/chains";
 import { hasSlot, render, settled, slot } from "./app.tsx";
-import { phone } from "./phone.ts";
 import { scan } from "./scan.ts";
 
 beforeEach(() => page.viewport(1024, 768));
@@ -113,7 +112,7 @@ describe("without a radius", () => {
         <NetworkSwitcher chainId={mainnet.id} />
       </>,
       [connector],
-      () => new Promise(none),
+      mockChain({ answers: { eth_getBalance: () => new Promise(none) } }),
     );
     await expect.poll(() => config.state.status).toBe("disconnected");
     expect(roundOnes()).toEqual([]);
@@ -135,13 +134,13 @@ describe("without a radius", () => {
 
 test.each(["0px", "8px", "16px", "24px"])("a camera reads both codes at %s", async (value) => {
   radius(value);
-  const mobile = phone();
+  const mobile = mockPairingWallet();
   const { config } = render(
     <>
       <ConnectPanel />
       <AccountPanel />
     </>,
-    [mobile.connector],
+    [mobile],
   );
   await button(/Scan QR code/).click();
   await expect.poll(() => hasSlot("pairing-qr")).toBe(true);

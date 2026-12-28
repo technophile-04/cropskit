@@ -1,6 +1,12 @@
 import { wallet } from "@cropskit/core";
 import { pairingConnector } from "@cropskit/core/pairing";
-import { hungAuthorizedWallet, lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
+import {
+  hungAuthorizedWallet,
+  lockedWallet,
+  mockPairingWallet,
+  mockWallet,
+  rejectingWallet,
+} from "@cropskit/testing";
 import { ConnectButton, ConnectModal } from "@cropskit/ui";
 import { buildDeepLinkHref, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
@@ -16,7 +22,7 @@ import {
   settled,
   slot,
 } from "./app.tsx";
-import { phone, pretendIphone } from "./phone.ts";
+import { pretendIphone } from "./phone.ts";
 import { scan } from "./scan.ts";
 
 beforeEach(() => page.viewport(1024, 768));
@@ -123,8 +129,8 @@ describe("connecting", () => {
   });
 
   test("puts the phone first for a user without a wallet in this browser", async () => {
-    const mobile = phone();
-    render(<ConnectButton />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    render(<ConnectButton />, [mobile]);
     await connectButton.click();
     await expect.element(page.getByText("No browser wallets found")).toBeVisible();
     expect(getComputedStyle(slot("pairing-option")).backgroundColor).toBe("rgb(80, 68, 200)");
@@ -198,7 +204,7 @@ const look = async () => {
 
 describe("from asking to an answer", () => {
   test("keeps its way out in the same place, however tall the view", async () => {
-    render(<ConnectButton />, [lockedWallet(), phone().connector]);
+    render(<ConnectButton />, [lockedWallet(), mockPairingWallet()]);
     await connectButton.click();
     await expect.element(dialog).toBeVisible();
     const picker = await look();
@@ -375,7 +381,7 @@ describe("a wallet on a phone", () => {
       .spyOn(navigator.clipboard, "writeText")
       .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
     onTestFinished(() => refusal.mockRestore());
-    render(<ConnectButton />, [phone().connector]);
+    render(<ConnectButton />, [mockPairingWallet()]);
     await connectButton.click();
     await page.getByRole("button", { name: /Scan QR code/ }).click();
     await row("Copy link").click();
@@ -384,8 +390,8 @@ describe("a wallet on a phone", () => {
   });
 
   test("pairs with a code that a camera can read", async () => {
-    const mobile = phone();
-    const { connectedIds } = render(<ConnectButton />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    const { connectedIds } = render(<ConnectButton />, [mobile]);
     await connectButton.click();
     expect(mobile.count()).toBe(0);
     await page.getByRole("button", { name: /Scan QR code/ }).click();
@@ -398,13 +404,13 @@ describe("a wallet on a phone", () => {
     expect(await scan(slot("pairing-qr"))).toBe(mobile.uri());
 
     mobile.approve();
-    await expect.poll(connectedIds).toEqual(["walletConnect"]);
+    await expect.poll(connectedIds).toEqual(["mock-pairing"]);
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
   test("leaves nothing behind when the user cancels, and starts afresh", async () => {
-    const mobile = phone();
-    render(<ConnectButton />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    render(<ConnectButton />, [mobile]);
     for (const attempt of [1, 2]) {
       await connectButton.click();
       await page.getByRole("button", { name: /Scan QR code/ }).click();
@@ -420,8 +426,8 @@ describe("a wallet on a phone", () => {
   });
 
   test("offers a new code when the old one expired", async () => {
-    const mobile = phone({ codeLastsMs: 1_500 });
-    render(<ConnectButton />, [mobile.connector]);
+    const mobile = mockPairingWallet({ codeLastsMs: 1_500 });
+    render(<ConnectButton />, [mobile]);
     await connectButton.click();
     await page.getByRole("button", { name: /Scan QR code/ }).click();
     await expect.element(dialog, { timeout: 4_000 }).toHaveAccessibleName("Pairing code expired");
@@ -435,8 +441,8 @@ describe("a wallet on a phone", () => {
   test("opens from a real link that was ready before the tap", async () => {
     pretendIphone();
     await page.viewport(320, 640);
-    const mobile = phone();
-    render(<ConnectButton mobileWallets={[rainbow, metaMask, rabby]} />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    render(<ConnectButton mobileWallets={[rainbow, metaMask, rabby]} />, [mobile]);
     expect(mobile.count()).toBe(0);
     await connectButton.click();
     const link = page.getByRole("link", { name: "Rainbow" });
@@ -473,7 +479,7 @@ describe("the dialog on a small screen", () => {
       wallet(mockWallet({ name: "A Wallet With A Very Long Name Indeed" }), { group: "installed" }),
       wallet(mockWallet({ id: "passkey", name: "Passkey" }), { group: "social" }),
       wallet(mockWallet({ id: "mail", name: "Email" }), { group: "social" }),
-      phone().connector,
+      mockPairingWallet(),
     ]);
     await connectButton.click();
     await expect.element(dialog).toBeVisible();
@@ -490,7 +496,12 @@ describe("the dialog on a small screen", () => {
   test("scrolls instead of clipping on its side at 200% zoom", async () => {
     // A 740 x 360 phone on its side, zoomed in twice.
     await page.viewport(370, 180);
-    render(<ConnectButton />, [mockWallet(), lockedWallet(), rejectingWallet(), phone().connector]);
+    render(<ConnectButton />, [
+      mockWallet(),
+      lockedWallet(),
+      rejectingWallet(),
+      mockPairingWallet(),
+    ]);
     await connectButton.click();
     await expect.element(dialog).toBeVisible();
     await expectTouchable();

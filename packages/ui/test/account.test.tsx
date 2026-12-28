@@ -1,9 +1,10 @@
-import { mockWallet, wrongChainWallet } from "@cropskit/testing";
+import { mockChain, mockWallet, wrongChainWallet } from "@cropskit/testing";
 import { AccountPopover, Blockie, ConnectButton } from "@cropskit/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { CreateConnectorFn } from "wagmi";
+import { parseEther } from "viem";
+import type { CreateConnectorFn, Transport } from "wagmi";
 import {
   ALICE,
   ALICE_SHORT,
@@ -16,7 +17,6 @@ import {
   settled,
   slot,
 } from "./app.tsx";
-import { ens } from "./ens.ts";
 import { scan } from "./scan.ts";
 
 const BOB = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -25,11 +25,13 @@ beforeEach(() => page.viewport(1024, 768));
 const button = (name: string | RegExp) => page.getByRole("button", { name });
 const trigger = page.getByRole("button", { name: new RegExp(ALICE_SHORT) }).first();
 
-type Rpc = Parameters<typeof render>[2];
-
 /** Renders UI for a user whose wallet is connected. */
-async function connected(ui: ReactNode, connector: CreateConnectorFn = mockWallet(), rpc?: Rpc) {
-  const app = render(ui, [connector], rpc);
+async function connected(
+  ui: ReactNode,
+  connector: CreateConnectorFn = mockWallet(),
+  chain?: Transport,
+) {
+  const app = render(ui, [connector], chain);
   await expect.poll(() => app.config.state.status).toBe("disconnected");
   const [only] = app.config.connectors;
   if (!only) throw new Error("No connector");
@@ -78,7 +80,7 @@ describe("who the user is", () => {
     await connected(
       <ConnectButton resolveEns />,
       undefined,
-      ens({ claims: "alice.eth", owner: ALICE }),
+      mockChain({ ens: [{ address: ALICE, name: "alice.eth" }] }),
     );
     await expect.element(button("alice.eth Ethereum")).toBeVisible();
     await button("alice.eth Ethereum").click();
@@ -88,9 +90,10 @@ describe("who the user is", () => {
   });
 
   test("is not a name that belongs to someone else", async () => {
-    const asked = vi.fn(ens({ claims: "vitalik.eth", owner: BOB }));
-    await connected(<ConnectButton resolveEns />, undefined, asked);
-    await expect.poll(() => asked.mock.calls.length).toBeGreaterThanOrEqual(2);
+    const chain = mockChain({ ens: [{ address: ALICE, name: "vitalik.eth", owner: BOB }] });
+    const { requestCount } = await connected(<ConnectButton resolveEns />, undefined, chain);
+    // For the claim, and for who the name belongs to.
+    await expect.poll(requestCount).toBeGreaterThanOrEqual(2);
     await settled();
     await expect.element(trigger).toBeVisible();
     expect(hasSlot("ens")).toBe(false);
@@ -108,12 +111,11 @@ describe("who the user is", () => {
   });
 
   test("asks the network nothing unless the app opted in", async () => {
-    const asked = vi.fn(() => Promise.reject(new Error("Not now")));
-    await connected(<ConnectButton />, undefined, asked);
+    const { requestCount } = await connected(<ConnectButton />);
     await trigger.click();
     await expect.element(dialog).toBeVisible();
     await settled();
-    expect(asked).not.toHaveBeenCalled();
+    expect(requestCount()).toBe(0);
     expect(hasSlot("balance")).toBe(false);
   });
 });
@@ -235,18 +237,18 @@ describe("the account", () => {
   });
 
   test("shows the balance if the app wants it", async () => {
-    await connected(<ConnectButton showBalance />, undefined, async ({ method }) =>
-      method === "eth_getBalance" ? "0x14d1120d7b160000" : "0x1",
-    );
+    const chain = mockChain({ balance: parseEther("1.5") });
+    await connected(<ConnectButton showBalance />, undefined, chain);
     await trigger.click();
     await expect.element(page.getByText("1.5 ETH")).toBeVisible();
   });
 
   test("holds the place of the balance while it loads, and says so without showing words", async () => {
     let answer: ((balance: string) => void) | undefined;
-    await connected(<ConnectButton showBalance />, undefined, async ({ method }) =>
-      method === "eth_getBalance" ? new Promise((resolve) => (answer = resolve)) : "0x1",
-    );
+    const chain = mockChain({
+      answers: { eth_getBalance: () => new Promise((resolve) => (answer = resolve)) },
+    });
+    await connected(<ConnectButton showBalance />, undefined, chain);
     await trigger.click();
     await expect.poll(() => answer).toBeDefined();
     const line = slot("balance");
