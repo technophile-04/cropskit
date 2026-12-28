@@ -1,7 +1,7 @@
 {
   "name": "@cropskit/core",
   "version": "0.0.0",
-  "description": "Headless, zero-dependency wallet-connection core for wagmi v3 and viem v2.",
+  "description": "Headless, zero-dependency wallet-connection core for wagmi and viem.",
   "license": "MIT",
   "files": [
     "dist",

@@ -3,7 +3,7 @@
 **Decision:**
 1. **Standards split:** Finalized standards (EIP-1193, EIP-6963, SIWE, ERC-1271/6492, EIP-5792 + paymasters, EIP-7702 delegation status) live in stable core — including merging EIP-5792's `"0x0"` all-chain capabilities that `viem@2.58.15` ignores. Draft/Review ERCs (`7715`, `7811`, `7846`, `7828`/`7930`) stay under `/experimental/*` with no semver promise.
 2. **Single-session deadline reconnect:** On reload, restore only the last-used wallet (`recentConnectorId`), enforce a per-wallet timeout so hung extensions never freeze the app, and disconnect every active session in one click (unless multi-connection is explicitly enabled).
-3. **First-class testing & local dev:** Ship `@cropskit/testing` (deterministic mock & hostile wallets + conformance suite) and `@cropskit/dev` (local ephemeral wallet + Hardhat/Anvil agent CLI), completely independent of `burner-connector`.
+3. **First-class testing & local dev:** Ship `@cropskit/testing` (deterministic Mock Wallets and failure presets + conformance suite) and `@cropskit/dev` (local ephemeral wallet + Hardhat/Anvil agent CLI), completely independent of `burner-connector`.
 
 ## Why not the alternatives
 

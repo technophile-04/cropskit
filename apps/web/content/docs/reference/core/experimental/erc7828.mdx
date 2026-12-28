@@ -21,7 +21,7 @@ Formats an address paired with its chain qualifier (for example, `alice.eth@base
 
 Appends an 8-character checksum when both a raw hex address and numeric chain ID are supplied.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `parseInteropAddress` [#parseInteropAddress]
 
@@ -31,7 +31,7 @@ function parseInteropAddress(text: string): ParsedInteropAddress;
 
 Parses an ERC-7828 text address without performing ENS resolution or throwing exceptions.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `ParsedInteropAddress` [#ParsedInteropAddress]
 
@@ -59,7 +59,7 @@ Discriminated result returned by `parseInteropAddress`.
 - `chainId`: Populated when `chain` encodes a numeric chain ID; omitted for named labels.
 - `uncheckedChecksum`: Present when a checksum was included alongside an unresolved ENS name or chain label. Resolve both, then verify against `getInteropChecksum`.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `getInteropChecksum` [#getInteropChecksum]
 
@@ -69,7 +69,7 @@ function getInteropChecksum(target: { address: Address; chainId: number }): stri
 
 Computes the 8-character checksum suffix following `#` in an ERC-7828 interoperable address.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ## Bytes [#bytes]
 
@@ -83,7 +83,7 @@ function encodeInteropAddress(
 
 Encodes an EVM address, chain ID, or both into ERC-7930 binary hex format.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `decodeInteropAddress` [#decodeInteropAddress]
 
@@ -93,7 +93,7 @@ function decodeInteropAddress(data: Hex): DecodedInteropAddress;
 
 Decodes ERC-7930 binary hex bytes into an address and/or chain ID without throwing.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `DecodedInteropAddress` [#DecodedInteropAddress]
 
@@ -114,4 +114,4 @@ type DecodedInteropAddress =
 
 Discriminated result returned by `decodeInteropAddress`. `unsupported` indicates a syntactically valid non-EVM chain namespace.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).

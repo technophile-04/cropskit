@@ -16,8 +16,8 @@ export const ANSWER_MS = 900;
 export const answerLater = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ANSWER_MS));
 
-/** An app for each Hostile Wallet that can stop a connection, with that wallet alone. */
-export const HOSTILE_APPS = {
+/** An app for each failure preset, with that wallet alone. */
+export const FAILURE_APPS = {
   hung: () => ({
     config: sandboxConfig({ connectors: [hungAuthorizedWallet()], recent: "hung" }),
   }),
@@ -47,9 +47,9 @@ export const HOSTILE_APPS = {
   },
 } satisfies Record<string, () => SandboxApp>;
 
-export type HostileId = keyof typeof HOSTILE_APPS;
+export type FailureId = keyof typeof FAILURE_APPS;
 
-export const HOSTILE_NAMES: Record<HostileId, { name: string }> = {
+export const FAILURE_NAMES: Record<FailureId, { name: string }> = {
   hung: { name: "Hung" },
   locked: { name: "Locked" },
   rejecting: { name: "Rejecting" },

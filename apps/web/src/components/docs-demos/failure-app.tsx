@@ -5,8 +5,8 @@ import type { ReactNode, RefObject } from "react";
 import { mainnet } from "wagmi/chains";
 import { WalletPanels } from "@/components/wallet-panels";
 
-/** Everything of the kit that a Hostile Wallet can upset. */
-export function HostileApp({ portal }: { portal: RefObject<HTMLElement | null> }): ReactNode {
+/** Everything of the kit that a failure preset can upset. */
+export function FailureApp({ portal }: { portal: RefObject<HTMLElement | null> }): ReactNode {
   const dialog = useConnectDialog();
   return (
     <>

@@ -134,12 +134,12 @@ const readJson = async (json: Locator | undefined): Promise<unknown> =>
 const codeOf = (demo: Locator): Promise<string | null> =>
   demo.locator("figure pre").first().textContent();
 
-async function openHostile(
+async function openFailure(
   screen: Screen,
   name: string,
   context: Opening,
 ): Promise<{ demo: Locator; isIn: (state: string) => Promise<void> }> {
-  const { demo } = await open(screen, "learn/testing-and-dev-wallet", "hostile-wallets", context);
+  const { demo } = await open(screen, "learn/testing-and-dev-wallet", "failure-presets", context);
   // It starts with the first one.
   if (name !== "Hung") await demo.getByRole("radio", { name }).check();
   const isIn = (state: string): Promise<void> =>
@@ -288,9 +288,9 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     await demo.locator('[data-slot="connect-panel"][data-view="picker"]').waitFor();
   });
 
-  describe("a Hostile Wallet", () => {
+  describe("a failure preset", () => {
     test("that hangs holds up nothing", async (context) => {
-      const { demo, isIn } = await openHostile(screen, "Hung", context);
+      const { demo, isIn } = await openFailure(screen, "Hung", context);
       await isIn("loading");
       await isIn("disconnected");
       await slot(demo, "wallet-option").click();
@@ -302,7 +302,7 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     });
 
     test("that is locked says so, and can start over", async (context) => {
-      const { demo } = await openHostile(screen, "Locked", context);
+      const { demo } = await openFailure(screen, "Locked", context);
       await slot(demo, "wallet-option").click();
       await slot(demo, "connect-panel").getByText("Still waiting?").waitFor();
       await demo.getByRole("button", { name: "Start over" }).click();
@@ -310,13 +310,13 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     });
 
     test("that rejects gets another try", async (context) => {
-      const { demo } = await openHostile(screen, "Rejecting", context);
+      const { demo } = await openFailure(screen, "Rejecting", context);
       await slot(demo, "wallet-option").click();
       await slot(demo, "retry").waitFor();
     });
 
     test("on a wrong chain is asked to switch", async (context) => {
-      const { demo, isIn } = await openHostile(screen, "Wrong chain", context);
+      const { demo, isIn } = await openFailure(screen, "Wrong chain", context);
       await slot(demo, "wallet-option").click();
       await isIn("unsupported-chain");
       await slot(demo, "account-panel").waitFor();
@@ -325,14 +325,14 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     });
 
     test("that is slow appears once it announces itself", async (context) => {
-      const { demo, isIn } = await openHostile(screen, "Delayed", context);
+      const { demo, isIn } = await openFailure(screen, "Delayed", context);
       await demo.locator('[data-slot="connect-panel"][data-view="empty"]').waitFor();
       await slot(demo, "wallet-option").click();
       await isIn("connected");
     });
 
     test("that is gone leaves nobody listening for extensions", async (context) => {
-      const { demo } = await openHostile(screen, "Delayed", context);
+      const { demo } = await openFailure(screen, "Delayed", context);
       for (const name of ["Locked", "Delayed", "Locked", "Delayed", "Locked"])
         await demo.getByRole("radio", { name }).check();
       await slot(demo, "wallet-option").waitFor();
@@ -396,8 +396,8 @@ describe.concurrent.each(SCREENS)("on $screen", (screen) => {
     await dialog.waitFor({ state: "detached" });
   });
 
-  test("the selectors of a spec follow what a Hostile Wallet does", async (context) => {
-    const path = "guides/run-agent-and-hostile-wallet-tests";
+  test("the selectors of a spec follow what a failure preset does", async (context) => {
+    const path = "guides/test-wallet-flows";
     const { page, demo } = await open(screen, path, "dom-inspector", context);
     context.expect(await codeOf(demo)).toContain('"data-error-code", "E_USER_REJECTED"');
     const selectors = async (): Promise<string[]> =>

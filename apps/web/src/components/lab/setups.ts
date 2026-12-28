@@ -1,6 +1,6 @@
 import { eip5792Wallet, mockWallet } from "@cropskit/testing";
 import { sandboxConfig } from "@/lib/sandbox/config";
-import { HOSTILE_APPS } from "@/lib/sandbox/hostile-apps";
+import { FAILURE_APPS } from "@/lib/sandbox/failure-apps";
 import type { SandboxApp } from "@/lib/sandbox/sandbox";
 import type { ScenarioId } from "./scenarios";
 
@@ -34,9 +34,9 @@ async function choose({ see, sleep, click }: Pilot): Promise<void> {
 }
 
 export const SETUPS: Record<ScenarioId, () => Setup> = {
-  hung: () => ({ ...HOSTILE_APPS.hung(), play: choose }),
+  hung: () => ({ ...FAILURE_APPS.hung(), play: choose }),
   locked: () => ({
-    ...HOSTILE_APPS.locked(),
+    ...FAILURE_APPS.locked(),
     async play(pilot) {
       const { click, see, sleep } = pilot;
       await choose(pilot);
@@ -46,7 +46,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
     },
   }),
   rejecting: () => ({
-    ...HOSTILE_APPS.rejecting(),
+    ...FAILURE_APPS.rejecting(),
     async play(pilot) {
       const { click, see, sleep } = pilot;
       await choose(pilot);
@@ -57,7 +57,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
     },
   }),
   wrongChain: () => ({
-    ...HOSTILE_APPS.wrongChain(),
+    ...FAILURE_APPS.wrongChain(),
     async play(pilot) {
       const { click, sleep, see } = pilot;
       await choose(pilot);
@@ -67,7 +67,7 @@ export const SETUPS: Record<ScenarioId, () => Setup> = {
       await see('[data-slot="connect-button"][data-state="connected"]');
     },
   }),
-  delayed: () => ({ ...HOSTILE_APPS.delayed(), play: choose }),
+  delayed: () => ({ ...FAILURE_APPS.delayed(), play: choose }),
   capabilities: () => ({
     config: sandboxConfig({ connectors: [eip5792Wallet({ connectDelayMs: READ_MS })] }),
     async play(pilot) {

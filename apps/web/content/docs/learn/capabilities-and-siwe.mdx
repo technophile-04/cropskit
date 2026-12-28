@@ -131,11 +131,11 @@ export async function verify(body: { message: string; signature: string }) {
 
 Always persist the `address` returned by verification rather than trusting an address field supplied by the client. If you already use Better Auth, follow [Sign-In with Ethereum (Better Auth)](/docs/guides/sign-in-with-ethereum).
 
-## Experimental Extensions [#experimental-extension]
+## Experimental subpaths [#experimental]
 
 Draft and Review ERCs evolve frequently: RPC method names and payload shapes can change even between minor releases. Placing them behind stable entry points would risk breaking production apps on routine upgrades.
 
-An **Experimental Extension** isolates each unstable standard under `@cropskit/core/experimental/*` with no semver guarantee until the specification finalizes:
+Each unstable standard therefore has its own subpath under `@cropskit/core/experimental/*`, with no semver guarantee until the specification finalizes:
 
 | Import                                | Standard          | Purpose                                               |
 | ------------------------------------- | ----------------- | ----------------------------------------------------- |

@@ -26,7 +26,7 @@ test("the homepage does not rely on a term that only the glossary explains", asy
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
-  expect(await page.locator("body").innerText()).not.toMatch(/Hostile Wallet/i);
+  expect(await page.locator("body").innerText()).not.toMatch(/(mock|hostile) wallet/i);
 });
 
 test("the homepage previews each feature, remembers the picker style and respects motion preferences", async ({

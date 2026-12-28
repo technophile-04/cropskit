@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/testing"
-description: Deterministic mock Wallets and Hostile Wallet connectors for unit and E2E test suites.
+description: Mock Wallets and failure presets for unit and E2E test suites.
 package: "@cropskit/testing"
 ---
 
@@ -16,11 +16,11 @@ npm install -D @cropskit/testing @cropskit/core
 function mockWallet(options?: MockWalletOptions): MockWallet;
 ```
 
-Creates a deterministic, scriptable wagmi connector that answers prompts programmatically without a browser extension.
+Creates a Mock Wallet, a deterministic wagmi connector that answers prompts programmatically without a browser extension.
 
 Connection state lives on the returned `MockWallet` object, so pass the same instance to two `createConfig` calls to simulate a page reload.
 
-Concept: [Deterministic mock Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+Concept: [Mock Wallets](/docs/learn/testing-and-dev-wallet#mock-wallet).
 
 ### `MockWalletOptions` [#MockWalletOptions]
 
@@ -53,7 +53,7 @@ Behavioral configuration for `mockWallet`.
 - `eip5792Capabilities`: Per-chain EIP-5792 capability map (including `"0x0"` for global capabilities).
 - `answers`: Per-RPC-method response handlers (for example, `personal_sign`); unhandled signing/sending methods reject with code `4200`.
 
-Concept: [Deterministic mock Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+Concept: [Mock Wallets](/docs/learn/testing-and-dev-wallet#mock-wallet).
 
 ### `MockWallet` [#MockWallet]
 
@@ -77,7 +77,7 @@ Wagmi connector factory augmented with test-side provider inspection and event t
 - `emitChainChanged`: Simulates a wallet-initiated chain change.
 - `emitDisconnect`: Simulates an abrupt wallet disconnection.
 
-Concept: [Deterministic mock Wallets](/docs/learn/testing-and-dev-wallet#scripted-wallets).
+Concept: [Mock Wallets](/docs/learn/testing-and-dev-wallet#mock-wallet).
 
 ### `eip5792Wallet` [#eip5792Wallet]
 
@@ -89,9 +89,9 @@ Preconfigured `mockWallet` advertising EIP-5792 capabilities under `"0x0"` and E
 
 Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
 
-## Hostile Wallets [#hostile-wallets]
+## Failure presets [#failure-presets]
 
-All Hostile Wallet presets accept `MockWalletOptions`.
+All failure presets accept `MockWalletOptions`.
 
 ### `hungAuthorizedWallet` [#hungAuthorizedWallet]
 
@@ -101,7 +101,7 @@ function hungAuthorizedWallet(options?: MockWalletOptions): MockWallet;
 
 Simulates a wallet whose passive `eth_accounts` authorization check hangs indefinitely while explicit `connect()` still succeeds.
 
-Concept: [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+Concept: [Failure presets](/docs/learn/testing-and-dev-wallet#failure-presets).
 
 ### `lockedWallet` [#lockedWallet]
 
@@ -111,7 +111,7 @@ function lockedWallet(options?: MockWalletOptions): MockWallet;
 
 Simulates a locked wallet that exposes no accounts and leaves its unlock prompt open; concurrent connection attempts reject with `-32002`.
 
-Concept: [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+Concept: [Failure presets](/docs/learn/testing-and-dev-wallet#failure-presets).
 
 ### `rejectingWallet` [#rejectingWallet]
 
@@ -121,7 +121,7 @@ function rejectingWallet(options?: MockWalletOptions): MockWallet;
 
 Simulates a user who declines every interactive request with EIP-1193 code `4001`.
 
-Concept: [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+Concept: [Failure presets](/docs/learn/testing-and-dev-wallet#failure-presets).
 
 ### `wrongChainWallet` [#wrongChainWallet]
 
@@ -131,7 +131,7 @@ function wrongChainWallet(options?: MockWalletOptions): MockWallet;
 
 Connects on an unconfigured chain ID to exercise `unsupported-chain` handling.
 
-Concept: [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+Concept: [Failure presets](/docs/learn/testing-and-dev-wallet#failure-presets).
 
 ### `delayedDiscoveryWallet` [#delayedDiscoveryWallet]
 
@@ -145,4 +145,4 @@ Simulates an EIP-6963 browser extension that announces itself after `announceAft
 
 Always call `uninstall()` in test teardown to prevent leaking listeners across specs.
 
-Concept: [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet).
+Concept: [Failure presets](/docs/learn/testing-and-dev-wallet#failure-presets).

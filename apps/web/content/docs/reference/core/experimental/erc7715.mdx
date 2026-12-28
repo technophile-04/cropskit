@@ -25,7 +25,7 @@ Requests scoped execution permissions allowing a delegate account (such as a ses
 
 Rejects with a `CropsKitError`, using `E_METHOD_UNSUPPORTED` when the Wallet does not implement ERC-7715.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `ExecutionPermissionRequest` [#ExecutionPermissionRequest]
 
@@ -47,7 +47,7 @@ Single execution permission request.
 - `permission`: Permission type, ERC-defined payload, and whether the user may adjust granted limits.
 - `rules`: Optional policy constraints such as `expiry`.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `GrantedExecutionPermission` [#GrantedExecutionPermission]
 
@@ -68,4 +68,4 @@ Permission granted by the Wallet. Users may adjust amounts or rules during appro
 - `dependencies`: Counterfactual account factories that must be deployed prior to redemption.
 - `delegationManager`: ERC-7710 delegation manager contract address.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).

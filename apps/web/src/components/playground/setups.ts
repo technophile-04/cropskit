@@ -4,7 +4,7 @@ import { type Config, createConfig, createStorage, http } from "wagmi";
 import { base, mainnet, sepolia } from "wagmi/chains";
 import { sandboxConfig } from "@/lib/sandbox/config";
 import { demoWallets } from "@/lib/sandbox/demo-wallets";
-import { answerLater, HOSTILE_APPS } from "@/lib/sandbox/hostile-apps";
+import { answerLater, FAILURE_APPS } from "@/lib/sandbox/failure-apps";
 import type { EdgeCaseId } from "./state-ids";
 
 /** Which wallets the stage offers: the visitor's own, or ones that live in this page. */
@@ -47,8 +47,8 @@ export const SETUPS: Record<AppId, () => Setup> = {
     const { connectors, memory, scan, approve } = sandbox;
     return { config: sandboxConfig({ connectors, memory }), scan, approve };
   },
-  locked: HOSTILE_APPS.locked,
-  declined: HOSTILE_APPS.rejecting,
+  locked: FAILURE_APPS.locked,
+  declined: FAILURE_APPS.rejecting,
   "wrong-network": () => ({
     config: sandboxConfig({
       connectors: [wrongChainWallet({ isAuthorized: true, onSwitchChain: answerLater })],

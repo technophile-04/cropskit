@@ -1,7 +1,7 @@
 import { mockWallet, type MockWalletOptions } from "@cropskit/testing";
 import { sandboxConfig } from "./config";
 import { demoWallets, SANDBOX_BROWSER } from "./demo-wallets";
-import { answerLater } from "./hostile-apps";
+import { answerLater } from "./failure-apps";
 
 /** An app with one wallet of each kind, where nobody is connected yet. */
 export function demoApp() {

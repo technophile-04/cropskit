@@ -3,7 +3,7 @@ import { ConnectPanel } from "@cropskit/ui";
 import { type ReactNode, useState } from "react";
 import { Choice } from "@/components/choice";
 import { DemoStage } from "@/components/demo-stage";
-import { HOSTILE_APPS } from "@/lib/sandbox/hostile-apps";
+import { FAILURE_APPS } from "@/lib/sandbox/failure-apps";
 import { Sandbox } from "@/lib/sandbox/sandbox";
 
 const FAILURES = {
@@ -27,7 +27,7 @@ export default function ConnectionAttempt(): ReactNode {
       }
       note={FAILURES[failure].note}
     >
-      <Sandbox key={failure} create={HOSTILE_APPS[failure]}>
+      <Sandbox key={failure} create={FAILURE_APPS[failure]}>
         {() => <ConnectPanel />}
       </Sandbox>
     </DemoStage>

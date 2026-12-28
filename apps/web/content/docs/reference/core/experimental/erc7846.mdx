@@ -19,7 +19,7 @@ Invokes `wallet_connect` to connect and negotiate capabilities in a single user 
 
 Because this bypasses wagmi's connection store, follow up with wagmi's `connect`. The Wallet already recognizes the origin and completes without a second prompt.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `WalletConnectResult` [#WalletConnectResult]
 
@@ -41,4 +41,4 @@ type WalletConnectResult =
 
 Result returned by `walletConnectWithCapabilities`. `accounts` contains granted capabilities per authorized address; `unsupported` indicates the Wallet does not implement `wallet_connect`.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).

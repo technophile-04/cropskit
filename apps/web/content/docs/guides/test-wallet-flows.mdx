@@ -1,9 +1,9 @@
 ---
-title: End-to-End Testing with Dev & Hostile Wallets
-description: Run deterministic Playwright specs and coding-agent workflows against Dev Wallet and Hostile Wallets.
+title: Test Wallet Flows End-to-End
+description: Run deterministic Playwright specs and coding-agent workflows against Dev Wallet and Mock Wallets.
 ---
 
-Automate wallet flows in Playwright and coding-agent loops without browser extensions: pair [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) for happy-path signing with [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet) for rejection, locked-prompt, and wrong-chain failure modes.
+Automate wallet flows in Playwright and coding-agent loops without browser extensions: pair [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) for happy-path signing with [failure presets](/docs/learn/testing-and-dev-wallet#failure-presets) for rejection, locked-prompt, and wrong-chain failure modes.
 
 Assumes an app rendering [`ConnectButton`](/docs/reference/ui#ConnectButton).
 
@@ -15,7 +15,7 @@ npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
 
 ## Mount test Wallets via query parameter [#config]
 
-Select a scripted connector via `?wallet=<mode>` during development and test runs while stripping test connectors from production builds:
+Select a test Wallet via `?wallet=<mode>` during development and test runs while stripping test connectors from production builds:
 
 ```ts title="src/test-wallets.ts"
 import { devWallet } from "@cropskit/dev";
