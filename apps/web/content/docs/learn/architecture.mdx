@@ -79,7 +79,7 @@ Combining email login from one vendor with mobile pairing from another often bre
 Three packages make up the runtime.
 
 - **`@cropskit/core`** provides framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Experimental Extensions.
-- **`@cropskit/react`** exports headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
+- **`@cropskit/react`** exports headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useNetworkSwitch`](/docs/reference/react#useNetworkSwitch), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
 - **`@cropskit/ui`** supplies accessible prebuilt components ([`ConnectButton`](/docs/reference/ui#ConnectButton), [`ConnectModal`](/docs/reference/ui#ConnectModal), [`AccountPopover`](/docs/reference/ui#AccountPopover), [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)) built strictly on top of the other two layers.
 
 You can adopt only the core logic, build custom dialogs over the headless hooks, or copy `@cropskit/ui` source files into your repository.

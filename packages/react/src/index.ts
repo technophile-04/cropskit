@@ -11,5 +11,11 @@ export {
 } from "./use-connect-dialog.ts";
 export { type ConnectFlow, type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
 export { useDisconnectWallet } from "./use-disconnect-wallet.ts";
+export {
+  type NetworkSwitch,
+  type NetworkSwitchOptions,
+  type NetworkSwitchState,
+  useNetworkSwitch,
+} from "./use-network-switch.ts";
 export { CropsKitSession, useWallet } from "./use-wallet.ts";
 export { useWallets, type WalletOption } from "./use-wallets.ts";
