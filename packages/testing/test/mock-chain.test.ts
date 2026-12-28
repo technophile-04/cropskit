@@ -1,5 +1,5 @@
 import { mockChain, type MockChainOptions, type MockEnsEntry } from "@cropskit/testing";
-import { createPublicClient, toCoinType } from "viem";
+import { type Chain, createPublicClient, erc20Abi, toCoinType } from "viem";
 import { base, mainnet } from "viem/chains";
 import { describe, expect, test, vi } from "vite-plus/test";
 
@@ -14,14 +14,26 @@ const ALICE_ENTRY: MockEnsEntry = {
 };
 
 /** What an app reads through: viem encodes each question and decodes each answer. */
-const appOn = (options?: MockChainOptions) =>
-  createPublicClient({ chain: mainnet, transport: mockChain(options) });
+const appOn = (options?: MockChainOptions, chain: Chain = mainnet) =>
+  createPublicClient({ chain, transport: mockChain(options) });
+/** The same, asking several things at once, as `wagmi` does by default. */
+const batchingAppOn = (options?: MockChainOptions) =>
+  createPublicClient({
+    batch: { multicall: true },
+    chain: mainnet,
+    transport: mockChain(options),
+  });
 
 describe("the chain itself", () => {
   test("is mainnet with empty accounts by default", async () => {
     const app = appOn();
     await expect(app.getChainId()).resolves.toBe(1);
     await expect(app.getBalance({ address: ALICE })).resolves.toBe(0n);
+  });
+
+  test("has the id of the client's chain, unless the test gives it another", async () => {
+    await expect(appOn({}, base).getChainId()).resolves.toBe(8453);
+    await expect(appOn({ chainId: 5 }, base).getChainId()).resolves.toBe(5);
   });
 
   test("has the id and the balance that the test gives it", async () => {
@@ -32,12 +44,33 @@ describe("the chain itself", () => {
 });
 
 describe("ENS names", () => {
-  test("lead from an address to its primary name, however the address is cased", async () => {
-    const app = appOn({
-      ens: [{ ...ALICE_ENTRY, address: "0xF39FD6E51AAD88F6F4CE6AB8827279CFFFB92266" }],
-    });
+  test("lead from an address to its primary name", async () => {
+    const app = appOn({ ens: [ALICE_ENTRY] });
     await expect(app.getEnsName({ address: ALICE })).resolves.toBe("alice.eth");
     await expect(app.getEnsName({ address: BOB })).resolves.toBeNull();
+  });
+
+  test("work both ways for addresses in capitals", async () => {
+    const app = appOn({
+      ens: [
+        { ...ALICE_ENTRY, address: "0xF39FD6E51AAD88F6F4CE6AB8827279CFFFB92266" },
+        {
+          address: BOB,
+          name: "bob.eth",
+          aliases: ["robert.eth"],
+          owner: "0xF39FD6E51AAD88F6F4CE6AB8827279CFFFB92266",
+        },
+      ],
+    });
+    await expect(app.getEnsName({ address: ALICE })).resolves.toBe("alice.eth");
+    for (const name of ["alice.eth", "al.eth", "bob.eth", "robert.eth"])
+      await expect(app.getEnsAddress({ name }), name).resolves.toBe(ALICE);
+  });
+
+  test("need a real address, and say so before anyone asks", () => {
+    expect(() => mockChain({ ens: [{ address: "0x1234", name: "alice.eth" }] })).toThrow(
+      /Address "0x1234" is invalid/,
+    );
   });
 
   test("lead back to the address, by the primary name and by each alias", async () => {
@@ -70,10 +103,66 @@ describe("ENS names", () => {
     await expect(app.getEnsText({ name: "alice.eth", key: "url" })).resolves.toBeNull();
   });
 
-  test("have an address on no other chain", async () => {
+  test("are for Ethereum, by its coin type too, and for no other chain", async () => {
     const app = appOn({ ens: [ALICE_ENTRY] });
+    const ethereum = 60n;
+    // `viem` leaves out the checksum when it is asked for a coin type.
+    await expect(app.getEnsAddress({ name: "alice.eth", coinType: ethereum })).resolves.toBe(
+      ALICE.toLowerCase(),
+    );
+    await expect(app.getEnsAddress({ name: "no.eth", coinType: ethereum })).resolves.toBeNull();
+    await expect(app.getEnsName({ address: ALICE, coinType: ethereum })).resolves.toBe("alice.eth");
     const coinType = toCoinType(base.id);
     await expect(app.getEnsAddress({ name: "alice.eth", coinType })).resolves.toBeNull();
+    await expect(app.getEnsName({ address: ALICE, coinType })).resolves.toBeNull();
+  });
+
+  test("come from ENS's own contract alone", async () => {
+    const app = appOn({ ens: [ALICE_ENTRY] });
+    const asked = app.getEnsName({ address: ALICE, universalResolverAddress: BOB, strict: true });
+    await expect(asked).rejects.toThrow(/answers no contract but/);
+  });
+});
+
+describe("several questions at once", () => {
+  test("get the answers that each would get alone", async () => {
+    const app = batchingAppOn({ balance: 7n, ens: [ALICE_ENTRY] });
+    await expect(
+      Promise.all([
+        app.getBalance({ address: ALICE }),
+        app.getEnsName({ address: ALICE }),
+        app.getEnsAddress({ name: "al.eth" }),
+        app.getEnsAvatar({ name: "nobody.eth" }),
+      ]),
+    ).resolves.toEqual([7n, "alice.eth", ALICE, null]);
+  });
+
+  test("fail one by one, each with its reason", async () => {
+    const app = batchingAppOn({ ens: [ALICE_ENTRY] });
+    const [name, supply] = await Promise.allSettled([
+      app.getEnsName({ address: ALICE }),
+      app.readContract({ address: BOB, abi: erc20Abi, functionName: "totalSupply" }),
+    ]);
+    expect(name).toMatchObject({ value: "alice.eth" });
+    expect(supply).toMatchObject({
+      reason: { message: expect.stringMatching(/answers no contract but.*`answers`/s) },
+    });
+  });
+
+  test("ask `answers` for the balance too", async () => {
+    const asked = vi.fn((_params: readonly unknown[]) => "0x9");
+    const app = batchingAppOn({ balance: 1n, answers: { eth_getBalance: asked } });
+    await expect(app.getBalance({ address: ALICE })).resolves.toBe(9n);
+    expect(asked).toHaveBeenCalledExactlyOnceWith([ALICE, "latest"]);
+  });
+
+  test("fail together if one of them must not fail", async () => {
+    const app = appOn();
+    const calls = app.multicall({
+      allowFailure: false,
+      contracts: [{ address: BOB, abi: erc20Abi, functionName: "totalSupply" }],
+    });
+    await expect(calls).rejects.toThrow(/answers no contract but/);
   });
 });
 
@@ -101,11 +190,11 @@ describe("answers by method name", () => {
     const app = appOn();
     await expect(app.getGasPrice()).rejects.toThrow(/does not support eth_gasPrice.*`answers`/s);
     const call = app.call({ to: BOB, data: "0x70a08231" });
-    await expect(call).rejects.toThrow(/`batch: { multicall: false }`.*`answers`/s);
+    await expect(call).rejects.toThrow(/answers no contract but.*`eth_call`.*`answers`/s);
   });
 });
 
-test("never uses the network", async () => {
+test("answers ENS and balances without a request, as long as the avatar is a data URI", async () => {
   const fetched = vi.spyOn(globalThis, "fetch");
   const app = appOn({ ens: [ALICE_ENTRY] });
   await app.getEnsAvatar({ name: "alice.eth" });

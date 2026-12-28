@@ -42,7 +42,7 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/dev": 4,
   "@cropskit/dev/local-node": 2,
   // These run in tests, so no visitor ever downloads them.
-  "@cropskit/testing": 3.5,
+  "@cropskit/testing": 4,
   "@cropskit/testing/conformance": 3,
   // With what its build has inside. Its one dependency, a parser, is not counted.
   "@cropskit/cli bin cropskit": 12,

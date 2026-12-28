@@ -46,8 +46,6 @@ const ethereum = {
 const config = createConfig({
   chains: [ethereum, base],
   connectors: [phone],
-  // The test answers plain requests, not a multicall.
-  batch: { multicall: !hasNames },
   ssr: true,
   transports: {
     [mainnet.id]: http(hasNames ? `${location.origin}/rpc` : undefined),

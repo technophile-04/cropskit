@@ -35,8 +35,6 @@ export function sandboxConfig(options: SandboxOptions = {}): Config {
     chains: [mainnet, base, sepolia],
     connectors,
     transports: { [mainnet.id]: chain, [base.id]: chain, [sepolia.id]: chain },
-    // It answers plain requests, not a multicall.
-    batch: { multicall: false },
     multiInjectedProviderDiscovery: discovers,
     ssr: true,
     storage,
