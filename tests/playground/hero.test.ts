@@ -67,9 +67,13 @@ test("the homepage previews each feature, remembers the picker style and respect
   expect(await hero.textContent()).toContain("cropskit dev fund --address 0x34aA…fDF3 --json");
   await page.clock.fastForward(1600);
   expect(await hero.textContent()).toContain('"blockNumber": 1482');
+  // The next block is due after 1500 ms, and the next frame after 1800 ms. On a clock that runs, a slow
+  // step could miss the time between them.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
   await button("Resume").click();
-  await page.clock.fastForward(1600);
+  await page.clock.runFor(1500);
   await hero.getByText("1483", { exact: true }).waitFor();
+  await page.clock.resume();
   await button("EIP-6963").click();
   expect(await hero.getByRole("link", { name: "EIP-6963" }).getAttribute("href")).toBe(
     "https://eips.ethereum.org/EIPS/eip-6963",
