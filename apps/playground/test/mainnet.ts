@@ -1,33 +1,36 @@
+import { mockChain, type MockChainOptions } from "@cropskit/testing";
 import {
   decodeFunctionData,
-  encodeAbiParameters,
   encodeFunctionResult,
   type Hex,
   multicall3Abi,
-  parseAbiParameters,
-  parseEther,
+  numberToHex,
   toFunctionSelector,
 } from "viem";
-import { type Named, resolveEns } from "../src/preview/ens.ts";
 
 const MULTICALL = toFunctionSelector("aggregate3((address,bool,bytes)[])");
-
 const BALANCE = toFunctionSelector("getEthBalance(address)");
 
-/** What a chain on which only `named` has a name answers, also when `viem` asks it several things at once. */
-export function answerCall(data: Hex, named: Named): Hex {
-  if (data.startsWith(BALANCE))
-    return encodeAbiParameters(parseAbiParameters("uint256"), [parseEther("1.5")]);
-  if (!data.startsWith(MULTICALL)) return resolveEns(data, named);
-  const { functionName, args } = decodeFunctionData({ abi: multicall3Abi, data });
-  if (functionName !== "aggregate3") throw new Error(`This chain does not know ${functionName}`);
-  const [calls] = args;
-  return encodeFunctionResult({
-    abi: multicall3Abi,
-    functionName: "aggregate3",
-    result: calls.map(({ callData }) => ({
-      success: true,
-      returnData: answerCall(callData, named),
-    })),
-  });
+/** A chain that also answers when `viem` asks it several things at once, as it does by default. */
+export function batchingChain(options: MockChainOptions) {
+  const chain = mockChain(options)({});
+
+  async function call(data: Hex): Promise<Hex> {
+    if (data.startsWith(BALANCE))
+      return numberToHex(BigInt(await chain.request({ method: "eth_getBalance" })), { size: 32 });
+    if (!data.startsWith(MULTICALL))
+      return chain.request({ method: "eth_call", params: [{ data }] });
+    const { functionName, args } = decodeFunctionData({ abi: multicall3Abi, data });
+    if (functionName !== "aggregate3") throw new Error(`This chain does not know ${functionName}`);
+    const [calls] = args;
+    const answers = await Promise.all(calls.map(({ callData }) => call(callData)));
+    return encodeFunctionResult({
+      abi: multicall3Abi,
+      functionName: "aggregate3",
+      result: answers.map((returnData) => ({ success: true, returnData })),
+    });
+  }
+
+  return async (method: string, params: readonly [{ data: Hex }]): Promise<unknown> =>
+    method === "eth_call" ? call(params[0].data) : chain.request({ method, params });
 }

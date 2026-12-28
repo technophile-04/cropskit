@@ -74,29 +74,35 @@ function declinesSwitch(): MockWalletOptions {
 
 /**
  * Keeps the extensions of this browser out of a simulation: nothing on the page hears an
- * announcement of any other wallet. Call it first, because listeners run in the order they came.
+ * announcement of any wallet but `known`. Call it first, because listeners run in the order they
+ * came. Returns a function that stops it.
  */
-function hearOnly(providers: readonly EIP1193Provider[]): void {
-  window.addEventListener(
-    "eip6963:announceProvider",
-    (event) => {
-      const provider: unknown = event instanceof CustomEvent ? event.detail?.provider : undefined;
-      if (!providers.some((known) => known === provider)) event.stopImmediatePropagation();
-    },
-    { capture: true },
-  );
+function hearOnly(known: readonly EIP1193Provider[]): () => void {
+  const onAnnounce = (event: Event): void => {
+    const provider: unknown = event instanceof CustomEvent ? event.detail?.provider : undefined;
+    if (!known.some((one) => one === provider)) event.stopImmediatePropagation();
+  };
+  window.addEventListener("eip6963:announceProvider", onAnnounce, { capture: true });
+  return () =>
+    window.removeEventListener("eip6963:announceProvider", onAnnounce, { capture: true });
 }
 
 /** Each wallet announces itself three times, and one is also where old apps look for a wallet. */
-function duplicates(): CreateConnectorFn[] {
+function duplicates(): Wallets {
   const simulated = [FERN, HARBOR].map((options) => mockWallet(options));
-  hearOnly(simulated.map(({ provider }) => provider));
+  const cleanUps = [hearOnly(simulated.map(({ provider }) => provider))];
   for (const announced of simulated) {
-    for (let i = 0; i < 3; i += 1) announced.announce();
+    for (let i = 0; i < 3; i += 1) cleanUps.push(announced.announce());
     // Real extensions may have locked it, and then refuse without a word.
     Reflect.set(window, "ethereum", announced.provider);
   }
-  return [injected()];
+  return {
+    connectors: [injected()],
+    discovers: true,
+    dispose() {
+      for (const cleanUp of cleanUps) cleanUp();
+    },
+  };
 }
 
 export type Wallets = {
@@ -105,6 +111,8 @@ export type Wallets = {
   recent?: string;
   /** Lets `wagmi` look for browser extensions. In a simulation it must not find real ones. */
   discovers?: boolean;
+  /** Takes the simulated wallets off the page again. */
+  dispose?: () => void;
 };
 
 /**
@@ -181,7 +189,7 @@ export function walletsFor(scenario: ScenarioId, memory: Memory): Wallets {
         recent: "hung",
       };
     case "duplicate":
-      return { connectors: duplicates(), discovers: true };
+      return duplicates();
     default:
       return { connectors: [installed(FERN), ...others] };
   }
