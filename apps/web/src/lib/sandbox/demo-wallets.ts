@@ -23,6 +23,8 @@ export const demoPhone = (): MockPairingWallet =>
     icon: icon("#15151d", "M11 6h10v20H11zm4 17h2"),
     accounts: [PHONE_ACCOUNT],
     uriDelayMs: 0,
+    // A phone that really scans it has no app for this, so it opens nothing.
+    scheme: "cropskit-demo",
   });
 
 /** Sandbox wallets that say what they are. None of them borrows the name of a real one. */
