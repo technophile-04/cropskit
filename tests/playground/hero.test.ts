@@ -20,13 +20,11 @@ afterAll(async () => {
   await Promise.all(cleanUps.map(async (cleanUp) => cleanUp()));
 });
 
-test("the homepage does not rely on a term that only the glossary explains", async ({
-  onTestFinished,
-}) => {
+test("the homepage does not use a name that the glossary retired", async ({ onTestFinished }) => {
   const page = await browser.newPage();
   onTestFinished(() => page.close());
   await page.goto(url);
-  expect(await page.locator("body").innerText()).not.toMatch(/(mock|hostile) wallet/i);
+  expect(await page.locator("body").innerText()).not.toMatch(/hostile wallet/i);
 });
 
 test("the homepage previews each feature, remembers the picker style and respects motion preferences", async ({

@@ -12,7 +12,7 @@ export default function QuickStart(): ReactNode {
   return (
     <Sandbox create={demoApp}>
       {({ scan }) => (
-        <DemoStage ref={stage} note="Connects to a mock Wallet.">
+        <DemoStage ref={stage} note="Connects to a Mock Wallet.">
           <ConnectButton resolveEns portalContainer={stage} />
           <ScanButton stage={stage} onScan={scan}>
             Simulate phone scan
