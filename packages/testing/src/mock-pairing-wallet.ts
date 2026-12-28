@@ -1,5 +1,5 @@
 import type { CreateConnectorFn } from "@wagmi/core";
-import { pairingConnector } from "@cropskit/core/pairing";
+import { pairingConnector, type PairingTransport } from "@cropskit/core/pairing";
 import { type Address, bytesToHex } from "viem";
 import { mockWallet } from "./mock-wallet.ts";
 
@@ -12,15 +12,20 @@ export type MockPairingWalletOptions = {
   accounts?: readonly [Address, ...Address[]];
   /** Chain the phone is on, whether or not the app supports it. Defaults to mainnet. */
   chainId?: number;
-  /** How long each pairing URI stays valid. Defaults to five minutes. */
+  /**
+   * How long each pairing URI stays valid. Defaults to five minutes. It ends on the next whole second,
+   * because that is all a URI can say. With `Infinity` it says nothing, and never expires.
+   */
   codeLastsMs?: number;
   /** How long the relay takes to come up with a pairing URI. Defaults to 50 ms. */
   uriDelayMs?: number;
+  /** What each pairing URI starts with. Defaults to `"wc"`, which wallets on a real phone open. */
+  scheme?: string;
 };
 
 /** A Mock Wallet on a phone: pass it to `connectors`, then scan its codes and answer from here. */
 export type MockPairingWallet = CreateConnectorFn & {
-  /** The latest pairing URI, or `""` before the first. */
+  /** The latest pairing URI that the app got, or `""` before the first. */
   uri(): string;
   /** The user scans the latest code and approves. Does nothing if no pairing is open. */
   approve(): void;
@@ -32,6 +37,9 @@ export type MockPairingWallet = CreateConnectorFn & {
   active(): number;
 };
 
+/** The longest that a timer can wait. A longer one goes off at once. */
+const MAX_DELAY_MS = 2 ** 31 - 1;
+
 const randomHex = (): string => bytesToHex(crypto.getRandomValues(new Uint8Array(32))).slice(2);
 
 /**
@@ -40,7 +48,7 @@ const randomHex = (): string => bytesToHex(crypto.getRandomValues(new Uint8Array
  */
 export function mockPairingWallet(options: MockPairingWalletOptions = {}): MockPairingWallet {
   const { id = "mock-pairing", name = "Mock Pairing Wallet", icon, ...rest } = options;
-  const { codeLastsMs = 300_000, uriDelayMs = 50, ...account } = rest;
+  const { codeLastsMs = 300_000, uriDelayMs = 50, scheme = "wc", ...account } = rest;
   const phone = mockWallet(account);
   const { provider } = phone;
   const open = new Set<Pick<MockPairingWallet, "approve" | "fail">>();
@@ -48,26 +56,34 @@ export function mockPairingWallet(options: MockPairingWalletOptions = {}): MockP
   let uri = "";
   let count = 0;
 
-  const connector: CreateConnectorFn = pairingConnector({
-    name,
-    ...(icon !== undefined && { icon }),
-    transport: {
+  /** The phone as one page reaches it. */
+  function createTransport(): PairingTransport {
+    /** Of the pairing that this page got its session from. Aborts once the page lets go of it. */
+    let paired: AbortSignal | undefined;
+    return {
       id,
       connect: ({ onUri, signal }) =>
         new Promise((resolve, reject) => {
-          const expiry = Math.floor((Date.now() + codeLastsMs) / 1_000);
-          const code = `wc:${randomHex()}@2?expiryTimestamp=${expiry}&relay-protocol=irn&symKey=${randomHex()}`;
-          uri = code;
+          const expiresAt = Math.ceil((Date.now() + codeLastsMs) / 1_000) * 1_000;
+          const expiry = Number.isFinite(expiresAt) ? `expiryTimestamp=${expiresAt / 1_000}&` : "";
+          const code = `${scheme}:${randomHex()}@2?${expiry}relay-protocol=irn&symKey=${randomHex()}`;
           count += 1;
 
           const close = (): void => {
             open.delete(pairing);
             clearTimeout(showing);
             clearTimeout(expiring);
+            signal.removeEventListener("abort", onAbort);
           };
           const pairing = {
             approve() {
+              // Timers run late in a busy page.
+              if (Date.now() >= expiresAt) {
+                expire();
+                return;
+              }
               close();
+              paired = signal;
               provider
                 .request({ method: "eth_requestAccounts" })
                 .then(() => resolve(provider), reject);
@@ -77,22 +93,38 @@ export function mockPairingWallet(options: MockPairingWalletOptions = {}): MockP
               reject(error);
             },
           };
+          const expire = (): void =>
+            pairing.fail(new DOMException("The pairing code expired.", "TimeoutError"));
+          // Not after an approval: the connector then turns the session down by itself.
+          const onAbort = (): void => pairing.fail(signal.reason);
+          const show = (): void => {
+            uri = code;
+            onUri(code);
+          };
+
           open.add(pairing);
-          signal.addEventListener("abort", () => pairing.fail(signal.reason), { once: true });
-          const expiring = setTimeout(
-            () => pairing.fail(new DOMException("The pairing code expired.", "TimeoutError")),
-            codeLastsMs,
-          );
-          const showing = uriDelayMs > 0 ? setTimeout(() => onUri(code), uriDelayMs) : undefined;
-          if (uriDelayMs <= 0) onUri(code);
+          signal.addEventListener("abort", onAbort);
+          const wait = expiresAt - Date.now();
+          const expiring = wait <= MAX_DELAY_MS ? setTimeout(expire, wait) : undefined;
+          const showing = uriDelayMs > 0 ? setTimeout(show, uriDelayMs) : undefined;
+          if (uriDelayMs <= 0) show();
         }),
       async restore() {
         const shared = await provider.request({ method: "eth_accounts" });
         return shared.length > 0 ? provider : null;
       },
-      disconnect: async () => phone.emitAccountsChanged([]),
-    },
-  });
+      async disconnect() {
+        // For an earlier pairing, called off while it was approved. The phone has moved on.
+        if (paired && !paired.aborted) return;
+        phone.emitAccountsChanged([]);
+      },
+    };
+  }
+
+  const connector: CreateConnectorFn = (config) =>
+    pairingConnector({ name, ...(icon !== undefined && { icon }), transport: createTransport() })(
+      config,
+    );
 
   return Object.assign(connector, {
     uri: () => uri,

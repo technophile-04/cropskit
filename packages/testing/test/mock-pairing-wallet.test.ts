@@ -62,6 +62,7 @@ describe("a pairing", () => {
     const outcome = login();
     await vi.advanceTimersByTimeAsync(49);
     expect(uris).toEqual([]);
+    expect(phone.uri()).toBe("");
     await vi.advanceTimersByTimeAsync(1);
     expect(uris).toEqual([phone.uri()]);
     // Five minutes from now.
@@ -91,6 +92,7 @@ describe("a pairing", () => {
     phone.approve();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(uris).toEqual([]);
+    expect(phone.uri()).toBe("");
     expect([phone.count(), phone.active()]).toEqual([1, 0]);
     expect(config.state.status).toBe("disconnected");
     await expect(connector.isAuthorized()).resolves.toBe(false);
@@ -127,14 +129,46 @@ describe("a pairing", () => {
     await expect(latest).resolves.toMatch(/^0x/);
   });
 
-  test("expires with its code", async () => {
-    const { phone, login } = setup({ codeLastsMs: 1_500 });
+  test.each([
+    // From 0.7 seconds past a whole one, so rounded up to the next.
+    { codeLastsMs: 1_500, lastsMs: 2_300 },
+    { codeLastsMs: 100, lastsMs: 300 },
+    { codeLastsMs: 300, lastsMs: 300 },
+  ])("lasts $lastsMs ms with codeLastsMs $codeLastsMs, as its code says", async (each) => {
+    vi.setSystemTime(1_800_000_000_700);
+    const { phone, login } = setup({ codeLastsMs: each.codeLastsMs, uriDelayMs: 0 });
     const outcome = login();
-    await vi.advanceTimersByTimeAsync(1_499);
+    expect(phone.uri()).toContain(`expiryTimestamp=${(1_800_000_000_700 + each.lastsMs) / 1_000}&`);
+    await vi.advanceTimersByTimeAsync(each.lastsMs - 1);
     expect(phone.active()).toBe(1);
     await vi.advanceTimersByTimeAsync(1);
     await expect(outcome).resolves.toBe("E_PAIRING_EXPIRED");
     expect(phone.active()).toBe(0);
+  });
+
+  test("cannot be approved after its code expired, even if timers run late", async () => {
+    const { phone, login } = setup({ codeLastsMs: 1_000, uriDelayMs: 0 });
+    const outcome = login();
+    vi.setSystemTime(1_800_000_001_000);
+    phone.approve();
+    await expect(outcome).resolves.toBe("E_PAIRING_EXPIRED");
+  });
+
+  // The second is longer than a timer can wait.
+  test.each([Infinity, 2 ** 40])("is still open after a day with codeLastsMs %d", async (lasts) => {
+    const { phone, login } = setup({ codeLastsMs: lasts, uriDelayMs: 0 });
+    const outcome = login();
+    if (lasts === Infinity) expect(phone.uri()).not.toContain("expiryTimestamp");
+    await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1_000);
+    expect(phone.active()).toBe(1);
+    phone.approve();
+    await expect(outcome).resolves.toMatch(/^0x/);
+  });
+
+  test("shows a code that no phone opens, if the test gives it another scheme", async () => {
+    const { phone, login } = setup({ scheme: "example", uriDelayMs: 0 });
+    void login();
+    expect(phone.uri()).toMatch(/^example:[0-9a-f]{64}@2\?/);
   });
 });
 
@@ -167,6 +201,51 @@ test("a session survives a reload, and ends with a disconnect until the next sca
   await again;
   expect(page.config.state.status).toBe("connected");
   expect(phone.count()).toBe(2);
+});
+
+/** A phone that has forgotten the app, and what the phone shares with it from then on. */
+async function forgotten() {
+  const app = setup({ uriDelayMs: 0 });
+  const first = app.login();
+  app.phone.approve();
+  await first;
+  const session = await getConnectorClient(app.config);
+  await disconnectWallet(app.config);
+  return { ...app, shared: () => session.request({ method: "eth_accounts" }) };
+}
+
+async function wait(steps: number): Promise<void> {
+  // One after another is the point.
+  // oxlint-disable-next-line no-await-in-loop
+  for (let i = 0; i < steps; i += 1) await Promise.resolve();
+}
+
+describe("an approval that crosses a cancellation", () => {
+  /** However far the approval got by the time of the cancellation. */
+  const steps = Array.from({ length: 12 }, (_, step) => step);
+
+  test.each(steps)("leaves no session on the phone, %d steps in", async (step) => {
+    const { phone, connector, login, shared } = await forgotten();
+    const outcome = login();
+    phone.approve();
+    await wait(step);
+    await connector.disconnect();
+    await outcome;
+    await expect.poll(shared).toEqual([]);
+  });
+
+  test.each(steps)("does not end the pairing that replaced it, %d steps in", async (step) => {
+    const { phone, config, login, shared } = await forgotten();
+    const replaced = login();
+    phone.approve();
+    await wait(step);
+    const latest = login();
+    phone.approve();
+    await Promise.all([replaced, latest]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await expect(shared()).resolves.toHaveLength(1);
+    expect(config.state.status).toBe("connected");
+  });
 });
 
 runAdapterConformanceSuite("mockPairingWallet", (scenario) => {

@@ -446,6 +446,7 @@ describe("a wallet on a phone", () => {
     expect(mobile.count()).toBe(0);
     await connectButton.click();
     const link = page.getByRole("link", { name: "Rainbow" });
+    await expect.poll(() => mobile.uri()).not.toBe("");
     // The catalog's own function decides what the address is.
     await expect
       .element(link)
