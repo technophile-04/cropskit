@@ -32,9 +32,7 @@ function takeNotes(): void {
   });
   document.addEventListener("securitypolicyviolation", ({ target, violatedDirective }) => {
     if (!(target instanceof Element)) return;
-    // The dev server adds the stylesheets of the site this way. A build links them.
-    const isOurs = target instanceof HTMLStyleElement && target.dataset.viteDevId === undefined;
-    if (isOurs || target.closest(".preview-live"))
+    if (target instanceof HTMLStyleElement || target.closest(".preview-live"))
       notes.blocked.push(`${violatedDirective}: ${target.outerHTML.slice(0, 200)}`);
   });
 }

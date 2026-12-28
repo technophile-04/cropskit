@@ -1,24 +1,13 @@
-import { resolve } from "node:path";
 import { type Browser, chromium } from "playwright";
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
-import { serve } from "../tarball/browser.ts";
+import { afterAll, beforeAll, expect, inject, test } from "vite-plus/test";
 
-const cleanUps: (() => void | Promise<void>)[] = [];
+const url = inject("site");
 let browser: Browser;
-let url: string;
 
 beforeAll(async () => {
-  url = await serve(
-    resolve(import.meta.dirname, "../../apps/web"),
-    ["vite", "dev", "--strictPort", "--bypass-lock"],
-    (cleanUp) => cleanUps.push(cleanUp),
-  );
   browser = await chromium.launch();
-  cleanUps.push(() => browser.close());
-}, 60_000);
-afterAll(async () => {
-  await Promise.all(cleanUps.map(async (cleanUp) => cleanUp()));
 });
+afterAll(() => browser.close());
 
 test("the homepage does not use a name that the glossary retired", async ({ onTestFinished }) => {
   const page = await browser.newPage();
