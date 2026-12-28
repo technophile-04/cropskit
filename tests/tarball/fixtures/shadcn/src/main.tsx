@@ -8,12 +8,11 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createConfig, custom, http, WagmiProvider } from "wagmi";
+import { createConfig, http, WagmiProvider } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
 import { AccountPanel } from "@/components/cropskit-account";
 import { ConnectButton, ConnectPanel } from "@/components/cropskit-connect";
 import { NetworkSwitcher } from "@/components/cropskit-network";
-import { ens } from "./ens";
 
 /** Nobody ever scans its codes, and they do not last. */
 const phone = pairingConnector({
@@ -35,15 +34,9 @@ const missing = {
   website: "https://missing.example/",
 };
 
-/** With `?owner=0x…`, a chain where every account claims `alice.eth`, which belongs to that one. */
+/** With `?names`, a chain that the test answers for, where accounts have names and a balance. */
 const search = new URLSearchParams(location.search);
-const owner = search.get("owner");
-const hasNames = owner !== null;
-const names = ens({ claims: "alice.eth", owner: owner as `0x${string}` });
-const inMemory = custom({
-  request: async (request) =>
-    request.method === "eth_getBalance" ? "0x14d1120d7b160000" : names(request),
-});
+const hasNames = search.has("names");
 /** Some chains end the address of their explorer with a slash. */
 const ethereum = {
   ...mainnet,
@@ -53,10 +46,13 @@ const ethereum = {
 const config = createConfig({
   chains: [ethereum, base],
   connectors: [phone],
-  // The chain in memory answers plain requests, not a multicall.
+  // The test answers plain requests, not a multicall.
   batch: { multicall: !hasNames },
   ssr: true,
-  transports: { [mainnet.id]: hasNames ? inMemory : http(), [base.id]: http() },
+  transports: {
+    [mainnet.id]: http(hasNames ? `${location.origin}/rpc` : undefined),
+    [base.id]: http(),
+  },
 });
 const queryClient = new QueryClient();
 const root = document.getElementById("root");
