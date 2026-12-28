@@ -27,6 +27,33 @@ export async function revokeAccess(): Promise<string> {
 
 Because [`mockWallet`](/docs/reference/testing#mockWallet) persists its internal state across configs, passing the same instance into a fresh `createConfig` simulates a full page reload.
 
+### Simulated chain and phone [#simulated-chain]
+
+A connected app still reads balances and ENS names from an RPC, and a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport) still waits for a phone to scan its QR code, so a Mock Wallet alone does not take a test offline. [`mockChain`](/docs/reference/testing#mockChain) replaces the RPC with a viem transport that answers from the records you pass it, and [`mockPairingWallet`](/docs/reference/testing#mockPairingWallet) is a Mock Wallet whose pairing URIs you approve from the test:
+
+```ts
+import { mockChain, mockPairingWallet } from "@cropskit/testing";
+import { connect, createConfig, getEnsName } from "@wagmi/core";
+import { mainnet } from "viem/chains";
+
+export async function pairAndReadName(): Promise<string | null> {
+  const phone = mockPairingWallet();
+  const chain = mockChain({
+    ens: [{ address: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266", name: "alice.eth" }],
+  });
+  const config = createConfig({
+    batch: { multicall: false }, // The simulated chain answers one call at a time.
+    chains: [mainnet],
+    connectors: [phone],
+    transports: { [mainnet.id]: chain },
+  });
+  const connecting = connect(config, { connector: phone });
+  phone.approve(); // The user scans the QR code and approves.
+  const { accounts } = await connecting;
+  return getEnsName(config, { address: accounts[0] }); // "alice.eth"
+}
+```
+
 ## Failure presets [#failure-presets]
 
 Happy-path tests miss the bugs that break real apps: extensions that hang during authorization, stay locked behind password screens, reject every call, connect on an unsupported chain, or announce themselves late.

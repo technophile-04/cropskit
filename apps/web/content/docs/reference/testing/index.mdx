@@ -1,6 +1,6 @@
 ---
 title: "@cropskit/testing"
-description: Mock Wallets and failure presets for unit and E2E test suites.
+description: Mock Wallets, failure presets, and a simulated chain for unit and E2E test suites.
 package: "@cropskit/testing"
 ---
 
@@ -88,6 +88,166 @@ function eip5792Wallet(options?: MockWalletOptions): MockWallet;
 Preconfigured `mockWallet` advertising EIP-5792 capabilities under `"0x0"` and Ethereum mainnet.
 
 Concept: [Runtime Capability probing](/docs/learn/capabilities-and-siwe#capability).
+
+## Mock pairing [#mock-pairing]
+
+### `mockPairingWallet` [#mockPairingWallet]
+
+```ts signature
+function mockPairingWallet(options?: MockPairingWalletOptions): MockPairingWallet;
+```
+
+Creates a Mock Wallet that connects over an in-memory Pairing Transport, so a test can show a QR code and answer it without a relay or a phone.
+
+Each connection attempt emits a new URI in WalletConnect's format, `wc:<topic>@2?expiryTimestamp=…&relay-protocol=irn&symKey=…`, with random keys that no relay knows. An attempt that nobody answers rejects with `E_PAIRING_EXPIRED` once its URI expires, and one that the app calls off emits nothing more.
+
+The session lives on the returned `MockPairingWallet`, so it survives a simulated page reload and ends when the app disconnects.
+
+```ts
+import { mockPairingWallet } from "@cropskit/testing";
+import { connect, createConfig, http } from "@wagmi/core";
+import { mainnet } from "viem/chains";
+
+export async function declineThenApprove(): Promise<number> {
+  const phone = mockPairingWallet({ uriDelayMs: 0 });
+  const config = createConfig({
+    chains: [mainnet],
+    connectors: [phone],
+    transports: { [mainnet.id]: http() },
+  });
+  const declined = connect(config, { connector: phone }).catch(() => undefined);
+  phone.fail(Object.assign(new Error("User rejected."), { code: 4001 }));
+  await declined;
+
+  const approved = connect(config, { connector: phone });
+  phone.approve();
+  await approved;
+  return phone.count(); // 2
+}
+```
+
+Concept: [Simulated chain and phone](/docs/learn/testing-and-dev-wallet#simulated-chain).
+
+### `MockPairingWalletOptions` [#MockPairingWalletOptions]
+
+```ts signature
+type MockPairingWalletOptions = {
+  id?: string;
+  name?: string;
+  icon?: string;
+  accounts?: readonly [Address, ...Address[]];
+  chainId?: number;
+  codeLastsMs?: number;
+  uriDelayMs?: number;
+};
+```
+
+Configuration for `mockPairingWallet`.
+
+- `id`: Connector ID (defaults to `"mock-pairing"`).
+- `accounts`: Account addresses on the phone (defaults to the first Anvil/Hardhat test account).
+- `chainId`: Chain ID the phone is on (defaults to Ethereum mainnet).
+- `codeLastsMs`: Lifetime of each pairing URI in milliseconds (defaults to `300_000`).
+- `uriDelayMs`: Delay before each pairing URI is emitted (defaults to `50`; `0` emits it immediately).
+
+Concept: [Simulated chain and phone](/docs/learn/testing-and-dev-wallet#simulated-chain).
+
+### `MockPairingWallet` [#MockPairingWallet]
+
+```ts signature
+type MockPairingWallet = CreateConnectorFn & {
+  uri(): string;
+  approve(): void;
+  fail(error: Error): void;
+  count(): number;
+  active(): number;
+};
+```
+
+Wagmi connector factory augmented with the phone's side of each pairing.
+
+- `uri`: Latest pairing URI, or `""` before the first attempt.
+- `approve`: Approves the latest open pairing. It has no effect when none is open.
+- `fail`: Rejects the latest open pairing with the given error.
+- `count`: Number of pairings started so far.
+- `active`: Number of pairings still waiting for an answer.
+
+Concept: [Simulated chain and phone](/docs/learn/testing-and-dev-wallet#simulated-chain).
+
+## Mock chain [#mock-chain]
+
+### `mockChain` [#mockChain]
+
+```ts signature
+function mockChain(options?: MockChainOptions): CustomTransport;
+```
+
+Creates a viem transport that answers `eth_chainId`, `eth_getBalance`, and ENS lookups from memory, without a network request.
+
+Set `batch: { multicall: false }` in the config, because the chain answers individual calls and rejects a multicall. Any other method or contract call rejects with code `4200` until `answers` scripts it.
+
+```ts
+import { mockChain } from "@cropskit/testing";
+import { createConfig } from "@wagmi/core";
+import { parseEther } from "viem";
+import { mainnet } from "viem/chains";
+
+export const config = createConfig({
+  batch: { multicall: false },
+  chains: [mainnet],
+  transports: {
+    // [!code focus:4]
+    [mainnet.id]: mockChain({
+      balance: parseEther("1.5"),
+      answers: { eth_blockNumber: () => "0x10" },
+    }),
+  },
+});
+```
+
+Concept: [Simulated chain and phone](/docs/learn/testing-and-dev-wallet#simulated-chain).
+
+### `MockChainOptions` [#MockChainOptions]
+
+```ts signature
+type MockChainOptions = {
+  chainId?: number;
+  balance?: bigint;
+  ens?: readonly MockEnsEntry[];
+  answers?: Partial<Record<string, (params: readonly any[]) => unknown>>;
+};
+```
+
+State and scripted responses for `mockChain`.
+
+- `chainId`: Chain ID returned by `eth_chainId` (defaults to `1`).
+- `balance`: Native balance of every account in wei (defaults to `0n`).
+- `ens`: ENS records, where the first matching entry wins and any other name or address resolves to nothing.
+- `answers`: Per-RPC-method response handlers, which take precedence over the built-in responses. Scripting `eth_call` therefore replaces the ENS lookups too.
+
+Concept: [Simulated chain and phone](/docs/learn/testing-and-dev-wallet#simulated-chain).
+
+### `MockEnsEntry` [#MockEnsEntry]
+
+```ts signature
+type MockEnsEntry = {
+  address: Address;
+  name: string;
+  aliases?: readonly string[];
+  owner?: Address;
+  avatar?: string;
+};
+```
+
+ENS records for one account in `mockChain`. Names and addresses match case-insensitively.
+
+- `address`: Account whose reverse lookup returns `name`.
+- `name`: Primary ENS name.
+- `aliases`: Additional names that resolve to the same address.
+- `owner`: Address that `name` and `aliases` resolve to (defaults to `address`). A different address reproduces a spoofed name, which an app must not display.
+- `avatar`: Avatar text record of `name` and `aliases`.
+
+Concept: [ENS names and avatars](/docs/learn/connection-flow#ens).
 
 ## Failure presets [#failure-presets]
 
