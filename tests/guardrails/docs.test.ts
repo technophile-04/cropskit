@@ -113,6 +113,32 @@ test("a site that is complete and true passes", () => {
   });
 });
 
+test("a signature may use a type of viem that the page does not import", () => {
+  const changes = {
+    "node_modules/viem/package.json": JSON.stringify({ name: "viem", types: "index.d.ts" }),
+    "node_modules/viem/index.d.ts": "export type CustomTransport = { key: 'custom' };",
+    "packages/kit/src/index.ts": `import type { CustomTransport } from "viem";
+export type Options = { loud?: boolean };
+export const greet = (name: string, _options?: Options): string => name;
+export const chain = (): CustomTransport => ({ key: "custom" });
+`,
+    [page("reference/kit")]: `${REFERENCE}
+### \`chain\` [#chain]
+
+\`\`\`ts signature
+function chain(): CustomTransport;
+\`\`\`
+
+See [Greeting](/docs/learn/greeting#greeting).
+`,
+    "apps/web/docs-urls.json": JSON.stringify({
+      ...URLS,
+      "/docs/reference/kit": ["Options", "chain", "greet"],
+    }),
+  };
+  expect(run(site(changes))).toEqual(expect.objectContaining({ status: 0 }));
+});
+
 test("a signature may spell out what the source composes, and be loose on request", () => {
   const source = `const HIDDEN: unique symbol = Symbol();
 type Base = { loud?: boolean };
