@@ -197,7 +197,7 @@ function frameOf(props: FrameProps) {
     children:
       account &&
       (view === "network" ? (
-        <NetworkList wallet={account.wallet} onSwitched={goBack} />
+        <NetworkList onSwitched={goBack} />
       ) : place.view === "receive" ? (
         <Receive
           address={account.wallet.address}
