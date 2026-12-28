@@ -331,12 +331,12 @@
 @media (prefers-reduced-motion: no-preference) {
   .ck-crop-brackets path,
   .ck-crop-guides path {
-    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .ck-crop:not([data-paused]) .ck-crop-specimen {
     transform-box: fill-box;
     transform-origin: center;
-    animation: ck-crop-enter 220ms ease-out;
+    animation: ck-crop-enter 150ms ease-out;
   }
   .ck-crop-dot {
     animation: ck-crop-pulse 1s ease-in-out infinite alternate;
