@@ -27,7 +27,7 @@ A single, cancellable user-initiated flow to connect a **Wallet** or complete a 
 _Avoid_: Pending state, modal state, login request
 
 **Network Switch**:
-A single, cancellable user-initiated request to move the connected **Wallet** to a configured chain, bounded by a deadline and cleared automatically when the wallet arrives on that chain, changes account or wallet, or disconnects.
+A single, cancellable user-initiated request to move the connected **Wallet** to a configured chain, bounded by a deadline. It completes when the wallet arrives on that chain, and is cleared automatically when the wallet leaves that chain again, changes account or wallet, or disconnects.
 _Avoid_: Chain modal state, switch mutation, chain request
 
 **Wallet State**:

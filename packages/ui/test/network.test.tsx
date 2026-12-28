@@ -1,10 +1,12 @@
 import { mockWallet, type MockWallet, wrongChainWallet } from "@cropskit/testing";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
+import { useState } from "react";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { connect } from "wagmi/actions";
 import { base, mainnet } from "wagmi/chains";
 import {
+  ALICE,
   ALICE_SHORT,
   dialog,
   expectAccessible,
@@ -72,6 +74,17 @@ async function sendForm(...connectors: [MockWallet, ...MockWallet[]]) {
       ]);
     },
   };
+}
+
+/** A page whose choice of network changes what the notice asks for. */
+function Checkout() {
+  const [chainId, setChainId] = useState<number>(mainnet.id);
+  return (
+    <>
+      <NetworkSwitcher chainId={chainId} />
+      <button onClick={() => setChainId(base.id)}>Pay on Base</button>
+    </>
+  );
 }
 
 /** How strongly a row of the network list shows. */
@@ -189,8 +202,11 @@ describe("a form on another network than the wallet", () => {
     expectUntouched();
   });
 
-  test("leaves at once for another account that is on the right network already", async () => {
-    const other = mockWallet({ id: "other", accounts: [BOB], chainId: mainnet.id });
+  test.each([
+    ["another account", BOB, "0x7099…79C8"],
+    ["the same account in another wallet", ALICE, ALICE_SHORT],
+  ] as const)("leaves at once for %s on the right network", async (_, account, shown) => {
+    const other = mockWallet({ id: "other", accounts: [account], chainId: mainnet.id });
     const { app } = await sendForm(walletOnBase().connector, other);
     await expect.element(page.getByText("You’re on Base")).toBeVisible();
     const claims: string[] = [];
@@ -202,11 +218,35 @@ describe("a form on another network than the wallet", () => {
     const second = app.config.connectors.find(({ id }) => id === "other");
     if (!second) throw new Error("No connector");
     await connect(app.config, { connector: second });
-    await expect.element(button("0x7099…79C8 Ethereum")).toBeVisible();
+    await expect.element(button(`${shown} Ethereum`)).toBeVisible();
     expect(hasSlot("network-switcher")).toBe(false);
     // Nobody switched, so nothing says so on its way out.
     expect(claims).toEqual([]);
   });
+
+  test.each(["pending", "failed"])(
+    "forgets a %s switch once the page needs another network",
+    async (before) => {
+      const answers: ((error: Error) => void)[] = [];
+      const connector = wrongChainWallet({
+        onSwitchChain: () => new Promise((_, reject) => void answers.push(reject)),
+      });
+      const app = render(<Checkout />, [connector]);
+      await expect.poll(() => app.config.state.status).toBe("disconnected");
+      const [only] = app.config.connectors;
+      if (!only) throw new Error("No connector");
+      await connect(app.config, { connector: only });
+      await button("Switch to Ethereum").click();
+      await expect.poll(() => answers.length).toBe(1);
+      if (before === "failed") answers[0]?.(declined);
+      await expect.poll(() => slot("network-switcher").dataset["state"]).toBe(before);
+
+      await button("Pay on Base").click();
+      await expect.element(button("Switch to Base")).toBeVisible();
+      expect(slot("network-switcher").dataset["state"]).toBe("idle");
+      expect(page.getByRole("alert").elements()).toEqual([]);
+    },
+  );
 
   test("names no network that the app does not know", async () => {
     await sendForm(wrongChainWallet());

@@ -183,22 +183,26 @@ Replacing an entire transaction form with a blocking "wrong network" screen disc
 
 </ExamplePreview>
 
-Behind the prompt is a **Network Switch**: one cancellable request at a time, with the same five-minute default deadline as a [Connection Attempt](#connection-attempt). The chain reported by the Wallet decides the outcome rather than the answer to the request, because some Wallets move without ever answering. Changing account, changing Wallet, or disconnecting clears the switch, so one account never sees what another declined.
+Behind the prompt is a **Network Switch**: a cancellable request with a deadline, like a [Connection Attempt](#connection-attempt). The chain that the Wallet is on decides the outcome rather than its answer to the request, because some Wallets move without ever answering.
 
-To draw the prompt yourself, [`useNetworkSwitch`](/docs/reference/react#useNetworkSwitch) exposes the same state without any markup:
+To draw the prompt yourself, [`useNetworkSwitch`](/docs/reference/react#useNetworkSwitch) exposes the same state without any markup. Like [`useConnectFlow`](/docs/reference/react#useConnectFlow), each call tracks its own switch, so call it once per prompt:
 
 ```tsx
-import { useNetworkSwitch } from "@cropskit/react";
+// [!fold]
+import { useNetworkSwitch, useWallet } from "@cropskit/react";
 import { base } from "wagmi/chains";
 
+// [!endfold]
 export function NeedsBase() {
-  const { state, current, switchTo, cancel } = useNetworkSwitch();
+  const wallet = useWallet();
+  const { state, current, switchTo, cancel } = useNetworkSwitch(); // [!code focus]
+  if (!("address" in wallet)) return <p>Connect a wallet first.</p>;
   if (current?.id === base.id) return null;
-  if (state.status === "pending") return <button onClick={cancel}>Cancel</button>;
+  if (state.status === "pending") return <button onClick={cancel}>Cancel</button>; // [!code focus]
   return (
     <p>
-      {state.status === "failed" && state.error.message}
-      <button onClick={() => void switchTo(base.id)}>Switch to Base</button>
+      {state.status === "failed" && `${state.error.message} ${state.error.remediation}`}
+      <button onClick={() => void switchTo(base.id)}>Switch to Base</button> {/* [!code focus] */}
     </p>
   );
 }

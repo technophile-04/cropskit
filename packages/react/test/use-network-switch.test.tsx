@@ -7,11 +7,13 @@ import {
 } from "@cropskit/react";
 import { mockWallet, type MockWallet } from "@cropskit/testing";
 import { act, render, renderHook } from "@testing-library/react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useLayoutEffect } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vite-plus/test";
+import { numberToHex } from "viem";
+import type { CreateConnectorFn } from "wagmi";
 import { connect } from "wagmi/actions";
 import { mainnet, sepolia } from "wagmi/chains";
-import { type App, browser, find, Providers } from "./app.tsx";
+import { type App, browser, deferred, find, Providers } from "./app.tsx";
 
 const inApp =
   (config: App) =>
@@ -51,7 +53,7 @@ async function openWith(
     act(() => void result.current.switchTo(chainId).then((answer) => answers.push(answer)));
     return answers;
   };
-  return { result, use, ask, unmount };
+  return { config, result, use, ask, unmount };
 }
 
 const open = (...wallets: [MockWallet, ...MockWallet[]]) => openWith(undefined, ...wallets);
@@ -117,12 +119,22 @@ test("says why the wallet did not switch, and can ask again", async () => {
   expect(again).toEqual([true]);
 });
 
-test("fails for a chain that is not in the config", async () => {
-  const { result, use, ask } = await open(mockWallet());
+test("refuses a chain that is not in the config, whatever the wallet would do", async () => {
+  const wallet = mockWallet();
+  const switchChain = vi.fn(async () => sepolia);
+  const permissive = Object.assign(
+    ((setup) => Object.assign(wallet(setup), { switchChain })) satisfies CreateConnectorFn,
+    wallet,
+  );
+  const { result, use, ask } = await open(permissive);
   await use("mock");
   const answers = ask(5);
-  await vi.waitFor(() => expect(answers).toEqual([false]));
-  expect(result.current.state).toMatchObject({ status: "failed", targetChainId: 5 });
+  const failed = { status: "failed", targetChainId: 5, error: { code: "E_UNSUPPORTED_CHAIN" } };
+  expect(result.current.state).toMatchObject(failed);
+  await act(async () => wallet.emitChainChanged(5));
+  expect(result.current.state).toMatchObject(failed);
+  expect(answers).toEqual([false]);
+  expect(switchChain).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -205,6 +217,80 @@ describe("the wallet has the last word", () => {
     expect(result.current.state).toEqual({ status: "switched", chainId: sepolia.id });
     expect(answers).toEqual([false]);
   });
+});
+
+/** A wallet whose answers leave out the `chainChanged` event. `moves` is whether it does what it says. */
+function silent({ moves }: { moves: boolean }) {
+  let chainId: number = mainnet.id;
+  const approval = deferred();
+  const wallet = mockWallet({
+    answers: {
+      eth_chainId: () => numberToHex(chainId),
+      wallet_switchEthereumChain: async ([target]) => {
+        await approval.promise;
+        if (moves) chainId = Number(target.chainId);
+        return null;
+      },
+    },
+  });
+  return { wallet, approve: () => act(async () => approval.resolve()) };
+}
+
+describe("a wallet that approves without announcing its new chain", () => {
+  const arrived = {
+    state: { status: "switched", chainId: sepolia.id },
+    current: { id: sepolia.id },
+  };
+
+  test("has switched if it is there when asked", async () => {
+    const { wallet, approve } = silent({ moves: true });
+    const { result, use, ask } = await open(wallet);
+    await use("mock");
+    const answers = ask(sepolia.id);
+    await approve();
+    await vi.waitFor(() => expect(result.current).toMatchObject(arrived));
+    expect(answers).toEqual([true]);
+  });
+
+  test("has failed if it is not, without a wait for the deadline", async () => {
+    const { wallet, approve } = silent({ moves: false });
+    const { result, use, ask } = await open(wallet);
+    await use("mock");
+    const answers = ask(sepolia.id);
+    await approve();
+    await vi.waitFor(() =>
+      expect(result.current).toMatchObject({
+        state: { status: "failed", targetChainId: sepolia.id, error: { code: "E_INTERNAL" } },
+        current: { id: mainnet.id },
+      }),
+    );
+    expect(answers).toEqual([false]);
+  });
+
+  test("is still followed after the user cancelled", async () => {
+    const { wallet, approve } = silent({ moves: true });
+    const { result, use, ask } = await open(wallet);
+    await use("mock");
+    ask(sepolia.id);
+    act(() => result.current.cancel());
+    await approve();
+    await vi.waitFor(() => expect(result.current.current).toMatchObject({ id: sepolia.id }));
+    expect(result.current.state).toEqual({ status: "idle" });
+  });
+});
+
+test("does not mistake another spelling of the address for another account", async () => {
+  const { wallet, requests } = scripted();
+  const { config, result, use, ask } = await open(wallet);
+  await use("mock");
+  const answers = ask(sepolia.id);
+  // The mock wallet's own account, which it announces with the capitals of the checksum.
+  const accounts = ["0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"] as const;
+  expect(config.state.connections.values().next().value?.accounts).not.toEqual(accounts);
+  act(() => find(config, "mock").emitter.emit("change", { accounts }));
+  expect(result.current.state).toEqual({ status: "pending", targetChainId: sepolia.id });
+  await act(async () => requests[0]?.approve());
+  expect(answers).toEqual([true]);
 });
 
 const BOB = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -340,6 +426,39 @@ describe("a component", () => {
     expect(vi.getTimerCount()).toBe(0);
     await act(async () => requests[0]?.approve());
     expect(answers).toEqual([false]);
+  });
+
+  test("that is gone cannot ask the wallet anymore", async () => {
+    const { wallet, requests } = scripted();
+    const { config, result, use, unmount } = await open(wallet);
+    await use("mock");
+    const { switchTo } = result.current;
+    unmount();
+    fakeClock();
+    const subscribe = vi.spyOn(config, "subscribe");
+    expect(await switchTo(sepolia.id)).toBe(false);
+    expect(requests).toEqual([]);
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test.each([false, true])("can ask in a layout effect (Strict Mode: %s)", async (isStrict) => {
+    const config = browser().load([mockWallet()]);
+    const answers: boolean[] = [];
+    const Eager = () => {
+      const { switchTo } = useNetworkSwitch();
+      useLayoutEffect(() => {
+        void switchTo(sepolia.id).then((answer) => answers.push(answer));
+      }, [switchTo]);
+      return null;
+    };
+    const { rerender } = render(<Restored />, {
+      wrapper: inApp(config),
+      reactStrictMode: isStrict,
+    });
+    await act(() => connect(config, { connector: find(config, "mock") }));
+    rerender([<Restored key="restored" />, <Eager key="eager" />]);
+    await vi.waitFor(() => expect(answers).toContain(true));
   });
 
   test("works in Strict Mode, and gets the same functions on every render", async () => {

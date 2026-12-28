@@ -204,22 +204,24 @@ Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 function useNetworkSwitch(options?: NetworkSwitchOptions): NetworkSwitch;
 ```
 
-Moves the connected Wallet to another configured chain and tracks the outcome, with a deadline, cancellation, and normalized errors. Each call tracks its own switch. Rendering the hook sends no request and starts no timer.
+Moves the connected Wallet to another configured chain and tracks the outcome, with a deadline, cancellation, and normalized errors. Each call tracks its own switch. Before `switchTo` is called, the hook makes no switch request and starts no deadline, although it runs the same passive session restore as `useWallet`.
 
 The state returns to `idle` when the account or the Wallet changes, or when the Wallet disconnects. Unmounting the component stops waiting.
 
 ```tsx
+// [!fold]
 import { useNetworkSwitch } from "@cropskit/react";
 
+// [!endfold]
 export function Networks({ onSwitched }: { onSwitched: () => void }) {
-  const { state, current, chains, switchTo } = useNetworkSwitch({ timeoutMs: 60_000 });
+  const { state, current, chains, switchTo } = useNetworkSwitch({ timeoutMs: 60_000 }); // [!code focus]
   return chains.map(({ id, name }) => (
     <button
       key={id}
       aria-current={id === current?.id}
       aria-disabled={state.status === "pending"}
       onClick={async () => {
-        if (await switchTo(id)) onSwitched();
+        if (await switchTo(id)) onSwitched(); // [!code focus]
       }}
     >
       {name}
@@ -261,7 +263,7 @@ Controller object returned by `useNetworkSwitch`.
 - `state`: Current `NetworkSwitchState`.
 - `current`: Configured chain that the Wallet is on. `undefined` while disconnected or on an unsupported chain.
 - `chains`: Every chain in your wagmi config.
-- `switchTo`: Asks the Wallet to move to `chainId`. Never rejects; resolves `true` once the Wallet is on that chain, and `false` if the switch fails or is cancelled. Also resolves `false`, without asking the Wallet, while disconnected, while another switch is pending, or when the Wallet is already on that chain.
+- `switchTo`: Asks the Wallet to move to `chainId`. Never rejects; resolves `true` once the Wallet is on that chain, and `false` if the switch fails or is cancelled. Also resolves `false`, without asking the Wallet, while disconnected, while a switch from the same hook call is pending, when the Wallet is already on that chain, or after the component unmounts.
 - `cancel`: Stops waiting, or clears a `failed` or `switched` state, and returns to `idle`. The prompt stays open in the Wallet, and an approval there still moves `current`.
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
@@ -281,7 +283,7 @@ Discriminated state of the latest Network Switch:
 - `idle`: Nothing was requested, or the last switch was cancelled or cleared.
 - `pending`: Waiting for the Wallet to arrive on `targetChainId`.
 - `switched`: The Wallet arrived on `chainId`, whether it answered the request or moved by itself. Returns to `idle` once the Wallet leaves that chain.
-- `failed`: The Wallet refused, or the deadline passed, with a normalized `CropsKitError`. Becomes `switched` if the Wallet arrives after all.
+- `failed`: The Wallet refused or did not move, or the deadline passed, with a normalized `CropsKitError`. Becomes `switched` if the Wallet arrives after all. A chain that is not in your wagmi config fails with `E_UNSUPPORTED_CHAIN` without asking the Wallet, and stays `failed` until `cancel` or the next `switchTo`.
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 

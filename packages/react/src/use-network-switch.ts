@@ -1,7 +1,7 @@
 import { CropsKitError, normalizeError, projectWalletState } from "@cropskit/core";
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import type { Chain } from "viem";
-import { type Config, useChains, useConfig } from "wagmi";
+import { type Config, type Connector, useChains, useConfig } from "wagmi";
 import { switchChain } from "wagmi/actions";
 import { useWallet } from "./use-wallet.ts";
 
@@ -34,9 +34,25 @@ const IDLE: NetworkSwitchState = { status: "idle" };
 function holderOf(config: Config) {
   const wallet = projectWalletState(config);
   if (!("address" in wallet)) return undefined;
-  const { address, connector } = wallet;
+  const { connector } = wallet;
   const chainId = wallet.status === "connected" ? wallet.chain.id : wallet.chainId;
-  return { address, uid: connector.uid, chainId };
+  // Connectors spell the same address with and without the capitals of its checksum.
+  return { address: wallet.address.toLowerCase(), connector, chainId };
+}
+
+/** Asks for a chain, and makes sure that `wagmi` hears of it. Rejects if the wallet stays put. */
+async function requestChain(config: Config, connector: Connector, chainId: number): Promise<void> {
+  await switchChain(config, { chainId, connector });
+  const isStale = (): boolean => {
+    const holder = holderOf(config);
+    return holder?.connector.uid === connector.uid && holder.chainId !== chainId;
+  };
+  if (!isStale()) return;
+  // Some wallets approve without a `chainChanged` event. `wagmi`'s injected connector does the
+  // same for those, and other connectors leave it to the wallet.
+  if ((await connector.getChainId()) === chainId) connector.emitter.emit("change", { chainId });
+  if (isStale())
+    throw new Error(`The wallet approved the switch, but did not move to chain ${chainId}.`);
 }
 
 /** The Network Switches of one caller, one at a time. */
@@ -44,50 +60,61 @@ function createSwitch(config: Config) {
   const listeners = new Set<() => void>();
   let state = IDLE;
   let attempts = 0;
+  let isGone = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Stops looking at the wallet, which only a switch that is not `idle` does. */
   let unwatch: (() => void) | undefined;
-  /** Tells whoever asked for the last switch how it went. */
-  let answer: ((hasSwitched: boolean) => void) | undefined;
+  /** Tells whoever called `switchTo` last how it went. */
+  let resolveSwitch: ((hasSwitched: boolean) => void) | undefined;
 
-  const move = (next: NetworkSwitchState): void => {
+  const setState = (next: NetworkSwitchState): void => {
     state = next;
     if (next.status !== "pending") {
       clearTimeout(timer);
-      answer?.(next.status === "switched");
+      resolveSwitch?.(next.status === "switched");
     }
     if (next.status === "idle") unwatch?.();
     for (const listener of listeners) listener();
   };
-  const cancel = (): void => move(IDLE);
+  const cancel = (): void => setState(IDLE);
 
   const switchTo = (chainId: number, timeoutMs: number): Promise<boolean> => {
-    const asked = holderOf(config);
-    // A wallet that gets a second request while it shows the first stacks its prompts.
-    if (!asked || asked.chainId === chainId || state.status === "pending")
+    const requester = holderOf(config);
+    // While this one is pending, a second request would only stack prompts in the wallet. That does
+    // not cover a prompt that is still open after `cancel`, or the switch of another component.
+    if (isGone || !requester || requester.chainId === chainId || state.status === "pending")
       return Promise.resolve(false);
 
+    unwatch?.();
     attempts += 1;
     const attempt = attempts;
+    const setFailed = (error: CropsKitError): void =>
+      setState({ status: "failed", targetChainId: chainId, error });
+    // Some wallets would go there all the same, and leave the app on a chain that it cannot read.
+    if (!config.chains.some(({ id }) => id === chainId)) {
+      setFailed(new CropsKitError("E_UNSUPPORTED_CHAIN"));
+      return Promise.resolve(false);
+    }
+
     const fail = (error: unknown): void => {
-      if (attempt === attempts && state.status === "pending")
-        move({ status: "failed", targetChainId: chainId, error: normalizeError(error) });
+      if (attempt === attempts && state.status === "pending") setFailed(normalizeError(error));
     };
     // The chain that the wallet is on decides, not its answer: some move and never answer.
     const follow = (): void => {
       const holder = holderOf(config);
-      if (holder?.address !== asked.address || holder.uid !== asked.uid) cancel();
+      const isSame =
+        holder?.address === requester.address && holder.connector.uid === requester.connector.uid;
+      if (!isSame) cancel();
       else if (holder.chainId !== chainId) {
         if (state.status === "switched") cancel();
-      } else if (state.status !== "switched") move({ status: "switched", chainId });
+      } else if (state.status !== "switched") setState({ status: "switched", chainId });
     };
 
-    unwatch?.();
     unwatch = config.subscribe((now) => now, follow);
     timer = setTimeout(() => fail(new CropsKitError("E_CONNECT_TIMEOUT")), timeoutMs);
-    const hasSwitched = new Promise<boolean>((resolve) => void (answer = resolve));
-    move({ status: "pending", targetChainId: chainId });
-    switchChain(config, { chainId }).catch(fail);
+    const hasSwitched = new Promise<boolean>((resolve) => void (resolveSwitch = resolve));
+    setState({ status: "pending", targetChainId: chainId });
+    requestChain(config, requester.connector, chainId).catch(fail);
     return hasSwitched;
   };
 
@@ -95,9 +122,14 @@ function createSwitch(config: Config) {
     read: () => state,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    /** Returns what to do once the component is gone. Strict Mode does both, and then mounts again. */
+    mount: () => {
+      isGone = false;
       return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) cancel();
+        isGone = true;
+        cancel();
       };
     },
     switchTo,
@@ -109,8 +141,10 @@ function createSwitch(config: Config) {
  * Asks the connected wallet to move to another chain, and tracks that Network Switch: a deadline, a
  * way to cancel, and why it failed. Each call to the hook tracks a switch of its own.
  *
- * A wallet that moves after the deadline still makes it `switched`. The switch is forgotten once
- * the wallet leaves that chain, changes account, disconnects or makes way for another wallet.
+ * A failed switch, for whatever reason the wallet gave, still becomes `switched` if the wallet
+ * arrives after all. A switch is forgotten once the wallet leaves that chain, changes account,
+ * disconnects or makes way for another wallet. A chain that is not in the config fails at once,
+ * without asking the wallet, and stays `failed` until `cancel` or the next switch.
  */
 export function useNetworkSwitch({
   timeoutMs = 5 * 60_000,
@@ -120,6 +154,8 @@ export function useNetworkSwitch({
   const chains = useChains();
   const network = useMemo(() => createSwitch(config), [config]);
   const state = useSyncExternalStore(network.subscribe, network.read, () => IDLE);
+  // Before the layout effects of the component itself, which may already call `switchTo`.
+  useLayoutEffect(() => network.mount(), [network]);
   const switchTo = useCallback(
     (chainId: number) => network.switchTo(chainId, timeoutMs),
     [network, timeoutMs],
