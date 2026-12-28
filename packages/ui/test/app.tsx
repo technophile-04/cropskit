@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import axe from "axe-core";
 import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect } from "vite-plus/test";
+import { afterEach, expect, type MockInstance, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import {
   createConfig,
@@ -11,6 +11,7 @@ import {
   createStorage,
   custom,
   type State,
+  type Transport,
   WagmiProvider,
 } from "wagmi";
 import { base, mainnet } from "wagmi/chains";
@@ -26,21 +27,29 @@ afterEach(() => {
   document.documentElement.removeAttribute("class");
 });
 
-type RpcRequest = { method: string; params?: unknown };
+const offline = custom(
+  { request: () => Promise.reject(new Error("No RPC here.")) },
+  { retryCount: 0 },
+);
 
-/** Renders UI in an app with these wallets. `rpc` answers what the app asks the chain. */
+/** Renders UI in an app with these wallets, on `chain`. */
 export function render(
   ui: ReactNode,
   connectors: CreateConnectorFn[] = [],
-  rpc: (request: RpcRequest) => Promise<unknown> = () => Promise.reject(new Error("No RPC here.")),
+  chain: Transport = offline,
 ) {
   const items = new Map<string, string>();
-  const transport = custom({ request: rpc }, { retryCount: 0 });
+  const spies: MockInstance[] = [];
+  const transport: Transport = (options) => {
+    const connection = chain(options);
+    spies.push(vi.spyOn(connection, "request"));
+    return connection;
+  };
   const config = createConfig({
     chains: [mainnet, base],
     transports: { [mainnet.id]: transport, [base.id]: transport },
     connectors,
-    // One request per question, so that `rpc` can answer without unpacking a multicall.
+    // One request per question, so that `chain` can answer. It knows no multicall.
     batch: { multicall: false },
     ssr: true,
     storage: createStorage({
@@ -65,7 +74,12 @@ export function render(
     root.unmount();
     container.remove();
   };
-  return { config, connectedIds: () => connectedIds(config.state) };
+  return {
+    config,
+    connectedIds: () => connectedIds(config.state),
+    /** How many things the app has asked the chain. */
+    requestCount: () => spies.reduce((total, { mock }) => total + mock.calls.length, 0),
+  };
 }
 
 const connectedIds = ({ connections }: State): string[] =>

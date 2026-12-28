@@ -4,6 +4,7 @@ import {
   delayedDiscoveryWallet,
   hungAuthorizedWallet,
   lockedWallet,
+  mockPairingWallet,
   mockWallet,
   rejectingWallet,
 } from "@cropskit/testing";
@@ -34,7 +35,7 @@ import {
   settled,
   slot,
 } from "./app.tsx";
-import { phone, pretendIphone } from "./phone.ts";
+import { pretendIphone } from "./phone.ts";
 import { scan } from "./scan.ts";
 
 beforeEach(() => page.viewport(1024, 768));
@@ -141,8 +142,8 @@ describe("the connect panel", () => {
   });
 
   test("pairs with a phone, and starts over once the user disconnects", async () => {
-    const mobile = phone();
-    const { config } = render(<ConnectPanel />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    const { config } = render(<ConnectPanel />, [mobile]);
     await expect.element(row(/Scan QR code/)).toBeVisible();
     expect(mobile.count()).toBe(0);
     await row(/Scan QR code/).click();
@@ -159,7 +160,7 @@ describe("the connect panel", () => {
   });
 
   test("has a way out only if the app gives it one, which calls off what is under way", async () => {
-    const mobile = phone();
+    const mobile = mockPairingWallet();
     const onClose = vi.fn();
     function Drawer(): ReactNode {
       const [isOpen, setIsOpen] = useState(true);
@@ -173,7 +174,7 @@ describe("the connect panel", () => {
         />
       );
     }
-    render(<Drawer />, [mobile.connector]);
+    render(<Drawer />, [mobile]);
     await row(/Scan QR code/).click();
     await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
     await expectTouchable();
@@ -184,8 +185,8 @@ describe("the connect panel", () => {
   });
 
   test("shows a dialog state that the app holds", async () => {
-    const mobile = phone();
-    render(<Login />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    render(<Login />, [mobile]);
     await expect.element(row(/Scan QR code/)).toBeVisible();
     await row("Use my phone").click();
     await expect.element(panel("Pair with your phone")).toBeVisible();
@@ -248,8 +249,8 @@ describe("the connect panel", () => {
       onTestFinished(async () => {
         await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
       });
-      const mobile = phone();
-      render(ui, [mobile.connector]);
+      const mobile = mockPairingWallet();
+      render(ui, [mobile]);
       await expect.element(row("Open a wallet app")).toBeVisible();
       await settled();
       expect(mobile.count()).toBe(0);
@@ -265,8 +266,8 @@ describe("the connect panel", () => {
 
   test("keeps the focus of a user whose button makes way for the links", async () => {
     pretendIphone();
-    const mobile = phone();
-    render(<ConnectPanel mobileWallets={[rainbow]} />, [mobile.connector]);
+    const mobile = mockPairingWallet();
+    render(<ConnectPanel mobileWallets={[rainbow]} />, [mobile]);
     const title = page.getByRole("heading", { name: "Connect wallet" });
     await row("Open a wallet app").click();
     await expect.element(title).toHaveFocus();
@@ -312,13 +313,13 @@ describe("the connect panel", () => {
   });
 
   test("shares one phone with the dialog of the button", async () => {
-    const mobile = phone();
+    const mobile = mockPairingWallet();
     render(
       <>
         <ConnectButton />
         <ConnectPanel />
       </>,
-      [mobile.connector],
+      [mobile],
     );
     await row(/Scan QR code/).click();
     await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();

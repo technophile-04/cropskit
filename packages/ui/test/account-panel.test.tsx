@@ -1,9 +1,10 @@
-import { mockWallet, wrongChainWallet } from "@cropskit/testing";
+import { mockChain, mockWallet, wrongChainWallet } from "@cropskit/testing";
 import { AccountPanel } from "@cropskit/ui";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
-import type { CreateConnectorFn } from "wagmi";
+import { parseEther } from "viem";
+import type { CreateConnectorFn, Transport } from "wagmi";
 import {
   ALICE,
   ALICE_SHORT,
@@ -15,7 +16,6 @@ import {
   settled,
   slot,
 } from "./app.tsx";
-import { ens } from "./ens.ts";
 import { scan } from "./scan.ts";
 
 beforeEach(() => page.viewport(1024, 768));
@@ -23,10 +23,12 @@ beforeEach(() => page.viewport(1024, 768));
 const button = (name: string | RegExp) => page.getByRole("button", { name });
 const panel = (name: string) => page.getByRole("region", { name });
 
-type Rpc = Parameters<typeof render>[2];
-
-async function connected(ui: ReactNode, connector: CreateConnectorFn = mockWallet(), rpc?: Rpc) {
-  const app = render(ui, [connector], rpc);
+async function connected(
+  ui: ReactNode,
+  connector: CreateConnectorFn = mockWallet(),
+  chain?: Transport,
+) {
+  const app = render(ui, [connector], chain);
   await expect.poll(() => app.config.state.status).toBe("disconnected");
   expect(hasSlot("account-panel")).toBe(false);
   const [only] = app.config.connectors;
@@ -43,12 +45,10 @@ describe("the account panel", () => {
       .spyOn(navigator.clipboard, "writeText")
       .mockImplementation(async (text) => void written.push(text));
     onTestFinished(() => spy.mockRestore());
-    const names = ens({ claims: "alice.eth", owner: ALICE });
     const { connectedIds } = await connected(
       <AccountPanel resolveEns showBalance className="settings" />,
       undefined,
-      async (request) =>
-        request.method === "eth_getBalance" ? "0x14d1120d7b160000" : names(request),
+      mockChain({ balance: parseEther("1.5"), ens: [{ address: ALICE, name: "alice.eth" }] }),
     );
     await expect.element(panel("Account")).toBeVisible();
     await expect.element(page.getByText("alice.eth")).toBeVisible();

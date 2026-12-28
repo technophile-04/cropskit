@@ -1,6 +1,7 @@
 import {
   hungAuthorizedWallet,
   lockedWallet,
+  mockPairingWallet,
   mockWallet,
   rejectingWallet,
   wrongChainWallet,
@@ -19,7 +20,6 @@ import {
   settled,
   slot,
 } from "./app.tsx";
-import { phone } from "./phone.ts";
 
 beforeEach(() => page.viewport(1024, 768));
 
@@ -293,7 +293,7 @@ describe("a strict Content Security Policy", () => {
         <ConnectPanel />
         <AccountPanel />
       </>,
-      [mockWallet(), phone().connector],
+      [mockWallet(), mockPairingWallet()],
     );
     await row(/Scan QR code/).click();
     await expect.element(page.getByRole("img", { name: "Pairing QR code" })).toBeVisible();
