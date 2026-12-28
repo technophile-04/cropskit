@@ -62,7 +62,7 @@ export function HeroStackIllustration(): ReactNode {
 
   useEffect(() => {
     if (!live) return undefined;
-    const timer = window.setTimeout(() => setPlayback(advance), lens === "ui" ? 1500 : 3000);
+    const timer = window.setTimeout(() => setPlayback(advance), lens === "ui" ? 900 : 1800);
     return () => window.clearTimeout(timer);
   }, [lens, uiStyle, live]);
 
