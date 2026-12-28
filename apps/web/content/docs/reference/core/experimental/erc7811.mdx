@@ -19,7 +19,7 @@ Queries the connected Wallet for user-owned assets across one or more chains, in
 
 Rejects with a `CropsKitError`. On `E_METHOD_UNSUPPORTED`, fall back to standard on-chain RPC balance reads.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `AssetFilter` [#AssetFilter]
 
@@ -40,7 +40,7 @@ Filter restricting which assets the Wallet returns. Without a filter, the Wallet
 - `chainIds`: Target chain IDs (defaults to the Wallet's current chain).
 - `types`: Asset categories such as `["native", "erc20"]` (defaults to all types).
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `AssetId` [#AssetId]
 
@@ -54,7 +54,7 @@ type AssetId = {
 
 Identifier for a single asset (`"native"`, `"erc20"`, `"erc721"`, or an ERC-defined custom type).
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).
 
 ### `WalletAsset` [#WalletAsset]
 
@@ -97,4 +97,4 @@ type WalletAsset = {
 
 Normalized asset entry returned by `getWalletAssets`. `balance` is denominated in base units. Unrecognized asset standards normalize to `type: "other"` with the raw string preserved in `reportedType`.
 
-Concept: [Experimental Extensions](/docs/learn/capabilities-and-siwe#experimental-extension).
+Concept: [Experimental subpaths](/docs/learn/capabilities-and-siwe#experimental).

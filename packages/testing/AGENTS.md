@@ -1,8 +1,8 @@
 # @cropskit/testing
 
-Scripted wallets for testing `wagmi` v3 apps without a browser extension, and a suite that checks wallet adapters.
+Mock Wallets for testing `wagmi` v3 apps without a browser extension, and a suite that checks wallet adapters.
 
-## Mock wallet
+## Mock Wallet
 
 `mockWallet()` is an ordinary `wagmi` connector. It answers prompts by itself, and you drive it from the wallet's side.
 
@@ -33,16 +33,17 @@ export async function connectAndSwitchChain(): Promise<void> {
 - `onSwitchChain` answers a request to switch chain: resolve to approve it, or reject to decline.
 - `answers` scripts any other method by name, such as `{ personal_sign: ([message]) => signature }`. Without one, signing messages and sending transactions fail with code `4200`.
 
-## Hostile Wallets
+## Failure presets
 
-Each takes the same options as `mockWallet`.
+Each is a Mock Wallet that fails in one way, and takes the same options as `mockWallet`.
 
 - `hungAuthorizedWallet`: never answers whether the site is authorized.
 - `lockedWallet`: shares nothing, and its unlock prompt stays open.
 - `rejectingWallet`: the user declines, with code `4001`.
 - `wrongChainWallet`: connects on a chain your app does not list.
 - `delayedDiscoveryWallet`: announces itself late. Leave it out of `connectors`, and call its `uninstall()` when the test ends.
-- `eip5792Wallet`: reports capabilities under `"0x0"` and `"0x1"`.
+
+`eip5792Wallet` is a capability preset with the same options. It reports capabilities under `"0x0"` and `"0x1"`.
 
 ## Conformance Suite
 

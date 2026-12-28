@@ -4,9 +4,9 @@ import { NetworkSwitchIllustration, QrCraftIllustration } from "@/components/ill
 import { Lab } from "@/components/lab/lab";
 import { Site } from "@/components/site";
 
-const pageTitle = "Hostile Wallet Lab | cropskit";
+const pageTitle = "Wallet Lab | cropskit";
 const pageDescription =
-  "Seven adversarial wallet scenarios exercised live against the real cropskit components and state machine.";
+  "Seven real-world wallet scenarios exercised live against the real cropskit components and state machine.";
 
 export const Route = createFileRoute("/lab")({
   head: () => ({
@@ -40,11 +40,10 @@ function LabPage(): ReactNode {
     <Site>
       <header className="px-4 pt-14 pb-10 sm:px-8 lg:pt-20 lg:pb-14">
         <h1 className="text-[clamp(2.25rem,1.6rem+2.6vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance">
-          Hostile Wallet Lab
+          Wallet Lab
         </h1>
         <p className="mt-4 max-w-[54ch] text-lg text-fd-muted-foreground text-pretty">
-          Seven adversarial wallet scenarios exercised live against the real components. Your
-          browser wallets stay untouched.
+          Seven real-world wallet scenarios exercised live against the real components.
         </p>
       </header>
       <Lab />
@@ -66,11 +65,11 @@ function LabPage(): ReactNode {
       </section>
       <section className="seam flex flex-wrap items-center justify-between gap-x-8 gap-y-6 px-4 py-12 sm:px-8 lg:py-16">
         <h2 className="text-3xl font-semibold tracking-[-0.03em] text-balance sm:text-4xl">
-          Run the same hostile wallets in CI.
+          Run the same scenarios in CI.
         </h2>
         <Link
           to="/docs/$"
-          params={{ _splat: "guides/run-agent-and-hostile-wallet-tests" }}
+          params={{ _splat: "guides/test-wallet-flows" }}
           className="cut inline-flex min-h-12 items-center px-5 font-medium"
         >
           Read the guide

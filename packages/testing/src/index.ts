@@ -5,5 +5,5 @@ export {
   lockedWallet,
   rejectingWallet,
   wrongChainWallet,
-} from "./hostile-wallets.ts";
+} from "./presets.ts";
 export { mockWallet, type MockWallet, type MockWalletOptions } from "./mock-wallet.ts";

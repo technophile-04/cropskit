@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How cropskit separates replaceable UI and adapters from connection logic and verifies both with Hostile Wallets.
+description: How cropskit separates replaceable UI and adapters from connection logic and verifies both with Mock Wallets.
 ---
 
 Moving a wallet picker into your header should leave session restore alone. Adding email login should keep installed extensions in the picker. Both changes are easier to test when the UI and authentication SDKs share one connection store.
@@ -11,7 +11,7 @@ The design follows [The Dawn of Liquid Software](https://www.paradigm.xyz/writin
 
 1. **Replaceable surface.** The UI uses only public hooks. Each optional adapter supplies a standard `wagmi` connector.
 2. **Solid core.** `@cropskit/core` and `@cropskit/react` derive [Wallet State](/docs/learn/connection-flow#wallet-state) from `wagmi`, bound each [Connection Attempt](/docs/learn/connection-flow#connection-attempt) and normalize errors.
-3. **Verification perimeter.** [Hostile Wallets](/docs/learn/testing-and-dev-wallet#hostile-wallet) and the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) exercise restore, cancellation and logout across adapters.
+3. **Verification perimeter.** [Mock Wallets](/docs/learn/testing-and-dev-wallet#mock-wallet) and the [Conformance Suite](/docs/learn/testing-and-dev-wallet#conformance-suite) exercise restore, cancellation and logout across adapters.
 
 ## Replaceable surface [#replaceable-surface]
 
@@ -78,7 +78,7 @@ Combining email login from one vendor with mobile pairing from another often bre
 
 Three packages make up the runtime.
 
-- **`@cropskit/core`** provides framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Experimental Extensions.
+- **`@cropskit/core`** provides framework-agnostic logic for Discovery ordering, Wallet State projection, session restore, error normalization, pairing, Capabilities, SIWE verification, and Draft or Review ERCs under `/experimental/*`.
 - **`@cropskit/react`** exports headless React hooks ([`useWallet`](/docs/reference/react#useWallet), [`useWallets`](/docs/reference/react#useWallets), [`useConnectFlow`](/docs/reference/react#useConnectFlow), [`useConnectDialog`](/docs/reference/react#useConnectDialog), [`useNetworkSwitch`](/docs/reference/react#useNetworkSwitch), [`useDisconnectWallet`](/docs/reference/react#useDisconnectWallet)) with no styling or DOM assumptions.
 - **`@cropskit/ui`** supplies accessible prebuilt components ([`ConnectButton`](/docs/reference/ui#ConnectButton), [`ConnectModal`](/docs/reference/ui#ConnectModal), [`AccountPopover`](/docs/reference/ui#AccountPopover), [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)) built strictly on top of the other two layers.
 
@@ -86,9 +86,9 @@ You can adopt only the core logic, build custom dialogs over the headless hooks,
 
 ## Verification perimeter [#verification-perimeter]
 
-A manual connection test rarely catches an authorization prompt that never resolves. Hostile Wallets reproduce those failures on every run.
+A manual connection test rarely catches an authorization prompt that never resolves. Failure presets reproduce it on every run.
 
-- **`@cropskit/testing`** provides deterministic [`mockWallet`](/docs/reference/testing#mockWallet) fixtures and five Hostile Wallets that reproduce hung authorizations, locked prompts, rejections, unsupported chains, and delayed Discovery in Vitest.
+- **`@cropskit/testing`** provides deterministic [`mockWallet`](/docs/reference/testing#mockWallet) fixtures and five failure presets that reproduce hung authorizations, locked prompts, rejections, unsupported chains, and delayed Discovery in Vitest.
 - **`@cropskit/testing/conformance`** runs [`runAdapterConformanceSuite`](/docs/reference/testing/conformance#runAdapterConformanceSuite) to verify single-click logout, popup-free restore, cancellation recovery, and no network requests on first load against every Wallet and Session Connector.
 - **`@cropskit/dev`** and **`@cropskit/cli`** supply an ephemeral local-chain [`devWallet`](/docs/reference/dev#devWallet), non-interactive JSON chain commands, and `cropskit doctor --json` static analysis to catch configuration mistakes such as missing `ssr: true`.
 

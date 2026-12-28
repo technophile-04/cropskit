@@ -174,4 +174,4 @@ export const vendor = sessionConnector({ id: "vendor", name: "Vendor", session }
 
 ## Test without a browser extension
 
-Use `mockWallet()` and the Hostile Wallets from `@cropskit/testing` rather than writing a fake wallet.
+Use `mockWallet()` and the failure presets from `@cropskit/testing` rather than writing a fake wallet.

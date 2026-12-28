@@ -55,6 +55,14 @@
     "server",
     "session"
   ],
+  "/docs/guides/test-wallet-flows": [
+    "agent",
+    "config",
+    "conformance",
+    "install",
+    "run",
+    "tests"
+  ],
   "/docs/learn/architecture": [
     "failure-modes",
     "layers",
@@ -69,6 +77,7 @@
     "atomic-batches",
     "capability",
     "delegation",
+    "experimental",
     "experimental-extension",
     "paymasters",
     "siwe",
@@ -101,7 +110,9 @@
     "cli",
     "conformance-suite",
     "dev-wallet",
+    "failure-presets",
     "hostile-wallet",
+    "mock-wallet",
     "scripted-wallets"
   ],
   "/docs/learn/wallets-and-discovery": [
@@ -391,6 +402,7 @@
     "MockWalletOptions",
     "delayedDiscoveryWallet",
     "eip5792Wallet",
+    "failure-presets",
     "hostile-wallets",
     "hungAuthorizedWallet",
     "lockedWallet",

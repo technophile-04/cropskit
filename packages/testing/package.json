@@ -1,7 +1,7 @@
 {
   "name": "@cropskit/testing",
   "version": "0.0.0",
-  "description": "Hostile Wallet and Conformance Suite for testing wallet connections.",
+  "description": "Mock Wallets, failure presets, and the adapter Conformance Suite for testing wagmi apps.",
   "license": "MIT",
   "files": [
     "dist",

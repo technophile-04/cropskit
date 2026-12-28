@@ -39,7 +39,7 @@ export type MockWalletOptions = {
   answers?: Partial<Record<string, (params: readonly any[]) => unknown>>;
 };
 
-/** A scripted wallet: pass it to `connectors`, then drive it from the wallet's side. */
+/** A Mock Wallet: pass it to `connectors`, then drive it from the wallet's side. */
 export type MockWallet = CreateConnectorFn & {
   /** The wallet's EIP-1193 provider, for code that talks to one directly. */
   readonly provider: EIP1193Provider;

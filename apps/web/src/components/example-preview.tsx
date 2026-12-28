@@ -50,8 +50,8 @@ const PREVIEWS: Record<string, Preview> = {
     Demo: lazy(() => import("./docs-demos/pairing")),
     height: "min-h-[44rem] sm:min-h-[38.25rem]",
   },
-  "hostile-wallets": {
-    Demo: lazy(() => import("./docs-demos/hostile-wallets")),
+  "failure-presets": {
+    Demo: lazy(() => import("./docs-demos/failure-presets")),
     height: "min-h-[56.25rem] sm:min-h-[49.75rem] sm:pointer-coarse:min-h-[50.75rem]",
   },
   customizer: {

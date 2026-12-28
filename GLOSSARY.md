@@ -11,7 +11,7 @@ A signing endpoint exposed to `wagmi` as a standard `CreateConnectorFn`, whether
 _Avoid_: Provider, adapter-wrapper, account-provider
 
 **Wallet Metadata**:
-Optional presentation hints attached to a **Wallet** describing how it presents UI (`inline` or `external`), which modal group it belongs to, and whether it appears in the picker.
+Optional picker display hints attached to a **Wallet** describing how it presents UI (`inline` or `external`), which modal group it belongs to, and whether it appears in the picker (distinct from EIP-6963 provider info and WalletConnect app metadata).
 _Avoid_: Wallet config, wallet registry entry
 
 **Wallet Session**:
@@ -54,19 +54,15 @@ _Avoid_: Built-in wallet list, hardcoded wallets
 A wallet- or chain-level Ethereum feature probed lazily at runtime for a specific account and chain (such as EIP-5792 atomic batching, ERC-7677 paymasters, or EIP-7702 delegation), never statically declared by a **Wallet** adapter.
 _Avoid_: Wallet feature flag, provider tier
 
-**Experimental Extension**:
-An opt-in module for Draft or Review ERCs (such as ERC-7715 permissions, ERC-7811 assets, ERC-7846 connect capabilities, or ERC-7828/7930 interoperable addresses) isolated under an unstable subpath with no semver guarantee until finalized.
-_Avoid_: Beta feature, preview hook
-
 ### Developer & agent verification
 
 **Dev Wallet**:
-An ephemeral local-development **Wallet** backed by a local private key for Hardhat or Anvil, controllable by both browser users and coding agents through the local dev CLI.
+An ephemeral local burner **Wallet** backed by a local private key for Hardhat or Anvil, controllable by both browser users and coding agents through the local dev CLI.
 _Avoid_: Burner hack, test account
 
-**Hostile Wallet**:
-A deterministic scripted **Wallet** in the testing kit that simulates real-world failure modes (hung authorization, locked state, user rejection, delayed **Discovery**, stale session, or multi-wallet ghost reconnect) without browser extensions.
-_Avoid_: Fake provider, stub connector
+**Mock Wallet**:
+A deterministic **Wallet** in `@cropskit/testing` whose approvals, accounts, chains, and errors are driven programmatically in tests, including built-in failure presets (hung authorization, locked state, user rejection, wrong chain, delayed **Discovery**) and capability presets without browser extensions.
+_Avoid_: Hostile wallet, scripted wallet, fake provider, stub connector
 
 **Conformance Suite**:
 The automated test harness every official and third-party **Wallet** or **Session Connector** must pass to verify single-click logout, popup-free passive restore, cancellation recovery, and zero pre-intent network egress.
