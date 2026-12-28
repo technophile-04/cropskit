@@ -33,6 +33,36 @@ export async function connectAndSwitchChain(): Promise<void> {
 - `onSwitchChain` answers a request to switch chain: resolve to approve it, or reject to decline.
 - `answers` scripts any other method by name, such as `{ personal_sign: ([message]) => signature }`. Without one, signing messages and sending transactions fail with code `4200`.
 
+## Phone and chain
+
+`mockPairingWallet()` is a Mock Wallet on a phone, behind an in-memory Pairing Transport. `mockChain()` is a `viem` transport that answers balances and ENS lookups from memory. Together they keep a test off the network.
+
+```ts
+import { mockChain, mockPairingWallet } from "@cropskit/testing";
+import { connect, createConfig } from "@wagmi/core";
+import { mainnet } from "viem/chains";
+
+export async function pairWithPhone(): Promise<void> {
+  const phone = mockPairingWallet({ uriDelayMs: 0 });
+  const config = createConfig({
+    batch: { multicall: false }, // `mockChain` answers one call at a time
+    chains: [mainnet],
+    connectors: [phone],
+    transports: { [mainnet.id]: mockChain({ balance: 10n ** 18n }) },
+  });
+
+  const connecting = connect(config, { connector: phone });
+  console.log(phone.uri()); // wc:…, what the QR code says
+  phone.approve();
+  await connecting;
+}
+```
+
+- `phone.fail(error)` ends the pairing instead. `phone.count()` is how many the app started, and `phone.active()` how many still wait.
+- `codeLastsMs` sets how long a code lasts. Nobody answering in time fails with `E_PAIRING_EXPIRED`.
+- `mockChain({ ens: [{ address, name, aliases, avatar }] })` gives accounts names. Set `owner` to another address to test that your app rejects a spoofed name.
+- `answers` scripts any other method, as in `mockWallet`. Without one, it fails with code `4200`.
+
 ## Failure presets
 
 Each is a Mock Wallet that fails in one way, and takes the same options as `mockWallet`.

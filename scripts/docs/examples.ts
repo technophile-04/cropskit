@@ -25,7 +25,7 @@ const EXTERNAL: Record<string, readonly string[]> = {
     "Transport",
   ],
   "@base-ui/react/dialog": ["Dialog"],
-  viem: ["Address", "Chain", "Client", "EIP1193Provider", "Hex"],
+  viem: ["Address", "Chain", "Client", "CustomTransport", "EIP1193Provider", "Hex"],
   react: ["ReactElement", "ReactNode"],
 };
 

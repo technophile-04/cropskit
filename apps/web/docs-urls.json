@@ -113,7 +113,8 @@
     "failure-presets",
     "hostile-wallet",
     "mock-wallet",
-    "scripted-wallets"
+    "scripted-wallets",
+    "simulated-chain"
   ],
   "/docs/learn/wallets-and-discovery": [
     "discovery",
@@ -398,6 +399,10 @@
     "safeWallet"
   ],
   "/docs/reference/testing": [
+    "MockChainOptions",
+    "MockEnsEntry",
+    "MockPairingWallet",
+    "MockPairingWalletOptions",
     "MockWallet",
     "MockWalletOptions",
     "delayedDiscoveryWallet",
@@ -407,6 +412,10 @@
     "hungAuthorizedWallet",
     "lockedWallet",
     "mock",
+    "mock-chain",
+    "mock-pairing",
+    "mockChain",
+    "mockPairingWallet",
     "mockWallet",
     "rejectingWallet",
     "wrongChainWallet"
