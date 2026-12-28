@@ -1,12 +1,13 @@
 "use client";
 
 import "./command.css";
-import { CropsKitError, normalizeError } from "@cropskit/core";
+import type { CropsKitError } from "@cropskit/core";
 import { encodeQr, renderQrSvg } from "@cropskit/core/pairing";
 import {
   type ConnectDialog,
   useConnectDialog,
   useDisconnectWallet,
+  useNetworkSwitch,
   useWallet,
   useWallets,
   type WalletOption,
@@ -21,7 +22,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useChains, useEnsName, useSwitchChain } from "wagmi";
+import { useEnsName } from "wagmi";
 
 type Command = {
   label: string;
@@ -59,39 +60,6 @@ function useHolder() {
   return { status: wallet.status, address, name, chain };
 }
 
-/** When to stop waiting for the wallet. As long as a Connection Attempt gets. */
-const SWITCH_MS = 5 * 60_000;
-
-/** One request at a time to change network, and what became of it. */
-function useNetwork(current: number | undefined, account: string | undefined) {
-  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
-  const [overdue, setOverdue] = useState<number>();
-  const [asker, setAsker] = useState<string>();
-  const isPending = status === "pending";
-  useEffect(() => {
-    if (!isPending) return undefined;
-    const timer = setTimeout(() => setOverdue(submittedAt), SWITCH_MS);
-    return () => clearTimeout(timer);
-  }, [isPending, submittedAt]);
-  // The wallet has the last word: it may have moved without answering us, or to another account.
-  const isMet = variables?.chainId === current || asker !== account;
-  const isOverdue = isPending && overdue === submittedAt;
-  const reason = isOverdue
-    ? new CropsKitError("E_CONNECT_TIMEOUT")
-    : error && normalizeError(error);
-  const failure = isMet ? undefined : (reason ?? undefined);
-  return {
-    isWaiting: isPending && !isMet && !failure,
-    failure,
-    switchTo(chainId: number) {
-      setAsker(account);
-      mutate({ chainId });
-    },
-    /** Stops waiting. If the user still approves in the wallet, we follow. */
-    cancel: reset,
-  };
-}
-
 type Copy = (label: string, text: string) => Command;
 
 /** Makes commands that copy, and say so. */
@@ -110,30 +78,30 @@ function useCopy(): Copy {
 
 /** For whoever is connected. */
 function useAccountScreen(copy: Copy): Screen | undefined {
-  const { address, name, chain } = useHolder();
-  const chains = useChains();
-  const network = useNetwork(chain?.id, address);
+  const { address, name } = useHolder();
+  const { state, current, chains, switchTo, cancel } = useNetworkSwitch();
   const disconnect = useDisconnectWallet();
   if (!address) return undefined;
-  // A wallet that gets a second request while it shows the first stacks its prompts.
-  if (network.isWaiting)
+  if (state.status === "pending")
     return {
       view: "account",
       place: "switching",
       status: "Confirm the network in your wallet…",
-      commands: [{ label: "Stop waiting", run: network.cancel }],
+      commands: [{ label: "Stop waiting", run: cancel }],
     };
-  const { failure } = network;
-  const others = chains.filter(({ id }) => id !== chain?.id);
-  const where = chain?.name ?? "an unsupported network";
+  const others = chains.filter(({ id }) => id !== current?.id);
+  const where = current?.name ?? "an unsupported network";
   return {
     view: "account",
     place: `account on ${where}`,
-    status: failure ? `Still on ${where}. ${explain(failure)}` : `${name} on ${where}`,
+    status:
+      state.status === "failed"
+        ? `Still on ${where}. ${explain(state.error)}`
+        : `${name} on ${where}`,
     commands: [
       ...others.map(({ id, name: to }) => ({
         label: `Switch to ${to}`,
-        run: () => network.switchTo(id),
+        run: () => switchTo(id),
       })),
       copy("Copy address", address),
       { label: "Disconnect", run: disconnect },
