@@ -26,6 +26,10 @@ _Avoid_: Vendor bridge, auth adapter, wagmi wrapper
 A single, cancellable user-initiated flow to connect a **Wallet** or complete a **Pairing Transport** handshake, tracked by an attempt identifier so late or stale outcomes cannot overwrite newer UI state.
 _Avoid_: Pending state, modal state, login request
 
+**Network Switch**:
+A single, cancellable user-initiated request to move the connected **Wallet** to a configured chain, bounded by a deadline and cleared automatically when the wallet arrives on that chain, changes account or wallet, or disconnects.
+_Avoid_: Chain modal state, switch mutation, chain request
+
 **Wallet State**:
 The discriminated union projected purely from `wagmi`'s live connection (`loading`, `disconnected`, `connected`, `unsupported-chain`).
 _Avoid_: Account status, isConnected flag, session snapshot

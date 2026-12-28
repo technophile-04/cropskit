@@ -45,16 +45,16 @@ export function App() {
 
 ## Packages
 
-| Package                                                                  | Role                                                                                                                                              |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@cropskit/core`                                                         | Discovery, connection attempts, bounded restore, `/pairing`, `/session`, `/capabilities`, `/siwe` and `/experimental/*`                           |
-| `@cropskit/react`                                                        | Headless SSR-safe React hooks (`useWallet`, `useWallets`, `useConnectFlow`, `useDisconnectWallet`, `useCapabilities`, `useDelegation`, `useSiwe`) |
-| `@cropskit/ui`                                                           | Accessible light/dark UI on Base UI + `@layer cropskit` CSS, plus copy-in `shadcn` registry blocks in [registry.json](registry.json)              |
-| `@cropskit/walletconnect`                                                | Lazy WalletConnect `PairingTransport` (telemetry off, hover prefetch) + optional 15-wallet mobile deep-link `/catalog`                            |
-| `@cropskit/privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` | Isolated first-party adapters passing the Conformance Suite                                                                                       |
-| `@cropskit/dev`                                                          | Built-in local burner wallet for Anvil and Hardhat (`devWallet`)                                                                                  |
-| `@cropskit/testing`                                                      | Deterministic `mockWallet`, Hostile Wallet presets, and `@cropskit/testing/conformance`                                                           |
-| `@cropskit/cli`                                                          | `cropskit dev`, `cropskit doctor --json`, and `cropskit add`                                                                                      |
+| Package                                                                  | Role                                                                                                                                                                  |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@cropskit/core`                                                         | Discovery, connection attempts, bounded restore, `/pairing`, `/session`, `/capabilities`, `/siwe` and `/experimental/*`                                               |
+| `@cropskit/react`                                                        | Headless SSR-safe React hooks (`useWallet`, `useWallets`, `useConnectFlow`, `useNetworkSwitch`, `useDisconnectWallet`, `useCapabilities`, `useDelegation`, `useSiwe`) |
+| `@cropskit/ui`                                                           | Accessible light/dark UI on Base UI + `@layer cropskit` CSS, plus copy-in `shadcn` registry blocks in [registry.json](registry.json)                                  |
+| `@cropskit/walletconnect`                                                | Lazy WalletConnect `PairingTransport` (telemetry off, hover prefetch) + optional 15-wallet mobile deep-link `/catalog`                                                |
+| `@cropskit/privy`, `dynamic`, `thirdweb`, `para`, `safe`, `base-account` | Isolated first-party adapters passing the Conformance Suite                                                                                                           |
+| `@cropskit/dev`                                                          | Built-in local burner wallet for Anvil and Hardhat (`devWallet`)                                                                                                      |
+| `@cropskit/testing`                                                      | Deterministic `mockWallet`, Hostile Wallet presets, and `@cropskit/testing/conformance`                                                                               |
+| `@cropskit/cli`                                                          | `cropskit dev`, `cropskit doctor --json`, and `cropskit add`                                                                                                          |
 
 Each of the 13 packages bundles a version-matched `AGENTS.md`. Agents can run `cropskit doctor --json` and read the [docs index](https://cropskit.vercel.app/llms.txt) or [full Markdown docs](https://cropskit.vercel.app/llms-full.txt).
 

@@ -183,6 +183,27 @@ Replacing an entire transaction form with a blocking "wrong network" screen disc
 
 </ExamplePreview>
 
+Behind the prompt is a **Network Switch**: one cancellable request at a time, with the same five-minute default deadline as a [Connection Attempt](#connection-attempt). The chain reported by the Wallet decides the outcome rather than the answer to the request, because some Wallets move without ever answering. Changing account, changing Wallet, or disconnecting clears the switch, so one account never sees what another declined.
+
+To draw the prompt yourself, [`useNetworkSwitch`](/docs/reference/react#useNetworkSwitch) exposes the same state without any markup:
+
+```tsx
+import { useNetworkSwitch } from "@cropskit/react";
+import { base } from "wagmi/chains";
+
+export function NeedsBase() {
+  const { state, current, switchTo, cancel } = useNetworkSwitch();
+  if (current?.id === base.id) return null;
+  if (state.status === "pending") return <button onClick={cancel}>Cancel</button>;
+  return (
+    <p>
+      {state.status === "failed" && state.error.message}
+      <button onClick={() => void switchTo(base.id)}>Switch to Base</button>
+    </p>
+  );
+}
+```
+
 ## Headless connect dialog [#connect-dialog]
 
 Assembling a complete picker (installed groups, pending approval screen, error recovery, empty state, and mobile deep links) on top of individual hooks takes significant boilerplate.

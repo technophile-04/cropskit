@@ -196,6 +196,95 @@ Controller object returned by `useConnectFlow`.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
+## Network Switch [#network-switch]
+
+### `useNetworkSwitch` [#useNetworkSwitch]
+
+```ts signature
+function useNetworkSwitch(options?: NetworkSwitchOptions): NetworkSwitch;
+```
+
+Moves the connected Wallet to another configured chain and tracks the outcome, with a deadline, cancellation, and normalized errors. Each call tracks its own switch. Rendering the hook sends no request and starts no timer.
+
+The state returns to `idle` when the account or the Wallet changes, or when the Wallet disconnects. Unmounting the component stops waiting.
+
+```tsx
+import { useNetworkSwitch } from "@cropskit/react";
+
+export function Networks({ onSwitched }: { onSwitched: () => void }) {
+  const { state, current, chains, switchTo } = useNetworkSwitch({ timeoutMs: 60_000 });
+  return chains.map(({ id, name }) => (
+    <button
+      key={id}
+      aria-current={id === current?.id}
+      aria-disabled={state.status === "pending"}
+      onClick={async () => {
+        if (await switchTo(id)) onSwitched();
+      }}
+    >
+      {name}
+    </button>
+  ));
+}
+```
+
+Concept: [Inline network switching](/docs/learn/connection-flow#network).
+
+### `NetworkSwitchOptions` [#NetworkSwitchOptions]
+
+```ts signature
+type NetworkSwitchOptions = {
+  timeoutMs?: number | undefined;
+};
+```
+
+Timing options for `useNetworkSwitch`.
+
+- `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
+
+Concept: [Inline network switching](/docs/learn/connection-flow#network).
+
+### `NetworkSwitch` [#NetworkSwitch]
+
+```ts signature
+type NetworkSwitch = {
+  state: NetworkSwitchState;
+  current: Chain | undefined;
+  chains: readonly Chain[];
+  switchTo: (chainId: number) => Promise<boolean>;
+  cancel: () => void;
+};
+```
+
+Controller object returned by `useNetworkSwitch`.
+
+- `state`: Current `NetworkSwitchState`.
+- `current`: Configured chain that the Wallet is on. `undefined` while disconnected or on an unsupported chain.
+- `chains`: Every chain in your wagmi config.
+- `switchTo`: Asks the Wallet to move to `chainId`. Never rejects; resolves `true` once the Wallet is on that chain, and `false` if the switch fails or is cancelled. Also resolves `false`, without asking the Wallet, while disconnected, while another switch is pending, or when the Wallet is already on that chain.
+- `cancel`: Stops waiting, or clears a `failed` or `switched` state, and returns to `idle`. The prompt stays open in the Wallet, and an approval there still moves `current`.
+
+Concept: [Inline network switching](/docs/learn/connection-flow#network).
+
+### `NetworkSwitchState` [#NetworkSwitchState]
+
+```ts signature
+type NetworkSwitchState =
+  | { status: "idle" }
+  | { status: "pending"; targetChainId: number }
+  | { status: "switched"; chainId: number }
+  | { status: "failed"; targetChainId: number; error: CropsKitError };
+```
+
+Discriminated state of the latest Network Switch:
+
+- `idle`: Nothing was requested, or the last switch was cancelled or cleared.
+- `pending`: Waiting for the Wallet to arrive on `targetChainId`.
+- `switched`: The Wallet arrived on `chainId`, whether it answered the request or moved by itself. Returns to `idle` once the Wallet leaves that chain.
+- `failed`: The Wallet refused, or the deadline passed, with a normalized `CropsKitError`. Becomes `switched` if the Wallet arrives after all.
+
+Concept: [Inline network switching](/docs/learn/connection-flow#network).
+
 ## The dialog [#dialog]
 
 ### `useConnectDialog` [#useConnectDialog]

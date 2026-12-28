@@ -21,7 +21,7 @@ export const BUDGETS_KB: Partial<Record<string, number>> = {
   "@cropskit/core/experimental/erc7811": 4,
   "@cropskit/core/experimental/erc7828": 2,
   "@cropskit/core/experimental/erc7846": 3,
-  "@cropskit/react": 4,
+  "@cropskit/react": 4.5,
   "@cropskit/react/capabilities": 3,
   "@cropskit/react/config": 3,
   "@cropskit/react/session": 3,
