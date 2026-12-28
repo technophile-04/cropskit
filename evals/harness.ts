@@ -1,8 +1,8 @@
 import { execFile, spawn } from "node:child_process";
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type Browser, chromium } from "playwright";
+import { chromium } from "playwright";
+import { workDir } from "../scripts/work-dir.ts";
 import {
   bundleExtension,
   EXTENSION,
@@ -11,7 +11,7 @@ import {
   visit,
 } from "../tests/tarball/browser.ts";
 import { exec, packAll, pnpm, repo } from "../tests/tarball/pack.ts";
-import { type Registry, serveRegistry } from "./registry.ts";
+import { serveRegistry } from "./registry.ts";
 
 export type Finding = { code: string; file: string; fix: string };
 
@@ -48,14 +48,30 @@ const PUBLISHED = (await readdir(join(repo, "packages"), { withFileTypes: true }
 
 /** Packs every package, and puts the tarballs where `cropskit add` can get them. */
 export async function openLab(): Promise<Lab> {
-  const work = await mkdtemp(join(tmpdir(), "cropskit-evals-"));
+  const work = await workDir("evals");
+  /** Undoes each step, as soon as there is something to undo. */
+  const cleanUps = [() => rm(work, { recursive: true, force: true })];
+  const close = async (): Promise<void> => {
+    // One that fails must not keep the others from running, nor hide what went wrong before.
+    for (const cleanUp of cleanUps) await cleanUp().catch(console.error);
+  };
+  try {
+    return { ...(await setUp(work, cleanUps)), close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+async function setUp(work: string, cleanUps: (() => Promise<void>)[]): Promise<Omit<Lab, "close">> {
   // Not the user's own cache, where what pnpm notes about our registry would stay behind.
   process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
-  const [browser, extension, registry]: [Browser, string, Registry] = await Promise.all([
-    chromium.launch(),
-    bundleExtension(),
-    packAll(work, PUBLISHED).then(() => serveRegistry(work)),
-  ]);
+  await packAll(work, PUBLISHED);
+  const registry = await serveRegistry(work);
+  cleanUps.push(async () => registry.close());
+  const browser = await chromium.launch();
+  cleanUps.push(() => browser.close());
+  const extension = await bundleExtension();
   const { packageManager }: { packageManager: string } = JSON.parse(
     await readFile(join(repo, "package.json"), "utf8"),
   );
@@ -133,11 +149,6 @@ export async function openLab(): Promise<Lab> {
       new Promise((done) => {
         execFile("sh", ["-c", command], { cwd: app.dir }, (_error, stdout) => done(stdout.trim()));
       }),
-    async close() {
-      registry.close();
-      await browser.close();
-      await rm(work, { recursive: true, force: true });
-    },
   };
 }
 

@@ -3,10 +3,10 @@
  * Usage: node scripts/check-pack.ts [repo root]   (needs a fresh build)
  */
 import { execFile } from "node:child_process";
-import { glob, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { glob, readdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { workDir } from "./work-dir.ts";
 
 const run = promisify(execFile);
 const bin = (name: string): string => resolve(import.meta.dirname, "../node_modules/.bin", name);
@@ -52,7 +52,7 @@ async function findProblem(packageDir: string, tarball: string): Promise<string 
 }
 
 const packagesDir = join(resolve(process.argv[2] ?? "."), "packages");
-const tarballs = await mkdtemp(join(tmpdir(), "cropskit-pack-"));
+const tarballs = await workDir("pack");
 try {
   const entries = await readdir(packagesDir, { withFileTypes: true });
   const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
