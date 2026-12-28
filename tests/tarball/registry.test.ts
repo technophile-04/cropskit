@@ -1,6 +1,7 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mockChain } from "@cropskit/testing";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { bundleExtension, EXTENSION, serve, serveStatic, visit } from "./browser.ts";
@@ -29,7 +30,7 @@ const wallet = mockWallet({ name: "Stubborn", rdns: "org.example.stubborn",
   onSwitchChain: () => Promise.reject(declined) });
 wallet.announce();
 window.pickAccount = (...accounts) => wallet.emitAccountsChanged(accounts);`;
-const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
+const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 
 beforeAll(async () => {
   workDir = await mkdtemp(join(tmpdir(), "cropskit-registry-"));
@@ -63,7 +64,6 @@ async function build(style: string): Promise<string> {
   await cp(join(repo, "tests/tarball/fixtures/shadcn"), app, { recursive: true });
   const config = await readFile(join(app, "components.json"), "utf8");
   await writeFile(join(app, "components.json"), config.replace("base-nova", style));
-  await cp(join(repo, "packages/ui/test/ens.ts"), join(app, "src/ens.ts"));
   for (const tarball of TARBALLS) await cp(join(workDir, tarball), join(app, tarball));
   await pnpm(app, "install", "--no-frozen-lockfile");
   await exec(shadcn, "add", join(workDir, "registry/cropskit-connect.json"), "--yes", "--cwd", app);
@@ -249,7 +249,16 @@ describe.concurrent("the shadcn registry", () => {
     const url = await serveStatic(join(await appIn("base-nova"), "dist"), onTestFinished);
     for (const owner of [EXTENSION.address, OTHER]) {
       const { page } = await visit(browser, url, extension, onTestFinished);
-      await page.goto(`${url}?owner=${owner}`);
+      const chain = mockChain({
+        balance: 1_500_000_000_000_000_000n,
+        ens: [{ address: EXTENSION.address, name: "alice.eth", owner }],
+      })({});
+      await page.route("**/rpc", async (route) => {
+        const { id, method, params } = route.request().postDataJSON();
+        const result = await chain.request({ method, params });
+        await route.fulfill({ json: { jsonrpc: "2.0", id, result } });
+      });
+      await page.goto(`${url}?names`);
       const block = page.locator("main");
       const slot = (name: string): Locator => page.locator(`[data-slot="${name}"]`);
       await block.getByRole("button", { name: "Connect wallet" }).click();

@@ -11,7 +11,11 @@ export type OnFinished = (cleanUp: () => void | Promise<void>) => void;
 
 const repo = resolve(import.meta.dirname, "../..");
 const ADDRESS = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-export const EXTENSION = { name: "Example Wallet", rdns: "org.example.wallet", address: ADDRESS };
+export const EXTENSION = {
+  name: "Example Wallet",
+  rdns: "org.example.wallet",
+  address: ADDRESS,
+} as const;
 
 async function freePort(): Promise<number> {
   const server = createServer().listen(0, "127.0.0.1");
