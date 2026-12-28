@@ -49,8 +49,6 @@ export function render(
     chains: [mainnet, base],
     transports: { [mainnet.id]: transport, [base.id]: transport },
     connectors,
-    // One request per question, so that `chain` can answer. It knows no multicall.
-    batch: { multicall: false },
     ssr: true,
     storage: createStorage({
       storage: {

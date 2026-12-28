@@ -255,8 +255,11 @@ describe.concurrent("the shadcn registry", () => {
       })({});
       await page.route("**/rpc", async (route) => {
         const { id, method, params } = route.request().postDataJSON();
-        const result = await chain.request({ method, params });
-        await route.fulfill({ json: { jsonrpc: "2.0", id, result } });
+        const answer = await chain.request({ method, params }).then(
+          (result) => ({ result }),
+          ({ code, message }) => ({ error: { code, message } }),
+        );
+        await route.fulfill({ json: { jsonrpc: "2.0", id, ...answer } });
       });
       await page.goto(`${url}?names`);
       const block = page.locator("main");
