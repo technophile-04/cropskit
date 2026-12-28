@@ -1,4 +1,4 @@
-import { mockWallet, wrongChainWallet } from "@cropskit/testing";
+import { mockWallet, type MockWallet, wrongChainWallet } from "@cropskit/testing";
 import { ConnectButton, NetworkSwitcher } from "@cropskit/ui";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -9,6 +9,7 @@ import {
   dialog,
   expectAccessible,
   expectTouchable,
+  hasSlot,
   render,
   settled,
   slot,
@@ -38,8 +39,8 @@ function walletOnBase() {
   };
 }
 
-/** A form that needs Ethereum, in an app with the wallet connected. */
-async function sendForm(connector: ReturnType<typeof mockWallet>) {
+/** A form that needs Ethereum, in an app with the first wallet connected. */
+async function sendForm(...connectors: [MockWallet, ...MockWallet[]]) {
   const app = render(
     <main>
       <ConnectButton />
@@ -48,12 +49,12 @@ async function sendForm(connector: ReturnType<typeof mockWallet>) {
         Amount <input name="amount" />
       </label>
     </main>,
-    [connector],
+    connectors,
   );
   await expect.poll(() => app.config.state.status).toBe("disconnected");
-  const [only] = app.config.connectors;
-  if (!only) throw new Error("No connector");
-  await connect(app.config, { connector: only });
+  const [first] = app.config.connectors;
+  if (!first) throw new Error("No connector");
+  await connect(app.config, { connector: first });
   const input = page.getByLabelText("Amount");
   await input.fill("0.025");
   const element = input.element();
@@ -186,6 +187,25 @@ describe("a form on another network than the wallet", () => {
     await expect.element(page.getByText("You’re on Base")).toBeVisible();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     expectUntouched();
+  });
+
+  test("leaves at once for another account that is on the right network already", async () => {
+    const other = mockWallet({ id: "other", accounts: [BOB], chainId: mainnet.id });
+    const { app } = await sendForm(walletOnBase().connector, other);
+    await expect.element(page.getByText("You’re on Base")).toBeVisible();
+    const claims: string[] = [];
+    const watch = new MutationObserver(() => {
+      if (document.body.textContent.includes("Connected to")) claims.push("Connected to");
+    });
+    watch.observe(document.body, { subtree: true, childList: true, characterData: true });
+    onTestFinished(() => watch.disconnect());
+    const second = app.config.connectors.find(({ id }) => id === "other");
+    if (!second) throw new Error("No connector");
+    await connect(app.config, { connector: second });
+    await expect.element(button("0x7099…79C8 Ethereum")).toBeVisible();
+    expect(hasSlot("network-switcher")).toBe(false);
+    // Nobody switched, so nothing says so on its way out.
+    expect(claims).toEqual([]);
   });
 
   test("names no network that the app does not know", async () => {

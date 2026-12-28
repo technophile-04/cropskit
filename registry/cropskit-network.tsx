@@ -1,10 +1,7 @@
 "use client";
 
-import { CropsKitError, normalizeError, type WalletState } from "@cropskit/core";
-import { useWallet } from "@cropskit/react";
+import { useNetworkSwitch, useWallet } from "@cropskit/react";
 import { Check, LoaderCircle } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useChains, useSwitchChain } from "wagmi";
 import { ChainLogo } from "@/components/cropskit-parts";
 import { Button } from "@/components/ui/button";
 
@@ -17,41 +14,15 @@ type NetworkSwitcherProps = {
   onSwitched?: () => void;
 };
 
-/** When to stop waiting for the wallet. */
-const SWITCH_MS = 5 * 60_000;
-
 /** Asks the wallet to change network. Put it next to a form, so that what the user typed stays. */
-export function NetworkSwitcher(props: NetworkSwitcherProps) {
+export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
   const wallet = useWallet();
+  const { state, current, chains, switchTo, cancel } = useNetworkSwitch();
   if (!("address" in wallet)) return null;
-  // Starts over for another account or wallet, which has nothing to do with what the last one said.
-  return <Switcher key={`${wallet.connector.uid} ${wallet.address}`} wallet={wallet} {...props} />;
-}
-
-type SwitcherProps = NetworkSwitcherProps & {
-  wallet: Extract<WalletState, { address: unknown }>;
-};
-
-function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
-  const chains = useChains();
-  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
-  const [isOverdue, setIsOverdue] = useState(false);
-  useEffect(() => {
-    if (status !== "pending") return undefined;
-    const timer = setTimeout(() => setIsOverdue(true), SWITCH_MS);
-    return () => {
-      clearTimeout(timer);
-      setIsOverdue(false);
-    };
-  }, [status, submittedAt]);
-
-  const current = wallet.status === "connected" ? wallet.chain : undefined;
   if (chainId !== undefined && current?.id === chainId) return null;
-  // The wallet has the last word: it may have moved without answering us.
-  const isUnmet = variables?.chainId !== current?.id;
-  const reason = isOverdue ? new CropsKitError("E_CONNECT_TIMEOUT") : error;
-  const failure = isUnmet && reason ? normalizeError(reason) : undefined;
-  const isWaiting = isUnmet && status === "pending" && !failure;
+
+  const isWaiting = state.status === "pending";
+  const failure = state.status === "failed" ? state.error : undefined;
   const isDeclined = failure?.code === "E_USER_REJECTED";
   const position = current ? "supported" : "unsupported";
   const needed = chains.find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
@@ -94,11 +65,9 @@ function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
               aria-current={chain.id === current?.id ? "true" : undefined}
               aria-disabled={isWaiting}
               data-slot="switch"
-              data-waiting={isWaiting && chain.id === variables?.chainId ? "" : undefined}
-              onClick={() => {
-                // A wallet that gets a second request while it shows the first stacks its prompts.
-                if (chain.id !== current?.id && !isWaiting)
-                  mutate({ chainId: chain.id }, { onSuccess: () => onSwitched?.() });
+              data-waiting={isWaiting && chain.id === state.targetChainId ? "" : undefined}
+              onClick={async () => {
+                if (await switchTo(chain.id)) onSwitched?.();
               }}
             >
               <ChainLogo chain={chain} />
@@ -106,7 +75,7 @@ function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
                 {chain.name}
               </span>
               {chain.id === current?.id && <Check />}
-              {isWaiting && chain.id === variables?.chainId && (
+              {isWaiting && chain.id === state.targetChainId && (
                 <LoaderCircle
                   className="animate-spin motion-reduce:animate-none"
                   data-slot="progress"
@@ -119,7 +88,7 @@ function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
               size="lg"
               className="h-11"
               data-slot="switch"
-              onClick={() => mutate({ chainId })}
+              onClick={() => void switchTo(chainId)}
             >
               {failure ? "Try again" : `Switch to ${needed}`}
             </Button>
@@ -132,7 +101,7 @@ function Switcher({ wallet, chainId, onSwitched }: SwitcherProps) {
             size="lg"
             className="h-11"
             data-slot="cancel-switch"
-            onClick={() => reset()}
+            onClick={cancel}
           >
             Cancel
           </Button>

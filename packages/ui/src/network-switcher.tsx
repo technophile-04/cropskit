@@ -1,7 +1,6 @@
-import { CropsKitError, normalizeError, type WalletState } from "@cropskit/core";
-import { useWallet } from "@cropskit/react";
+import type { CropsKitError } from "@cropskit/core";
+import { type NetworkSwitch, useNetworkSwitch, useWallet } from "@cropskit/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { useChains, useSwitchChain } from "wagmi";
 import { ChainLogo } from "./chain-logo.tsx";
 import { Icon, Progress } from "./icon.tsx";
 import { useElapsed } from "./use-elapsed.ts";
@@ -14,8 +13,6 @@ export type NetworkSwitcherProps = {
   chainId?: number | undefined;
 };
 
-type ConnectedWallet = Extract<WalletState, { address: unknown }>;
-
 /**
  * Asks the wallet to change network. It sits next to your form and never replaces it, so what the
  * user typed stays.
@@ -23,67 +20,38 @@ type ConnectedWallet = Extract<WalletState, { address: unknown }>;
 export function NetworkSwitcher({ chainId }: NetworkSwitcherProps): ReactNode {
   const wallet = useWallet();
   if (!("address" in wallet)) return null;
-  // Starts over for another account, which has nothing to do with what the last one said.
-  const { address } = wallet;
-  return chainId === undefined ? (
-    <NetworkList key={address} wallet={wallet} />
-  ) : (
-    <NetworkNotice key={address} wallet={wallet} chainId={chainId} />
-  );
+  if (chainId === undefined) return <NetworkList />;
+  // Starts over for another account. A notice that was about the last one goes away at once.
+  return <NetworkNotice key={wallet.address} chainId={chainId} />;
 }
 
-/** When to stop waiting for the wallet. As long as a Connection Attempt gets. */
-const SWITCH_MS = 5 * 60_000;
-
-/** One request at a time to change network, and what became of it. */
-function useNetwork(wallet: ConnectedWallet) {
-  const { mutate, reset, variables, error, status, submittedAt } = useSwitchChain();
-  const isOverdue = useElapsed(status === "pending" && submittedAt, SWITCH_MS);
-  const current = wallet.status === "connected" ? wallet.chain : undefined;
-  const target = variables?.chainId;
-  // The wallet has the last word: it may have moved without answering us.
-  const isUnmet = target !== current?.id;
-  const reason = isOverdue
-    ? new CropsKitError("E_CONNECT_TIMEOUT")
-    : error && normalizeError(error);
-  const failure = isUnmet ? reason : undefined;
-  const isWaiting = isUnmet && status === "pending" && !failure;
+/** What the element around a Network Switch says about it, and how it keeps the focus. */
+function useSwitcher({ state, current }: NetworkSwitch) {
+  const failure = state.status === "failed" ? state.error : undefined;
+  const isWaiting = state.status === "pending";
+  const shown = state.status === "switched" ? "idle" : state.status;
   const position = current ? "supported" : "unsupported";
-  const state = isWaiting ? "pending" : failure ? "failed" : "idle";
-  const hasSwitched = status !== "idle" && !isUnmet;
 
   const root = useRef<HTMLDivElement>(null);
-  const shownState = useRef(state);
+  const lastShown = useRef(shown);
   useEffect(() => {
-    if (shownState.current === state) return;
-    shownState.current = state;
+    if (lastShown.current === shown) return;
+    lastShown.current = shown;
     // The button that had the focus is gone. Stay here, so that Tab goes on from this place.
     if (document.activeElement === document.body) root.current?.focus({ preventScroll: true });
-  }, [state]);
+  }, [shown]);
   return {
-    current,
-    /** The network the user is waiting for, or could not get. */
-    target,
-    isWaiting,
-    failure,
-    hasSwitched,
-    switchTo: mutate,
-    /** Stops waiting. If the user still approves in the wallet, we follow. */
-    cancel: reset,
-    attributes: {
-      ref: root,
-      role: "group",
-      "aria-label": "Network",
-      tabIndex: -1,
-      "data-cropskit": "",
-      "data-slot": "network-switcher",
-      "data-state": state,
-      "data-network-status": isWaiting ? "switching" : failure ? "failed" : position,
-      "data-error-code": failure?.code,
-    },
+    ref: root,
+    role: "group",
+    "aria-label": "Network",
+    tabIndex: -1,
+    "data-cropskit": "",
+    "data-slot": "network-switcher",
+    "data-state": shown,
+    "data-network-status": isWaiting ? "switching" : failure ? "failed" : position,
+    "data-error-code": failure?.code,
   };
 }
-type Network = ReturnType<typeof useNetwork>;
 
 /** As long as the notice takes to fold away in `styles.css`. */
 const FOLD_MS = 200;
@@ -102,17 +70,18 @@ function useFolding(isMet: boolean): "open" | "folding" | "gone" {
   return fold && !isFolded ? "folding" : "gone";
 }
 
-type NoticeProps = { wallet: ConnectedWallet; chainId: number };
-
-function NetworkNotice({ wallet, chainId }: NoticeProps): ReactNode {
-  const network = useNetwork(wallet);
-  const needed = useChains().find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
-  const isMet = network.current?.id === chainId;
+function NetworkNotice({ chainId }: { chainId: number }): ReactNode {
+  const network = useNetworkSwitch();
+  const { state, current, chains } = network;
+  const attributes = useSwitcher(network);
+  const needed = chains.find(({ id }) => id === chainId)?.name ?? `chain ${chainId}`;
+  const isMet = current?.id === chainId;
   const stage = useFolding(isMet);
-  if (stage === "gone" && !network.hasSwitched) return null;
+  const hasSwitched = state.status === "switched" && state.chainId === chainId;
+  if (stage === "gone" && !hasSwitched) return null;
   return (
     <div
-      {...network.attributes}
+      {...attributes}
       data-notice={stage}
       data-visually-hidden={stage === "gone" ? "" : undefined}
     >
@@ -130,15 +99,17 @@ function NetworkNotice({ wallet, chainId }: NoticeProps): ReactNode {
   );
 }
 
-type MismatchProps = { network: Network; chainId: number; needed: string };
+type MismatchProps = { network: NetworkSwitch; chainId: number; needed: string };
 
 function Mismatch({ network, chainId, needed }: MismatchProps): ReactNode {
-  const { current, isWaiting, failure } = network;
+  const { state, current, switchTo, cancel } = network;
+  const isWaiting = state.status === "pending";
+  const isFailed = state.status === "failed";
   return (
     <>
       <div data-slot="notice-text">
-        {failure ? (
-          <Failure failure={failure} current={current} />
+        {isFailed ? (
+          <Failure error={state.error} current={current} />
         ) : (
           <>
             <p data-slot="status">
@@ -151,32 +122,31 @@ function Mismatch({ network, chainId, needed }: MismatchProps): ReactNode {
         )}
       </div>
       {isWaiting ? (
-        <CancelSwitch network={network} />
+        <CancelSwitch cancel={cancel} />
       ) : (
         <button
           type="button"
           data-slot="switch"
           data-primary=""
-          onClick={() => network.switchTo({ chainId })}
+          onClick={() => void switchTo(chainId)}
         >
-          {failure ? "Try again" : `Switch to ${needed}`}
+          {isFailed ? "Try again" : `Switch to ${needed}`}
         </button>
       )}
     </>
   );
 }
 
-type ListProps = { wallet: ConnectedWallet; onSwitched?: (() => void) | undefined };
-
-export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
-  const network = useNetwork(wallet);
-  const { current, target, isWaiting, failure, attributes } = network;
-  const chains = useChains();
+export function NetworkList({ onSwitched }: { onSwitched?: (() => void) | undefined }): ReactNode {
+  const network = useNetworkSwitch();
+  const { state, current, chains, switchTo, cancel } = network;
+  const attributes = useSwitcher(network);
+  const isWaiting = state.status === "pending";
   return (
     <div {...attributes}>
       {chains.map((chain) => {
         const isCurrent = chain.id === current?.id;
-        const isAsked = isWaiting && chain.id === target;
+        const isAsked = isWaiting && chain.id === state.targetChainId;
         return (
           <button
             key={chain.id}
@@ -185,10 +155,8 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
             aria-current={isCurrent ? "true" : undefined}
             aria-disabled={isWaiting}
             data-waiting={isAsked ? "" : undefined}
-            onClick={() => {
-              // A wallet that gets a second request while it shows the first stacks its prompts.
-              if (!isCurrent && !isWaiting)
-                network.switchTo({ chainId: chain.id }, { onSuccess: () => onSwitched?.() });
+            onClick={async () => {
+              if (await switchTo(chain.id)) onSwitched?.();
             }}
           >
             <ChainLogo chain={chain} />
@@ -201,26 +169,26 @@ export function NetworkList({ wallet, onSwitched }: ListProps): ReactNode {
       {isWaiting && (
         <div data-slot="exits">
           <p role="status">Confirm in your wallet…</p>
-          <CancelSwitch network={network} />
+          <CancelSwitch cancel={cancel} />
         </div>
       )}
-      {failure && <Failure failure={failure} current={current} />}
+      {state.status === "failed" && <Failure error={state.error} current={current} />}
     </div>
   );
 }
 
-function CancelSwitch({ network }: { network: Network }): ReactNode {
+function CancelSwitch({ cancel }: Pick<NetworkSwitch, "cancel">): ReactNode {
   return (
-    <button type="button" data-slot="cancel-switch" onClick={network.cancel}>
+    <button type="button" data-slot="cancel-switch" onClick={cancel}>
       Cancel
     </button>
   );
 }
 
-type FailureProps = { failure: CropsKitError; current: Network["current"] };
+type FailureProps = { error: CropsKitError; current: NetworkSwitch["current"] };
 
-function Failure({ failure, current }: FailureProps): ReactNode {
-  const isDeclined = failure.code === "E_USER_REJECTED";
+function Failure({ error, current }: FailureProps): ReactNode {
+  const isDeclined = error.code === "E_USER_REJECTED";
   return (
     <div role="alert">
       <p data-slot="status">{isDeclined ? "Switch declined" : "Couldn’t switch network"}</p>
