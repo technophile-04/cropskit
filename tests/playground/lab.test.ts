@@ -2,8 +2,8 @@ import { resolve } from "node:path";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import type { Named } from "../../apps/playground/src/preview/ens.ts";
-import { answerCall } from "../../apps/playground/test/mainnet.ts";
+import type { MockEnsEntry } from "@cropskit/testing";
+import { batchingChain } from "../../apps/playground/test/mainnet.ts";
 import { installExtension } from "./extension.ts";
 
 type Server = Awaited<ReturnType<typeof createServer>>;
@@ -33,9 +33,9 @@ const RAINBOW = { name: "Rainbow", rdns: "me.rainbow", allFrames: false };
 
 /** The account in the fake extensions, and what it is called on mainnet. */
 const ACCOUNT = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
-const NAMED: Named = {
+const NAMED: MockEnsEntry = {
   address: ACCOUNT,
-  names: ["someone.eth"],
+  name: "someone.eth",
   avatar:
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
 };
@@ -93,16 +93,19 @@ async function openRealWallets(
     sockets.push(new URL(socket.url()));
   });
   await context.route(/walletconnect\.(org|com)/, (route) => route.fulfill({ body: "" }));
-  const answers: Record<string, unknown> = {
-    eth_getBalance: "0x14d1120d7b160000",
-    eth_blockNumber: "0x10",
-    eth_getTransactionReceipt: {
-      blockNumber: "0x10",
-      status: "0x1",
-      transactionHash: `0x${"ab".repeat(32)}`,
-      logs: [],
+  const ask = batchingChain({
+    balance: 1_500_000_000_000_000_000n,
+    ens: [NAMED],
+    answers: {
+      eth_blockNumber: () => "0x10",
+      eth_getTransactionReceipt: () => ({
+        blockNumber: "0x10",
+        status: "0x1",
+        transactionHash: `0x${"ab".repeat(32)}`,
+        logs: [],
+      }),
     },
-  };
+  });
   await context.route(
     ({ origin }) => origin !== new URL(url).origin,
     async (route) => {
@@ -115,14 +118,13 @@ async function openRealWallets(
         .request()
         .postDataJSON();
       requests.push(method);
-      const result = method === "eth_call" ? answerCall(params[0].data, NAMED) : answers[method];
+      const answer = await ask(method, params).then(
+        (result) => ({ result }),
+        () => ({ error: { code: -32000, message: "No" } }),
+      );
       return route.fulfill({
         headers: { "access-control-allow-origin": "*" },
-        json: {
-          jsonrpc: "2.0",
-          id,
-          ...(result === undefined ? { error: { code: -32000, message: "No" } } : { result }),
-        },
+        json: { jsonrpc: "2.0", id, ...answer },
       });
     },
   );
@@ -238,6 +240,32 @@ describe.concurrent("the playground", () => {
     await frame?.evaluate(() => window.dispatchEvent(new Event("eip6963:requestProvider")));
     await page.waitForTimeout(300);
     expect(await slot(demo, "wallet-name").allInnerTexts()).toEqual(["Fern", "Harbor"]);
+  });
+
+  test("lets the wallets of this browser be heard again once a simulation is over", async ({
+    onTestFinished,
+  }) => {
+    const { page, demo, press } = await openLab(onTestFinished);
+    await press("Announce everything three times");
+    await slot(demo, "wallet-option").first().waitFor();
+    const frame = page.frames().find((each) => each !== page.mainFrame());
+    /** Whether the page hears of a wallet that is not part of the simulation, and of how many that are. */
+    const heard = () =>
+      frame?.evaluate(() => {
+        const names: string[] = [];
+        const onAnnounce = (event: Event): void => {
+          if (event instanceof CustomEvent) names.push(event.detail.info.name);
+        };
+        window.addEventListener("eip6963:announceProvider", onAnnounce);
+        window.dispatchEvent(new Event("eip6963:requestProvider"));
+        const detail = { info: { name: "Someone else's" }, provider: {} };
+        window.dispatchEvent(new CustomEvent("eip6963:announceProvider", { detail }));
+        window.removeEventListener("eip6963:announceProvider", onAnnounce);
+        return [...new Set(names)];
+      });
+    expect(await heard()).toEqual(["Fern", "Harbor"]);
+    await frame?.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    expect(await heard()).toEqual(["Someone else's"]);
   });
 
   test("shows only what a wallet needs in the account", async ({ onTestFinished }) => {
@@ -418,7 +446,7 @@ describe.concurrent("the playground", () => {
     const recipient = demo.getByLabel("Recipient");
     await recipient.fill(ATG);
     const pill = demo.locator(".pill");
-    await pill.filter({ hasText: "austingriffith.eth" }).waitFor();
+    await pill.filter({ hasText: "atg.eth" }).waitFor();
     const [input, name] = [await recipient.boundingBox(), await pill.boundingBox()];
     if (!input || !name) throw new Error("Nothing to measure");
     expect(name.y).toBeGreaterThanOrEqual(input.y + input.height);
@@ -477,7 +505,10 @@ describe.concurrent("the playground", () => {
     await recipient.fill("atg.eth");
     await pill.filter({ hasText: "0x34aA…fDF3" }).waitFor();
     await recipient.fill("0x34aA3F359A9D614239015126635CE7732c18fDF3");
-    await pill.filter({ hasText: "austingriffith.eth" }).waitFor();
+    await pill.filter({ hasText: "atg.eth" }).waitFor();
+    // Its other name leads to it too, though it does not call itself that.
+    await recipient.fill("austingriffith.eth");
+    await pill.filter({ hasText: "0x34aA…fDF3" }).waitFor();
     await recipient.fill("nobody.eth");
     await demo.getByText("No address has this name.").waitFor();
     await demo.getByRole("button", { name: "Me", exact: true }).click();

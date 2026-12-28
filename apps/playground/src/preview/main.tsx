@@ -61,6 +61,13 @@ function startVisit(run: string) {
   };
 }
 
+/** Runs when the visitor leaves for good. A page that the browser keeps goes on where it was. */
+function onLeave(cleanUp: () => void): void {
+  window.addEventListener("pagehide", ({ persisted }) => {
+    if (!persisted) cleanUp();
+  });
+}
+
 const { isBack, isConnected, storage } = startVisit(query.get("run") ?? "");
 const memory: Memory = isBack ? (isConnected ? "approved" : "revoked") : undefined;
 // A simulation has no use for a project of WalletConnect: a real phone must never pair with it.
@@ -82,10 +89,11 @@ const config = createConfig({
   storage,
 });
 const queryClient = new QueryClient();
-const root = document.getElementById("root");
-if (!root) throw new Error("Missing #root");
+const container = document.getElementById("root");
+if (!container) throw new Error("Missing #root");
 
-createRoot(root).render(
+const root = createRoot(container);
+root.render(
   <StrictMode>
     <WagmiProvider config={config} reconnectOnMount={false}>
       <QueryClientProvider client={queryClient}>
@@ -98,6 +106,10 @@ createRoot(root).render(
     </WagmiProvider>
   </StrictMode>,
 );
+onLeave(() => {
+  root.unmount();
+  wallets.dispose?.();
+});
 if (!isReal) installLabControls(config);
 report(config, { isReturning: isBack && isConnected });
 // Each click opens what the next one is in.
