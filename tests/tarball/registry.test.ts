@@ -1,14 +1,14 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { mockChain } from "@cropskit/testing";
 import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { workDir } from "../../scripts/work-dir.ts";
 import { bundleExtension, EXTENSION, serve, serveStatic, visit } from "./browser.ts";
 import { exec, packAll, pnpm, repo, TARBALLS } from "./pack.ts";
 
 const shadcn = join(repo, "node_modules/.bin/shadcn");
-let workDir: string;
+let work: string;
 let browser: Browser;
 let extension: string;
 let phone: string;
@@ -33,11 +33,8 @@ window.pickAccount = (...accounts) => wallet.emitAccountsChanged(accounts);`;
 const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 
 beforeAll(async () => {
-  workDir = await mkdtemp(join(tmpdir(), "cropskit-registry-"));
-  await Promise.all([
-    packAll(workDir),
-    exec(shadcn, "build", "--output", join(workDir, "registry")),
-  ]);
+  work = await workDir("registry");
+  await Promise.all([packAll(work), exec(shadcn, "build", "--output", join(work, "registry"))]);
   [browser, extension, phone, stubborn] = await Promise.all([
     chromium.launch(),
     bundleExtension(),
@@ -46,8 +43,9 @@ beforeAll(async () => {
   ]);
 });
 afterAll(async () => {
-  await browser.close();
-  await rm(workDir, { recursive: true, force: true });
+  await rm(work, { recursive: true, force: true });
+  // Not there if `beforeAll` failed.
+  await browser?.close();
 });
 
 const apps = new Map<string, Promise<string>>();
@@ -60,13 +58,13 @@ function appIn(style: string): Promise<string> {
 
 /** An app as `shadcn init` leaves it, plus our block, added the way a user adds it. */
 async function build(style: string): Promise<string> {
-  const app = join(workDir, style);
+  const app = join(work, style);
   await cp(join(repo, "tests/tarball/fixtures/shadcn"), app, { recursive: true });
   const config = await readFile(join(app, "components.json"), "utf8");
   await writeFile(join(app, "components.json"), config.replace("base-nova", style));
-  for (const tarball of TARBALLS) await cp(join(workDir, tarball), join(app, tarball));
+  for (const tarball of TARBALLS) await cp(join(work, tarball), join(app, tarball));
   await pnpm(app, "install", "--no-frozen-lockfile");
-  await exec(shadcn, "add", join(workDir, "registry/cropskit-connect.json"), "--yes", "--cwd", app);
+  await exec(shadcn, "add", join(work, "registry/cropskit-connect.json"), "--yes", "--cwd", app);
   await pnpm(app, "exec", "vite", "build");
   await exec(process.execPath, join(repo, "scripts/check-types.ts"), app);
   return app;

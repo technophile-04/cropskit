@@ -8,12 +8,13 @@
  * is not, so later runs can differ a little.
  */
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { cpus, tmpdir } from "node:os";
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cpus } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { type Browser, chromium } from "playwright";
 import { serveRegistry } from "../evals/registry.ts";
+import { workDir } from "../scripts/work-dir.ts";
 import { serveStatic } from "../tests/tarball/browser.ts";
 import { packAll, pnpm, repo } from "../tests/tarball/pack.ts";
 
@@ -224,7 +225,7 @@ function timeCheck(): { command: string; medianMs: number; runsMs: number[] } {
 }
 
 process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
-const work = await mkdtemp(join(tmpdir(), "cropskit-bench-"));
+const work = await workDir("bench");
 /** Undoes each step, as soon as there is something to undo. */
 const cleanUps = [() => rm(work, { recursive: true, force: true })];
 try {

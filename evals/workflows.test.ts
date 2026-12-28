@@ -18,7 +18,8 @@ let lab: Lab;
 beforeAll(async () => {
   lab = await openLab();
 });
-afterAll(() => lab.close());
+// Without a lab if it could not open. It then cleaned up after itself.
+afterAll(() => lab?.close());
 
 /** Follows `cropskit add ui` in an app that has no wallet code yet. */
 async function addKit(app: App): Promise<void> {

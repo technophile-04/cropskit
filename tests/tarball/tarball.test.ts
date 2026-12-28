@@ -1,8 +1,8 @@
-import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Browser, chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { workDir } from "../../scripts/work-dir.ts";
 import {
   bundleExtension,
   EXTENSION,
@@ -69,17 +69,17 @@ const walletConnectApp: App = {
   vendor: "@walletconnect+",
 };
 
-let workDir: string;
+let work: string;
 let version: string;
 let browser: Browser;
 let extension: string;
 
 beforeAll(async () => {
-  workDir = await mkdtemp(join(tmpdir(), "cropskit-tarball-"));
-  await packAll(workDir);
+  work = await workDir("tarball");
+  await packAll(work);
   const { stdout } = await run("tar", [
     "-xzOf",
-    join(workDir, "cropskit-core.tgz"),
+    join(work, "cropskit-core.tgz"),
     "package/package.json",
   ]);
   ({ version } = JSON.parse(stdout));
@@ -87,18 +87,19 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await browser.close();
-  await rm(workDir, { recursive: true, force: true });
+  await rm(work, { recursive: true, force: true });
+  // Not there if `beforeAll` failed.
+  await browser?.close();
 });
 
 const fixture = (path: string): string => join(repo, "tests/tarball/fixtures", path);
 
 /** Copies an app out of the repo, installs the tarballs in it, builds it and typechecks it. */
 async function build({ name, fixtures, source, build: command, vendor }: App): Promise<string> {
-  const app = join(workDir, name.replaceAll(/\W+/g, "-"));
+  const app = join(work, name.replaceAll(/\W+/g, "-"));
   for (const layer of fixtures) await cp(fixture(layer), app, { recursive: true });
   await cp(fixture("shared"), join(app, source), { recursive: true });
-  for (const tarball of TARBALLS) await cp(join(workDir, tarball), join(app, tarball));
+  for (const tarball of TARBALLS) await cp(join(work, tarball), join(app, tarball));
 
   await pnpm(app, "install", "--no-frozen-lockfile");
   const installed = await readdir(join(app, "node_modules/.pnpm"));
