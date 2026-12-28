@@ -18,12 +18,12 @@ const GROUPS = {
 type GroupId = keyof typeof GROUPS;
 
 function groupedApp(group: GroupId) {
-  const { connector, scan } = demoPhone();
+  const phone = demoPhone();
   const connectors = [
     wallet(mockWallet(SANDBOX_BROWSER), { group }),
-    wallet(connector, { group: "mobile" }),
+    wallet(phone, { group: "mobile" }),
   ];
-  return { config: sandboxConfig({ connectors }), scan };
+  return { config: sandboxConfig({ connectors }), scan: () => phone.approve() };
 }
 
 /** The `wallet` call of the page, with a group to choose. */

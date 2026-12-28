@@ -10,8 +10,8 @@ import { Sandbox } from "@/lib/sandbox/sandbox";
 import { ScanButton } from "@/lib/sandbox/scan-button";
 
 function phoneApp() {
-  const { connector, scan } = demoPhone();
-  return { config: sandboxConfig({ connectors: [connector] }), scan };
+  const phone = demoPhone();
+  return { config: sandboxConfig({ connectors: [phone] }), scan: () => phone.approve() };
 }
 
 /** A pairing from the code to the account, with a phone that lives in this page. */
