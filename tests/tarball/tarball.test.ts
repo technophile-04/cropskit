@@ -83,13 +83,17 @@ beforeAll(async () => {
     "package/package.json",
   ]);
   ({ version } = JSON.parse(stdout));
-  [browser, extension] = await Promise.all([chromium.launch(), bundleExtension()]);
+  browser = await chromium.launch();
+  extension = await bundleExtension();
 });
 
 afterAll(async () => {
-  await rm(work, { recursive: true, force: true });
-  // Not there if `beforeAll` failed.
-  await browser?.close();
+  // Either is missing if `beforeAll` failed before it got there.
+  try {
+    await browser?.close();
+  } finally {
+    if (work) await rm(work, { recursive: true, force: true });
+  }
 });
 
 const fixture = (path: string): string => join(repo, "tests/tarball/fixtures", path);

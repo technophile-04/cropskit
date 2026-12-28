@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { basename } from "node:path";
+import { chmodSync, existsSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, onTestFinished, test, vi } from "vite-plus/test";
 import { workDir } from "../../scripts/work-dir.ts";
 import { scratchDir } from "./scratch.ts";
@@ -46,4 +46,27 @@ test("leaves alone what is still in use, and what is not its own", async () => {
   const temp = tempDirWith(...others);
   const dir = await workDir("tarball");
   expect(readdirSync(temp).toSorted()).toEqual([...others, basename(dir)].toSorted());
+});
+
+test("removes only folders that are named exactly as it names them", async () => {
+  const dead = deadPid();
+  const folders = [
+    `cropskit-tarball-${dead}-abc12`,
+    `cropskit-tarball-${dead}-abc1234`,
+    `cropskit-tarball-${dead}-abc_12`,
+    `cropskit-tarball-0${dead}-abc123`,
+  ];
+  const temp = tempDirWith(...folders);
+  const [file, link] = [`cropskit-tarball-${dead}-file12`, `cropskit-tarball-${dead}-link12`];
+  writeFileSync(join(temp, file), "");
+  symlinkSync(join(temp, folders[0] ?? ""), join(temp, link));
+  const dir = await workDir("tarball");
+  expect(readdirSync(temp).toSorted()).toEqual([...folders, file, link, basename(dir)].toSorted());
+});
+
+test("still creates a folder where it may not list the others", async () => {
+  const temp = tempDirWith();
+  chmodSync(temp, 0o300);
+  onTestFinished(() => chmodSync(temp, 0o700));
+  expect(existsSync(await workDir("tarball"))).toBe(true);
 });
