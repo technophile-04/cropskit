@@ -45,13 +45,13 @@ import { mainnet } from "viem/chains";
 export async function pairWithPhone(): Promise<void> {
   const phone = mockPairingWallet({ uriDelayMs: 0 });
   const config = createConfig({
-    batch: { multicall: false }, // `mockChain` answers one call at a time
     chains: [mainnet],
     connectors: [phone],
     transports: { [mainnet.id]: mockChain({ balance: 10n ** 18n }) },
   });
+  const [connector] = config.connectors;
 
-  const connecting = connect(config, { connector: phone });
+  const connecting = connect(config, { connector });
   console.log(phone.uri()); // wc:…, what the QR code says
   phone.approve();
   await connecting;
@@ -59,9 +59,12 @@ export async function pairWithPhone(): Promise<void> {
 ```
 
 - `phone.fail(error)` ends the pairing instead. `phone.count()` is how many the app started, and `phone.active()` how many still wait.
-- `codeLastsMs` sets how long a code lasts. Nobody answering in time fails with `E_PAIRING_EXPIRED`.
-- `mockChain({ ens: [{ address, name, aliases, avatar }] })` gives accounts names. Set `owner` to another address to test that your app rejects a spoofed name.
-- `answers` scripts any other method, as in `mockWallet`. Without one, it fails with code `4200`.
+- A code reaches the app after `uriDelayMs`, 50 ms by default. Until then `phone.uri()` is the last one, or `""`.
+- `codeLastsMs` sets how long a code lasts, up to the next whole second. After that `connect()` rejects with a `PairingExpiredError`, which `normalizeError()` maps to `E_PAIRING_EXPIRED`.
+- `scheme` replaces `wc` at the start of each code. Set it where real phones may scan one, such as in a public demo.
+- `mockChain({ ens: [{ address, name, aliases, avatar }] })` gives accounts names. Use a `data:` URI as `avatar`, because `viem` sends a request for any other.
+- `owner` set to another address simulates a non-compliant resolver, which returns a reverse claim that nobody verified. ENS's own does not. Use it to test that your app checks where a name leads before it shows it.
+- `mockChain` also answers multicalls. `answers` scripts any other method, as in `mockWallet`. Without one, it fails with code `4200`.
 
 ## Failure presets
 
