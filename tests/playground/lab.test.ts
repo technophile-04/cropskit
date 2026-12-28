@@ -2,8 +2,7 @@ import { resolve } from "node:path";
 import { type Browser, chromium, type FrameLocator, type Page } from "playwright";
 import { createServer } from "vite-plus";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import type { MockEnsEntry } from "@cropskit/testing";
-import { batchingChain } from "../../apps/playground/test/mainnet.ts";
+import { mockChain, type MockEnsEntry } from "@cropskit/testing";
 import { installExtension } from "./extension.ts";
 
 type Server = Awaited<ReturnType<typeof createServer>>;
@@ -93,7 +92,7 @@ async function openRealWallets(
     sockets.push(new URL(socket.url()));
   });
   await context.route(/walletconnect\.(org|com)/, (route) => route.fulfill({ body: "" }));
-  const ask = batchingChain({
+  const chain = mockChain({
     balance: 1_500_000_000_000_000_000n,
     ens: [NAMED],
     answers: {
@@ -105,7 +104,7 @@ async function openRealWallets(
         logs: [],
       }),
     },
-  });
+  })({});
   await context.route(
     ({ origin }) => origin !== new URL(url).origin,
     async (route) => {
@@ -118,9 +117,9 @@ async function openRealWallets(
         .request()
         .postDataJSON();
       requests.push(method);
-      const answer = await ask(method, params).then(
+      const answer = await chain.request({ method, params }).then(
         (result) => ({ result }),
-        () => ({ error: { code: -32000, message: "No" } }),
+        ({ code, message }) => ({ error: { code, message } }),
       );
       return route.fulfill({
         headers: { "access-control-allow-origin": "*" },
@@ -246,9 +245,17 @@ describe.concurrent("the playground", () => {
     onTestFinished,
   }) => {
     const { page, demo, press } = await openLab(onTestFinished);
+    // An extension that lets others replace it where old apps look.
+    await page.addInitScript(() => Reflect.set(window, "ethereum", { name: "Someone else's" }));
     await press("Announce everything three times");
     await slot(demo, "wallet-option").first().waitFor();
     const frame = page.frames().find((each) => each !== page.mainFrame());
+    const legacyName = () =>
+      frame?.evaluate(() => {
+        const legacy: unknown = Reflect.get(window, "ethereum");
+        return legacy instanceof Object && "name" in legacy ? legacy.name : undefined;
+      });
+    expect(await legacyName()).toBeUndefined();
     /** Whether the page hears of a wallet that is not part of the simulation, and of how many that are. */
     const heard = () =>
       frame?.evaluate(() => {
@@ -266,6 +273,7 @@ describe.concurrent("the playground", () => {
     expect(await heard()).toEqual(["Fern", "Harbor"]);
     await frame?.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
     expect(await heard()).toEqual(["Someone else's"]);
+    expect(await legacyName()).toBe("Someone else's");
   });
 
   test("shows only what a wallet needs in the account", async ({ onTestFinished }) => {
