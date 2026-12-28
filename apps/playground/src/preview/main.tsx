@@ -82,8 +82,6 @@ const config = createConfig({
   chains: [mainnet, base, sepolia],
   transports: { [mainnet.id]: transport, [base.id]: transport, [sepolia.id]: transport },
   connectors: wallets.connectors,
-  // The simulated chain answers plain requests, not a multicall.
-  batch: { multicall: isReal },
   multiInjectedProviderDiscovery: wallets.discovers ?? false,
   ssr: true,
   storage,

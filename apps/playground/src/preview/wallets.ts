@@ -90,7 +90,9 @@ function hearOnly(known: readonly EIP1193Provider[]): () => void {
 /** Each wallet announces itself three times, and one is also where old apps look for a wallet. */
 function duplicates(): Wallets {
   const simulated = [FERN, HARBOR].map((options) => mockWallet(options));
-  const cleanUps = [hearOnly(simulated.map(({ provider }) => provider))];
+  const providers = simulated.map(({ provider }) => provider);
+  const before = Object.getOwnPropertyDescriptor(window, "ethereum");
+  const cleanUps = [hearOnly(providers)];
   for (const announced of simulated) {
     for (let i = 0; i < 3; i += 1) cleanUps.push(announced.announce());
     // Real extensions may have locked it, and then refuse without a word.
@@ -101,6 +103,9 @@ function duplicates(): Wallets {
     discovers: true,
     dispose() {
       for (const cleanUp of cleanUps) cleanUp();
+      if (!providers.some((provider) => provider === Reflect.get(window, "ethereum"))) return;
+      if (before) Object.defineProperty(window, "ethereum", before);
+      else Reflect.deleteProperty(window, "ethereum");
     },
   };
 }
