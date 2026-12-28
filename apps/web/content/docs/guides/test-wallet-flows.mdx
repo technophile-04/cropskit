@@ -15,7 +15,7 @@ npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
 
 ## Mount test Wallets via query parameter [#config]
 
-Select a test Wallet via `?wallet=<mode>` during development and test runs while stripping test connectors from production builds:
+Select test Wallets via `?wallet=<mode>` during development and test runs, and strip them from production builds:
 
 ```ts title="src/test-wallets.ts"
 import { devWallet } from "@cropskit/dev";

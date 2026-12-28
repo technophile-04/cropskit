@@ -135,7 +135,7 @@ Always persist the `address` returned by verification rather than trusting an ad
 
 Draft and Review ERCs evolve frequently: RPC method names and payload shapes can change even between minor releases. Placing them behind stable entry points would risk breaking production apps on routine upgrades.
 
-Each unstable standard therefore has its own subpath under `@cropskit/core/experimental/*`, with no semver guarantee until the specification finalizes:
+Unstable standards therefore live under `@cropskit/core/experimental/*`, with no semver guarantee until the underlying ERC finalizes.
 
 | Import                                | Standard          | Purpose                                               |
 | ------------------------------------- | ----------------- | ----------------------------------------------------- |

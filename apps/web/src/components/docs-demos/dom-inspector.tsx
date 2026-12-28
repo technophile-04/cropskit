@@ -7,7 +7,6 @@ import { Sandbox } from "@/lib/sandbox/sandbox";
 import { useStage } from "@/lib/sandbox/use-slot";
 import { FailureApp } from "./failure-app";
 
-/** What a spec can select while a failure preset has its way. */
 export default function DomInspector(): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
   const [id, setId] = useState<FailureId>("rejecting");

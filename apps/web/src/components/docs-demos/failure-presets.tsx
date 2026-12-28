@@ -18,7 +18,6 @@ const NOTES: Record<FailureId, string> = {
     "The extension announces itself after 1.5 seconds. Until then the panel has no Wallet to list.",
 };
 
-/** An app that connects to one failure preset at a time. */
 export default function FailurePresets(): ReactNode {
   const stage = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState<{ id: FailureId; count: number }>({ id: "hung", count: 0 });

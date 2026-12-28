@@ -18,7 +18,7 @@ type Props = {
   portal: RefObject<HTMLElement | null>;
 };
 
-/** One app with one Mock Wallet, which plays itself. Give it another `key` for each run. */
+/** A scenario plays once, when this mounts. Give it another `key` for each run. */
 export default function LabRun(props: Props): ReactNode {
   return <Sandbox create={SETUPS[props.id]}>{(setup) => <App {...props} setup={setup} />}</Sandbox>;
 }
