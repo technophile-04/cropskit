@@ -21,8 +21,9 @@ export function NetworkSwitcher({ chainId }: NetworkSwitcherProps): ReactNode {
   const wallet = useWallet();
   if (!("address" in wallet)) return null;
   if (chainId === undefined) return <NetworkList />;
-  // Starts over for another account. A notice that was about the last one goes away at once.
-  return <NetworkNotice key={wallet.address} chainId={chainId} />;
+  // Starts over for another wallet, account or network. A notice about the last one goes at once.
+  const key = `${wallet.connector.uid} ${wallet.address.toLowerCase()} ${chainId}`;
+  return <NetworkNotice key={key} chainId={chainId} />;
 }
 
 /** What the element around a Network Switch says about it, and how it keeps the focus. */

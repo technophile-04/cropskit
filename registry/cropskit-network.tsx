@@ -15,10 +15,16 @@ type NetworkSwitcherProps = {
 };
 
 /** Asks the wallet to change network. Put it next to a form, so that what the user typed stays. */
-export function NetworkSwitcher({ chainId, onSwitched }: NetworkSwitcherProps) {
+export function NetworkSwitcher(props: NetworkSwitcherProps) {
   const wallet = useWallet();
-  const { state, current, chains, switchTo, cancel } = useNetworkSwitch();
   if (!("address" in wallet)) return null;
+  // Starts over for another wallet, account or network. What the last one said is not about it.
+  const key = `${wallet.connector.uid} ${wallet.address.toLowerCase()} ${props.chainId}`;
+  return <Switcher key={key} {...props} />;
+}
+
+function Switcher({ chainId, onSwitched }: NetworkSwitcherProps) {
+  const { state, current, chains, switchTo, cancel } = useNetworkSwitch();
   if (chainId !== undefined && current?.id === chainId) return null;
 
   const isWaiting = state.status === "pending";
