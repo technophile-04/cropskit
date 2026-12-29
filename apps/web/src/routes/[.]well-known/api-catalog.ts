@@ -13,6 +13,10 @@ const catalog = {
     { anchor: `${siteUrl}/api/search`, ...described },
     { anchor: `${siteUrl}/.well-known/search`, ...described },
     { anchor: `${siteUrl}/llms.txt`, ...docs },
+    {
+      anchor: `${siteUrl}/r/registry.json`,
+      "service-doc": [{ href: `${siteUrl}/docs/quick-start/shadcn`, type: "text/html" }],
+    },
   ],
 };
 

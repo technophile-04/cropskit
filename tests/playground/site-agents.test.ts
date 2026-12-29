@@ -1,8 +1,11 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import type { Page } from "playwright";
+import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { describe, expect, inject, test } from "vite-plus/test";
 import { visit } from "./site.ts";
 
@@ -295,6 +298,10 @@ describe.concurrent("what the site publishes about itself", () => {
       { anchor: `${PUBLIC}/api/search`, "service-doc": docs, describedby },
       { anchor: `${PUBLIC}/.well-known/search`, "service-doc": docs, describedby },
       { anchor: `${PUBLIC}/llms.txt`, "service-doc": docs },
+      {
+        anchor: `${PUBLIC}/r/registry.json`,
+        "service-doc": [{ href: `${PUBLIC}/docs/quick-start/shadcn`, type: "text/html" }],
+      },
     ]);
     for (const { anchor } of linkset) expect((await follow(anchor)).status, anchor).toBe(200);
   });
@@ -331,6 +338,65 @@ describe.concurrent("what the site publishes about itself", () => {
       expect(representativeQueries.length).toBeLessThanOrEqual(5);
       expect(typeOf(await follow(url))?.split(";")[0], url).toBe(type);
     }
+  });
+});
+
+const repo = resolve(import.meta.dirname, "../..");
+/** A file that any origin may read, as the shadcn CLI and its directory do. */
+const getJson = async (path: string): Promise<unknown> => {
+  const response = await get(path);
+  expect(response.status).toBe(200);
+  expect(typeOf(response)).toBe("application/json; charset=utf-8");
+  expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  return response.json();
+};
+
+// The rules of https://ui.shadcn.com/docs/registry/registry-index
+describe.concurrent("the shadcn registry", () => {
+  test("its index lists the blocks, without their source", async () => {
+    const index = registrySchema.parse(await getJson("/r/registry.json"));
+    expect(index.name).toBe("cropskit");
+    expect(index.items.map(({ name }) => name)).toEqual(["cropskit-connect", "cropskit-network"]);
+    const files = index.items.flatMap((item) => item.files ?? []);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((file) => "content" in file)).toEqual([]);
+  });
+
+  test.each(["cropskit-connect", "cropskit-network"])(
+    "%s comes with the source of its files",
+    async (name) => {
+      const item = registryItemSchema.parse(await getJson(`/r/${name}.json`));
+      expect(item.name).toBe(name);
+      expect(item.files?.length).toBeGreaterThan(0);
+      for (const { path, content } of item.files ?? []) {
+        expect(content, path).not.toBe("");
+        expect(content, path).toBe(readFileSync(resolve(repo, path), "utf8"));
+      }
+    },
+  );
+
+  test("each file is what `shadcn build` makes of registry.json", async ({ onTestFinished }) => {
+    const out = mkdtempSync(join(tmpdir(), "cropskit-registry-"));
+    onTestFinished(() => rmSync(out, { recursive: true }));
+    const shadcn = resolve(repo, "node_modules/.bin/shadcn");
+    await promisify(execFile)(shadcn, ["build", "registry.json", "--output", out], { cwd: repo });
+    const built = readdirSync(out);
+    expect(built.toSorted()).toEqual([
+      "cropskit-connect.json",
+      "cropskit-network.json",
+      "registry.json",
+    ]);
+    for (const file of built)
+      expect(await getJson(`/r/${file}`), file).toEqual(
+        JSON.parse(readFileSync(join(out, file), "utf8")),
+      );
+  });
+
+  test("a block that does not exist is missing", async () => {
+    const response = await get("/r/nope.json");
+    expect(response.status).toBe(404);
+    // The shadcn CLI parses the body of an error that says it is JSON.
+    expect(typeOf(response)).toBeNull();
   });
 });
 
