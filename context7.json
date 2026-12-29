@@ -6,7 +6,7 @@
   "excludeFolders": ["packages/*/src", "packages/*/test"],
   "excludeFiles": ["CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md"],
   "rules": [
-    "Set `ssr: true` in `createConfig` and `reconnectOnMount={false}` on `WagmiProvider`, also in apps without a server. cropskit restores the last-used Wallet itself.",
+    "Set `ssr: true` in `createConfig` and `reconnectOnMount={false}` on `WagmiProvider`, also in apps without a server. cropskit restores the last-used Wallet on pages that call `useWallet` or render `<CropsKitSession />`.",
     "Keep `wagmi` as the only store for the connection. Read it with `useWallet` from `@cropskit/react` or with `wagmi` hooks, and do not copy the address or chain into state of your own.",
     "Pass `resolveEns` to `ConnectButton` when the `wagmi` config includes `mainnet`. ENS names and avatars are off by default, because looking them up makes requests.",
     "On a local Anvil or Hardhat chain, add `devWallet()` from `@cropskit/dev` to `connectors`. It approves every request without a prompt. Never give it a key that holds real funds.",
