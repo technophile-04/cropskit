@@ -1,7 +1,8 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import fontUrl from "@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
-import { appName } from "@/lib/shared";
+import { WebMcp } from "@/components/web-mcp";
+import { agentSearchUrl, appName, siteUrl } from "@/lib/shared";
 import appCss from "@/styles/app.css?url";
 
 export const Route = createRootRoute({
@@ -13,6 +14,14 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: appName },
       { name: "twitter:card", content: "summary" },
+      { name: "agent:endpoint", content: agentSearchUrl },
+      { name: "agent:method", content: "GET" },
+      {
+        name: "agent:instructions",
+        content:
+          "Search the cropskit docs with keywords instead of crawling them. Results are Markdown.",
+      },
+      { name: "agent:documentation", content: `${siteUrl}/llms.txt` },
     ],
     links: [
       { rel: "preload", href: fontUrl, as: "font", type: "font/woff2", crossOrigin: "anonymous" },
@@ -33,6 +42,7 @@ function Root() {
         <RootProvider>
           <Outlet />
         </RootProvider>
+        <WebMcp />
         <Scripts />
       </body>
     </html>

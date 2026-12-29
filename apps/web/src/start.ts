@@ -1,20 +1,15 @@
 import { redirect } from "@tanstack/react-router";
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
-import { isMarkdownPreferred } from "fumadocs-core/negotiation";
+import { preferredTwin } from "@/lib/markdown-twin";
 import { findRedirect } from "@/lib/redirects";
-import { docsRoute } from "@/lib/shared";
+import { markdownAt } from "@/lib/source";
 
 const csrf = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
 
-/** Sends an agent that asks for Markdown to the `.md` twin of the page. */
+/** Answers a client that asks for Markdown with the `.md` twin of the page. */
 const markdown = createMiddleware().server(({ next, request }) => {
-  const url = new URL(request.url);
-  const isPage = url.pathname.startsWith(docsRoute) && !/\.(md|txt)$/.test(url.pathname);
-  if (isPage && isMarkdownPreferred(request)) {
-    url.pathname += ".md";
-    throw redirect({ href: url.href, headers: { Vary: "Accept" } });
-  }
-  return next();
+  const twin = preferredTwin(request);
+  return twin === undefined ? next() : markdownAt(twin);
 });
 
 /** Sends an old address to the page, or to the `.md` twin, that took its place. */

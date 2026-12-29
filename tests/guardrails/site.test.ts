@@ -14,18 +14,30 @@ type Options = {
   urls?: Record<string, string[]> | null;
   /** The headings in the source of each page. */
   source?: string;
+  /** The routes of a build for Vercel. */
+  routes?: readonly object[];
 };
 
 const pageWith = (headings: string): string => PAGE.replace("<p>Hi</p>", headings);
 
+/** What Nitro writes for Vercel. */
+const HEADERS = { src: "^/docs$", headers: { Vary: "Accept" }, continue: true };
+const NEGOTIATE = {
+  src: "^/docs$",
+  has: [{ type: "header", key: "accept", value: "x" }],
+  dest: "/__server",
+};
+const FILES = { handle: "filesystem" };
+
 /** Checks a site whose build wrote these docs pages, or for `undefined` left one out. */
 function check(
   pages: Record<string, string | undefined>,
-  { env = {}, urls = {}, source = "" }: Options = {},
+  { env = {}, urls = {}, source = "", routes = [NEGOTIATE, HEADERS, FILES] }: Options = {},
 ) {
   const output = env["VERCEL"] ? "apps/web/.vercel/output/static" : "apps/web/.output/public";
   const files: Record<string, string> = {
     ...(urls && { "apps/web/docs-urls.json": JSON.stringify(urls) }),
+    "apps/web/.vercel/output/config.json": JSON.stringify({ version: 3, routes }),
     [`${output}/assets/index.js`]: "",
     [`${output}/index.html`]: PAGE,
   };
@@ -43,6 +55,19 @@ function check(
 // On Vercel, Nitro writes somewhere else.
 test.each([{}, { VERCEL: "1" }])("passes a site whose pages are whole (%o)", (env) => {
   expect(check({ greeting: PAGE }, { env })).toEqual({ status: 0, lines: ["✓ 2 pages are whole"] });
+});
+
+// Vercel sends a built page to whoever asks, unless a route before its files says otherwise.
+test("fails for a Vercel build that never gets to negotiate Markdown", () => {
+  const env = { VERCEL: "1" };
+  const lines = [
+    "✗ Vercel finds the built pages before the route that negotiates Markdown. Put it first in `vercel.config.routes`",
+  ];
+  for (const routes of [
+    [HEADERS, FILES],
+    [HEADERS, FILES, NEGOTIATE],
+  ])
+    expect(check({ greeting: PAGE }, { env, routes })).toEqual({ status: 1, lines });
 });
 
 test("fails for every page that is missing or cannot hydrate", () => {

@@ -1,14 +1,33 @@
 import { globSync } from "node:fs";
+import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
+import { previewCdn } from "./preview-cdn.ts";
+import { agentHeaders, markdownRoute } from "./src/lib/agent-routes.ts";
 
 const pages = globSync("content/docs/**/*.mdx", { cwd: import.meta.dirname }).map((path) =>
   path.replace("content", "").replace(/(\/index)?\.mdx$/, ""),
 );
+
+const skills = globSync("*/SKILL.md", {
+  cwd: resolve(import.meta.dirname, "../../packages/cli/skills"),
+});
+
+/** What no page links to, so the crawler cannot find it. */
+const unlinked = [
+  "/llms.txt",
+  "/llms-full.txt",
+  ...pages.map((url) => `${url}.md`),
+  "/sitemap.xml",
+  "/.well-known/api-catalog",
+  "/.well-known/ai-catalog.json",
+  "/.well-known/agent-skills/index.json",
+  ...skills.map((path) => `/.well-known/agent-skills/${path}`),
+];
 
 export default defineConfig({
   server: { port: 3000 },
@@ -25,12 +44,13 @@ export default defineConfig({
         // Delete this once TanStack Start's `prerender` drops both before it looks for repeats.
         filter: ({ path }) => !/[?#]/.test(path),
       },
-      // The crawler finds pages by their links. Nothing on a page links to these.
-      pages: ["/llms.txt", "/llms-full.txt", ...pages.map((url) => `${url}.md`)].map((path) => ({
-        path,
-      })),
+      pages: unlinked.map((path) => ({ path })),
     }),
-    nitro(),
+    previewCdn(),
+    nitro({
+      routeRules: agentHeaders,
+      vercel: { config: { version: 3, routes: [markdownRoute] } },
+    }),
     react(),
   ],
   resolve: {

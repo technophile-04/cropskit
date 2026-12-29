@@ -1,7 +1,7 @@
 /**
  * Fails when a page of the built docs site is missing or cut off, or has an anchor that no record
  * keeps. The build itself reports success either way, and a page without its last scripts looks right
- * but never reacts.
+ * but never reacts. On Vercel, it also fails when its routes would hide the Markdown of a page.
  * Usage: node scripts/check-site.ts [repo root]   (part of the site's `build`)
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -69,9 +69,33 @@ function checkSite(recorded: Urls): string[] {
   });
 }
 
+type Route = { handle?: string; has?: { key?: string }[]; dest?: string };
+
+/**
+ * Vercel serves the built pages without asking our server, so a client that wants Markdown gets HTML
+ * unless a route sends it on first. No test sees that, because only Vercel reads these routes.
+ */
+function negotiationProblems(): string[] {
+  const { routes }: { routes: Route[] } = JSON.parse(
+    readFileSync(join(output, "../config.json"), "utf8"),
+  );
+  const negotiates = routes.findIndex(
+    ({ has, dest }) => dest !== undefined && has?.some(({ key }) => key === "accept"),
+  );
+  const files = routes.findIndex(({ handle }) => handle === "filesystem");
+  return negotiates !== -1 && negotiates < files
+    ? []
+    : [
+        "Vercel finds the built pages before the route that negotiates Markdown. Put it first in `vercel.config.routes`",
+      ];
+}
+
 const pages = readPages(root);
 const problems = existsSync(join(root, urlsFile))
-  ? checkSite(JSON.parse(readFileSync(join(root, urlsFile), "utf8")))
+  ? [
+      ...checkSite(JSON.parse(readFileSync(join(root, urlsFile), "utf8"))),
+      ...(process.env["VERCEL"] ? negotiationProblems() : []),
+    ]
   : [`${urlsFile} is missing. Restore it, or run \`pnpm docs:urls\``];
 for (const problem of problems) console.error(`✗ ${problem}`);
 if (problems.length > 0) process.exitCode = 1;
