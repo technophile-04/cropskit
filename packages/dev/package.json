@@ -1,8 +1,27 @@
 {
   "name": "@cropskit/dev",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Dev Wallet for local Hardhat and Anvil chains.",
+  "keywords": [
+    "anvil",
+    "burner-wallet",
+    "connector",
+    "cropskit",
+    "dev-wallet",
+    "ethereum",
+    "hardhat",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/dev"
+  },
   "files": [
     "dist",
     "AGENTS.md"

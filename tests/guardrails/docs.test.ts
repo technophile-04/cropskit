@@ -610,6 +610,12 @@ describe("prose", () => {
     ],
     ["the README", { "README.md": "# Kit\n\nGreets — loudly.\n" }, "README.md:3"],
     [
+      "the README of a package",
+      { "packages/kit/README.md": "# Kit\n\nGreets — loudly.\n" },
+      "packages/kit/README.md:3",
+    ],
+    ["the changelog", { "CHANGELOG.md": "# Changelog\n\nGreets — loudly.\n" }, "CHANGELOG.md:3"],
+    [
       "the site's source",
       { "apps/web/src/routes/index.tsx": "export const Home = () => (\n  <p>Hi — you</p>\n);\n" },
       "apps/web/src/routes/index.tsx:2",

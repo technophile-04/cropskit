@@ -1,5 +1,6 @@
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { FUND_SAMPLE } from "../../apps/web/src/components/illustrations/fund-sample.ts";
+import CLI from "../../packages/cli/package.json" with { type: "json" };
 import { run, runJson } from "../../packages/cli/test/run.ts";
 import {
   ACCOUNTS,
@@ -198,14 +199,17 @@ describe("cropskit dev", () => {
 test("--help and --version answer and succeed", async () => {
   const help = await run(["--help"]);
   expect(help).toMatchObject({ exitCode: 0, stdout: expect.stringContaining("cropskit dev") });
-  await expect(run(["--version"])).resolves.toMatchObject({ exitCode: 0, stdout: "0.0.0\n" });
+  await expect(run(["--version"])).resolves.toMatchObject({
+    exitCode: 0,
+    stdout: `${CLI.version}\n`,
+  });
   await expect(runJson(["--help"])).resolves.toEqual({
     exitCode: 0,
     json: { schemaVersion: 1, ok: true, help: help.stdout.trimEnd() },
   });
   await expect(runJson(["--version"])).resolves.toEqual({
     exitCode: 0,
-    json: { schemaVersion: 1, ok: true, version: "0.0.0" },
+    json: { schemaVersion: 1, ok: true, version: CLI.version },
   });
 });
 

@@ -1,8 +1,27 @@
 {
   "name": "@cropskit/cli",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Doctor and local-chain CLI for cropskit apps.",
+  "keywords": [
+    "agents",
+    "anvil",
+    "cli",
+    "cropskit",
+    "doctor",
+    "ethereum",
+    "hardhat",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/cli"
+  },
   "bin": {
     "cropskit": "./src/bin.ts"
   },
