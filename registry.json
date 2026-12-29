@@ -1,7 +1,7 @@
 {
   "$schema": "https://ui.shadcn.com/schema/registry.json",
   "name": "cropskit",
-  "homepage": "https://www.npmjs.com/package/@cropskit/ui",
+  "homepage": "https://cropskit.vercel.app",
   "items": [
     {
       "name": "cropskit-connect",
