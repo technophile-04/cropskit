@@ -39,9 +39,14 @@ export const docsLlms = llms(source, {
   },
 });
 
-export async function serveMarkdown({ request }: { request: Request }): Promise<Response> {
-  // The prerenderer asks for every path with a trailing slash.
-  const path = new URL(request.url).pathname.replace(/\/$/, "");
+/** Answers with a page's `.md` twin, `/llms.txt` or `/llms-full.txt`, which are all Markdown. */
+export async function markdownAt(path: string): Promise<Response> {
   const response = await docsLlms.serve(path);
-  return response ?? new Response(null, { status: 404 });
+  if (!response) return new Response(null, { status: 404 });
+  response.headers.set("Content-Type", "text/markdown; charset=utf-8");
+  return response;
 }
+
+export const serveMarkdown = ({ request }: { request: Request }): Promise<Response> =>
+  // The prerenderer asks for every path with a trailing slash.
+  markdownAt(new URL(request.url).pathname.replace(/\/$/, ""));
