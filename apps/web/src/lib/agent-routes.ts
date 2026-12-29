@@ -2,6 +2,7 @@
  * What `vite.config.ts` tells Nitro about agents. Nitro sends these headers from its own server, and
  * writes them down for Vercel, whose CDN serves the built pages without asking that server.
  */
+import registry from "../../../../registry.json" with { type: "json" };
 
 const markdown = "text/markdown; charset=utf-8";
 
@@ -16,6 +17,11 @@ const links = [
 /** A page can be HTML or Markdown. The rule replaces what the server says, so it names both headers. */
 const page = { headers: { Link: links.join(", "), Vary: "Accept, Accept-Encoding" } };
 
+/** What the shadcn CLI reads: the index, and each block with the source of its files. */
+export const registryPaths = ["registry", ...registry.items.map(({ name }) => name)].map(
+  (name) => `/r/${name}.json`,
+);
+
 export const agentHeaders = {
   "/": page,
   "/docs/**": page,
@@ -23,6 +29,18 @@ export const agentHeaders = {
   "/llms.txt": { headers: { "Content-Type": markdown } },
   "/llms-full.txt": { headers: { "Content-Type": markdown } },
   "/sitemap.xml": { headers: { "Content-Type": "application/xml; charset=utf-8" } },
+  // Only what is there: the CLI parses the body of an error that says it is JSON.
+  ...Object.fromEntries(
+    registryPaths.map((path) => [
+      path,
+      {
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+        },
+      },
+    ]),
+  ),
   "/.well-known/**": { headers: { "Access-Control-Allow-Origin": "*" } },
   "/.well-known/agent-skills/index.json": {
     headers: { "Content-Type": "application/json; charset=utf-8" },

@@ -2,8 +2,6 @@
 
 The modern wallet kit for Ethereum. Customizable UI you can own, EIP-native reliability on wagmi and viem, and agent-friendly local tooling. MIT.
 
-> **Pre-release** · The `0.1.0` candidates have yet to ship to npm.
-
 ## Quickstart
 
 Requires `wagmi ^3`, `viem ^2`, `react >=19`, `react-dom >=19` and `@tanstack/react-query >=5`. See the [framework quick starts](https://cropskit.vercel.app/docs#start) for setup.

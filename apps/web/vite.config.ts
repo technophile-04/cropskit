@@ -7,7 +7,7 @@ import { fumadocsMdx } from "fumadocs-mdx/vite";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 import { previewCdn } from "./preview-cdn.ts";
-import { agentHeaders, markdownRoute } from "./src/lib/agent-routes.ts";
+import { agentHeaders, markdownRoute, registryPaths } from "./src/lib/agent-routes.ts";
 
 const pages = globSync("content/docs/**/*.mdx", { cwd: import.meta.dirname }).map((path) =>
   path.replace("content", "").replace(/(\/index)?\.mdx$/, ""),
@@ -26,6 +26,7 @@ const unlinked = [
   "/.well-known/api-catalog",
   "/.well-known/ai-catalog.json",
   "/.well-known/agent-skills/index.json",
+  ...registryPaths,
   ...skills.map((path) => `/.well-known/agent-skills/${path}`),
 ];
 

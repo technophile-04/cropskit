@@ -5,8 +5,6 @@ description: Customizable wallet UI, agent-friendly local tooling and Ethereum w
 
 Start with a [`ConnectButton`](/docs/reference/ui#ConnectButton) that inherits your shadcn/ui theme. When your design calls for a different layout, copy the source into your app or build your own dialog over the same headless hooks. All three approaches read the connection from `wagmi`.
 
-<Callout title="Pre-release">Packages are currently `0.1.0` candidates and have not been published to npm yet.</Callout>
-
 ## Architecture at a glance [#architecture]
 
 - **[Replaceable surface](/docs/learn/architecture#replaceable-surface).** In a shadcn project, copy the markup with `cropskit add ui` or use [`useConnectDialog`](/docs/reference/react#useConnectDialog) directly. Add a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport) or [Session Connector](/docs/learn/session-adapters#session-connector) without replacing your config.

@@ -22,6 +22,8 @@ import { Route as DotwellKnownSearchRouteImport } from './routes/[.]well-known/s
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as DocsChar123Char125DotmdRouteImport } from './routes/docs/{$}[.]md'
+import { Route as RRegistryDotjsonRouteImport } from './routes/r/registry[.]json'
+import { Route as RChar123nameChar125DotjsonRouteImport } from './routes/r/{$name}[.]json'
 import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known/agent-skills/index[.]json'
 import { Route as DotwellKnownAgentSkillsNameSKILLDotmdRouteImport } from './routes/[.]well-known/agent-skills/$name.SKILL[.]md'
 
@@ -91,6 +93,17 @@ const DocsChar123Char125DotmdRoute = DocsChar123Char125DotmdRouteImport.update({
   path: '/{$}.md',
   getParentRoute: () => DocsRouteRoute,
 } as any)
+const RRegistryDotjsonRoute = RRegistryDotjsonRouteImport.update({
+  id: '/r/registry.json',
+  path: '/r/registry.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RChar123nameChar125DotjsonRoute =
+  RChar123nameChar125DotjsonRouteImport.update({
+    id: '/r/{$name}.json',
+    path: '/r/{$name}.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const DotwellKnownAgentSkillsIndexDotjsonRoute =
   DotwellKnownAgentSkillsIndexDotjsonRouteImport.update({
     id: '/.well-known/agent-skills/index.json',
@@ -118,6 +131,8 @@ export interface FileRoutesByFullPath {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
+  '/r/registry.json': typeof RRegistryDotjsonRoute
+  '/r/{$name}.json': typeof RChar123nameChar125DotjsonRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/agent-skills/$name/SKILL.md': typeof DotwellKnownAgentSkillsNameSKILLDotmdRoute
 }
@@ -135,6 +150,8 @@ export interface FileRoutesByTo {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
+  '/r/registry.json': typeof RRegistryDotjsonRoute
+  '/r/{$name}.json': typeof RChar123nameChar125DotjsonRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/agent-skills/$name/SKILL.md': typeof DotwellKnownAgentSkillsNameSKILLDotmdRoute
 }
@@ -153,6 +170,8 @@ export interface FileRoutesById {
   '/api/search': typeof ApiSearchRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
+  '/r/registry.json': typeof RRegistryDotjsonRoute
+  '/r/{$name}.json': typeof RChar123nameChar125DotjsonRoute
   '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/.well-known/agent-skills/$name/SKILL.md': typeof DotwellKnownAgentSkillsNameSKILLDotmdRoute
 }
@@ -172,6 +191,8 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
+    | '/r/registry.json'
+    | '/r/{$name}.json'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/agent-skills/$name/SKILL.md'
   fileRoutesByTo: FileRoutesByTo
@@ -189,6 +210,8 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
+    | '/r/registry.json'
+    | '/r/{$name}.json'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/agent-skills/$name/SKILL.md'
   id:
@@ -206,6 +229,8 @@ export interface FileRouteTypes {
     | '/api/search'
     | '/docs/$'
     | '/docs/{$}.md'
+    | '/r/registry.json'
+    | '/r/{$name}.json'
     | '/.well-known/agent-skills/index.json'
     | '/.well-known/agent-skills/$name/SKILL.md'
   fileRoutesById: FileRoutesById
@@ -222,6 +247,8 @@ export interface RootRouteChildren {
   DotwellKnownApiCatalogRoute: typeof DotwellKnownApiCatalogRoute
   DotwellKnownSearchRoute: typeof DotwellKnownSearchRoute
   ApiSearchRoute: typeof ApiSearchRoute
+  RRegistryDotjsonRoute: typeof RRegistryDotjsonRoute
+  RChar123nameChar125DotjsonRoute: typeof RChar123nameChar125DotjsonRoute
   DotwellKnownAgentSkillsIndexDotjsonRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   DotwellKnownAgentSkillsNameSKILLDotmdRoute: typeof DotwellKnownAgentSkillsNameSKILLDotmdRoute
 }
@@ -319,6 +346,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsChar123Char125DotmdRouteImport
       parentRoute: typeof DocsRouteRoute
     }
+    '/r/registry.json': {
+      id: '/r/registry.json'
+      path: '/r/registry.json'
+      fullPath: '/r/registry.json'
+      preLoaderRoute: typeof RRegistryDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/r/{$name}.json': {
+      id: '/r/{$name}.json'
+      path: '/r/{$name}.json'
+      fullPath: '/r/{$name}.json'
+      preLoaderRoute: typeof RChar123nameChar125DotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/agent-skills/index.json': {
       id: '/.well-known/agent-skills/index.json'
       path: '/.well-known/agent-skills/index.json'
@@ -362,6 +403,8 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownApiCatalogRoute: DotwellKnownApiCatalogRoute,
   DotwellKnownSearchRoute: DotwellKnownSearchRoute,
   ApiSearchRoute: ApiSearchRoute,
+  RRegistryDotjsonRoute: RRegistryDotjsonRoute,
+  RChar123nameChar125DotjsonRoute: RChar123nameChar125DotjsonRoute,
   DotwellKnownAgentSkillsIndexDotjsonRoute:
     DotwellKnownAgentSkillsIndexDotjsonRoute,
   DotwellKnownAgentSkillsNameSKILLDotmdRoute:
