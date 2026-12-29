@@ -42,4 +42,12 @@ git push origin v0.1.0
 
 The [Release workflow](.github/workflows/release.yml) checks the packages, publishes them to npm and creates the GitHub Release. To rehearse it, start it by hand from any branch. If it stops halfway, start it by hand from the tag with `dry_run` off, and it publishes what is missing.
 
-npm accepts the workflow through [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), which each package has to allow for `release.yml`, with direct publishing turned on. A package that is not on npm yet has no such setting, so its first version needs an `NPM_TOKEN` secret.
+npm accepts the workflow through [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), which each package has to allow for `release.yml`, with direct publishing turned on. Set it up right before a release, because npm drops a new setting that no publish has used within two days.
+
+A package that is not on npm yet has no such setting. Publish its first version from your own machine, at the commit you are about to tag, and the workflow then skips it:
+
+```sh
+npm login
+pnpm build
+pnpm -r publish --access public
+```
