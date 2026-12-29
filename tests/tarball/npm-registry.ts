@@ -3,15 +3,17 @@ import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { run } from "../tests/tarball/pack.ts";
+import { repo, run } from "./pack.ts";
 
 export type Registry = { url: string; close: () => void };
 
 /**
- * An npm registry with the packed tarballs of a directory, which are not on npm yet. Apps use it for
- * the `@cropskit` scope only, and npm for the rest.
+ * An npm registry with the packed tarballs of a directory, so that apps get those and not a release
+ * from npm. They use it for the `@cropskit` scope only, and npm for the rest.
  */
 export async function serveRegistry(directory: string): Promise<Registry> {
+  // Not the user's own cache, where what pnpm notes about this registry would stay behind.
+  process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
   const files = (await readdir(directory)).filter((file) => file.endsWith(".tgz"));
   const packages = await Promise.all(
     files.map(async (file) => {

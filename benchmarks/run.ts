@@ -13,7 +13,7 @@ import { cpus } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { type Browser, chromium } from "playwright";
-import { serveRegistry } from "../evals/registry.ts";
+import { serveRegistry } from "../tests/tarball/npm-registry.ts";
 import { workDir } from "../scripts/work-dir.ts";
 import { serveStatic } from "../tests/tarball/browser.ts";
 import { packAll, pnpm, repo } from "../tests/tarball/pack.ts";
@@ -224,7 +224,6 @@ function timeCheck(): { command: string; medianMs: number; runsMs: number[] } {
   return { command: "vp check", medianMs, runsMs };
 }
 
-process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
 const work = await workDir("bench");
 /** Undoes each step, as soon as there is something to undo. */
 const cleanUps = [() => rm(work, { recursive: true, force: true })];
