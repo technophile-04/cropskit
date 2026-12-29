@@ -14,6 +14,10 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: appName },
       { name: "twitter:card", content: "summary" },
+      {
+        name: "google-site-verification",
+        content: "bo0l5ucXpnUHMdSOKhgzbMIyuoAiRB-yUj2e_16wgus",
+      },
       { name: "agent:endpoint", content: agentSearchUrl },
       { name: "agent:method", content: "GET" },
       {
