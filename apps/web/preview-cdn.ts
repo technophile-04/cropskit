@@ -26,14 +26,12 @@ export const previewCdn = (): Plugin => ({
   configurePreviewServer({ middlewares }) {
     middlewares.use((req, res, next) => {
       const url = new URL(req.url ?? "/", "http://localhost");
-      const headers = headersFor(url.pathname.replace(/(?<=.)\/$/, ""));
       const twin = preferredTwin(
         new Request(url, { headers: { accept: req.headers.accept ?? "" } }),
       );
-      if (twin !== undefined) {
-        req.url = twin;
-        headers.set("content-type", "text/markdown; charset=utf-8");
-      }
+      const path = url.pathname.replace(/(?<=.)\/$/, "");
+      const headers = new Map([...headersFor(path), ...headersFor(twin ?? path)]);
+      if (twin !== undefined) req.url = twin;
       res.setHeaders(headers);
       const writeHead = res.writeHead.bind(res);
       res.writeHead = (...args: unknown[]) =>

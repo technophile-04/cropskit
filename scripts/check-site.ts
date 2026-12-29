@@ -6,6 +6,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { markdownRoute } from "../apps/web/src/lib/agent-routes.ts";
+import { preferredTwin } from "../apps/web/src/lib/markdown-twin.ts";
 import type { Urls } from "./docs/links.ts";
 import { type Page, readPages } from "./docs/site.ts";
 
@@ -69,25 +71,68 @@ function checkSite(recorded: Urls): string[] {
   });
 }
 
-type Route = { handle?: string; has?: { key?: string }[]; dest?: string };
+type Route = {
+  src?: string;
+  has?: { type: string; key: string; value: string }[];
+  dest?: string;
+  handle?: string;
+};
+
+const PATHS = [
+  "/",
+  "/docs",
+  "/docs/learn/architecture",
+  "/docs/learn/architecture/",
+  "/docs.md",
+  "/docs/learn/architecture.md",
+  "/docs/learn/architecture.md/",
+  "/llms.txt",
+  "/lab",
+];
+const ACCEPTS = [
+  "text/markdown",
+  "Text/Markdown",
+  "text/x-markdown",
+  "text/markdown, text/html, */*",
+  "text/html;q=0, text/markdown;q=0.5, */*;q=1",
+  "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "application/json, text/plain, */*",
+  "text/plain",
+  "*/*",
+];
+
+/** Whether Vercel asks our server about a request before it looks for a file. */
+function asksServer(routes: readonly Route[], path: string, accept: string): boolean {
+  const files = routes.findIndex(({ handle }) => handle === "filesystem");
+  return routes
+    .slice(0, files)
+    .some(
+      ({ src, has = [], dest }) =>
+        dest === markdownRoute.dest &&
+        new RegExp(src ?? "").test(path) &&
+        has.every(
+          ({ key, value }) => key === "accept" && new RegExp(`^(?:${value})$`).test(accept),
+        ),
+    );
+}
 
 /**
- * Vercel serves the built pages without asking our server, so a client that wants Markdown gets HTML
- * unless a route sends it on first. No test sees that, because only Vercel reads these routes.
+ * Vercel sends a built page without asking our server, so its routes have to pick out the clients that
+ * our server would answer with Markdown. No test of the site sees that, because only Vercel reads them.
  */
 function negotiationProblems(): string[] {
   const { routes }: { routes: Route[] } = JSON.parse(
     readFileSync(join(output, "../config.json"), "utf8"),
   );
-  const negotiates = routes.findIndex(
-    ({ has, dest }) => dest !== undefined && has?.some(({ key }) => key === "accept"),
+  return PATHS.flatMap((path) =>
+    ACCEPTS.flatMap((accept) => {
+      const request = new Request(new URL(path, "https://localhost"), { headers: { accept } });
+      const wanted = preferredTwin(request) !== undefined;
+      if (asksServer(routes, path, accept) === wanted) return [];
+      const source = wanted ? "its files" : "our server";
+      return `Vercel answers ${path} to an Accept of \`${accept}\` from ${source}. Fix \`markdownRoute\` in apps/web/src/lib/agent-routes.ts`;
+    }),
   );
-  const files = routes.findIndex(({ handle }) => handle === "filesystem");
-  return negotiates !== -1 && negotiates < files
-    ? []
-    : [
-        "Vercel finds the built pages before the route that negotiates Markdown. Put it first in `vercel.config.routes`",
-      ];
 }
 
 const pages = readPages(root);

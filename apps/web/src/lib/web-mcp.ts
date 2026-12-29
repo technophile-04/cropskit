@@ -4,13 +4,15 @@
 const PATIENCE_MS = 10_000;
 
 type Schema = { type: string; [keyword: string]: unknown };
+/** The draft gives a signal. Chrome's trials may not. */
+type ExecuteOptions = { signal?: AbortSignal };
 type Tool = {
   name: string;
   title: string;
   description: string;
   inputSchema: Schema;
   outputSchema: Schema;
-  execute: (input: Readonly<Record<string, unknown>>) => Promise<unknown>;
+  execute: (input: unknown, options?: ExecuteOptions) => Promise<unknown>;
 };
 type Register = (tool: object, options: { signal: AbortSignal }) => Promise<void> | void;
 type Registry = { registerTool: Register };
@@ -34,12 +36,28 @@ const object = (properties: Record<string, Schema>): Schema => ({
   required: Object.keys(properties),
 });
 
-async function load(path: string): Promise<Response> {
-  const response = await fetch(path, { signal: AbortSignal.timeout(PATIENCE_MS) });
+/** One argument of a tool, whatever the agent sent. */
+const argument = (input: unknown, name: string): unknown =>
+  typeof input === "object" && input !== null ? Reflect.get(input, name) : undefined;
+
+/** The text at an address of this site, unless the caller stops waiting first. */
+async function load(path: string, { signal }: ExecuteOptions = {}): Promise<string> {
+  const deadline = AbortSignal.timeout(PATIENCE_MS);
+  let response: Response;
+  let body: string;
+  try {
+    response = await fetch(path, {
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+    });
+    body = await response.text();
+  } catch (cause) {
+    signal?.throwIfAborted();
+    throw new Error(`${path} did not load. Check the connection, then try again.`, { cause });
+  }
   if (response.status === 404)
     throw new Error(`There is no page at ${path}. Find one with search_cropskit_docs.`);
   if (!response.ok) throw new Error(`The site answered ${response.status}. Try again later.`);
-  return response;
+  return body;
 }
 
 /** The Markdown of a page of the docs, wherever on it the agent points. */
@@ -47,9 +65,9 @@ function markdownPath(path: unknown): string {
   const { origin } = window.location;
   const url = typeof path === "string" && URL.canParse(path, origin) ? new URL(path, origin) : null;
   if (url?.origin === origin) {
-    if (url.pathname === "/llms.txt") return url.pathname;
-    if (/^\/docs(?:[/.]|$)/.test(url.pathname))
-      return `${url.pathname.replace(/\/$|\.md$/, "")}.md`;
+    const page = url.pathname.replace(/\/$/, "").replace(/\.md$/, "");
+    if (page === "/llms.txt") return page;
+    if (/^\/docs(?:\/|$)/.test(page)) return `${page}.md`;
   }
   throw new Error("`path` must start with /docs, as in /docs/learn/architecture, or be /llms.txt.");
 }
@@ -70,11 +88,13 @@ const tools: readonly Tool[] = [
         }),
       },
     }),
-    execute: async ({ query }) => {
+    execute: async (input, options) => {
+      const query = argument(input, "query");
       if (typeof query !== "string" || query.trim() === "")
         throw new Error("`query` must be one or more keywords.");
-      const response = await load(`/api/search?${new URLSearchParams({ query })}`);
-      const found: { content: string; url: string }[] = await response.json();
+      const found: { content: string; url: string }[] = JSON.parse(
+        await load(`/api/search?${new URLSearchParams({ query })}`, options),
+      );
       return { results: found.map(({ content, url }) => ({ title: content, path: url })) };
     },
   },
@@ -85,7 +105,9 @@ const tools: readonly Tool[] = [
       "Returns a page of the cropskit docs as Markdown. /llms.txt is the index of all pages.",
     inputSchema: object({ path: text("A path that starts with /docs, or /llms.txt.") }),
     outputSchema: object({ markdown: text("The whole page.") }),
-    execute: async ({ path }) => ({ markdown: await (await load(markdownPath(path))).text() }),
+    execute: async (input, options) => ({
+      markdown: await load(markdownPath(argument(input, "path")), options),
+    }),
   },
 ];
 
@@ -102,7 +124,7 @@ async function register(
       { signal },
     );
   }
-  // Chrome's trial takes one flat object. Delete this once its releases have `window.toolManager`.
+  // Chrome's trials take one flat object. Delete this once its releases have `window.toolManager`.
   const trial = navigator.modelContext ?? document.modelContext;
   const annotations = { readOnlyHint: true };
   return trial?.registerTool({ name, ...about, annotations, execute }, { signal });

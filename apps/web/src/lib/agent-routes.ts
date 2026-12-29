@@ -32,7 +32,8 @@ export const agentHeaders = {
   },
   "/.well-known/api-catalog": {
     headers: {
-      "Content-Type": "application/linkset+json; charset=utf-8",
+      "Content-Type":
+        'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"; charset=utf-8',
       // RFC 9727, section 2: a HEAD request gets this link.
       Link: '</.well-known/api-catalog>; rel="api-catalog"',
     },
@@ -44,9 +45,7 @@ export const agentHeaders = {
  * come before Vercel looks for a file, and a rewrite in `vercel.json` comes after.
  */
 export const markdownRoute = {
-  src: "^/(?:docs(?:/(?!.*\\.(?:md|txt)$).*)?)?$",
-  has: [
-    { type: "header" as const, key: "accept", value: ".*text/(?:plain|markdown|x-markdown).*" },
-  ],
+  src: "^/(?:docs(?:/(?!.*\\.(?:md|txt)/?$).*)?)?$",
+  has: [{ type: "header" as const, key: "accept", value: "(?i:.*text/(?:markdown|x-markdown).*)" }],
   dest: "/__server",
 };

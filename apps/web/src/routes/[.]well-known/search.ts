@@ -32,7 +32,7 @@ export const Route = createFileRoute("/.well-known/search")({
       GET: async ({ request }) => {
         const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
         return new Response(`# Search results\n\n${await answer(query)}\n`, {
-          headers: { "Content-Type": "text/markdown; charset=utf-8", "Accept-Query": "q" },
+          headers: { "Content-Type": "text/markdown; charset=utf-8" },
         });
       },
     },

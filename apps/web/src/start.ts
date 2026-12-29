@@ -18,7 +18,7 @@ const moved = createMiddleware().server(({ next, request }) => {
   const [, path = "", extension = ""] = /^(.*?)\/?(\.md)?$/.exec(url.pathname) ?? [];
   const target = findRedirect(path);
   if (target === undefined) return next();
-  url.pathname = target + extension;
+  url.pathname = target + (preferredTwin(request) === undefined ? extension : ".md");
   throw redirect({ href: url.href, statusCode: 301 });
 });
 

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { BrowserContext, Page } from "playwright";
+import type { Page } from "playwright";
 import { describe, expect, inject, test } from "vite-plus/test";
 import { visit } from "./site.ts";
 
@@ -10,6 +10,14 @@ const site = inject("site");
 /** Where the docs are public. What the site says about itself names this address. */
 const PUBLIC = "https://cropskit.vercel.app";
 const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,*/*;q=0.8";
+
+/** With the profile of RFC 9727, section 4.2. */
+const LINKSET =
+  'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"; charset=utf-8';
+/** The address of a page that has moved. */
+const OLD = "/docs/guides/run-agent-and-hostile-wallet-tests";
+/** What Axios sends unless told otherwise. */
+const AXIOS = "application/json, text/plain, */*";
 
 const get = (path: string, accept = "*/*", method = "GET"): Promise<Response> =>
   fetch(site + path, { method, headers: { accept }, redirect: "manual" });
@@ -108,6 +116,9 @@ describe.concurrent("Markdown on request", () => {
       "text/markdown",
       "text/markdown, text/plain",
       "text/markdown, text/html, */*",
+      "Text/Markdown",
+      // HTML is ruled out, and what `*/*` says is for the other types. RFC 9110, section 12.5.1.
+      "text/html;q=0, text/markdown;q=0.5, */*;q=1",
     ]) {
       const response = await get(path, accept);
       expect(response.status, accept).toBe(200);
@@ -118,7 +129,7 @@ describe.concurrent("Markdown on request", () => {
   });
 
   test.each(["/", "/docs", "/docs/learn/architecture"])("%s stays HTML to others", async (path) => {
-    for (const accept of [BROWSER, "*/*", "text/html, text/markdown;q=0.5"]) {
+    for (const accept of [BROWSER, "*/*", AXIOS, "text/plain", "text/html, text/markdown;q=0.5"]) {
       const response = await get(path, accept);
       expect(response.status, accept).toBe(200);
       expect(typeOf(response)).toBe("text/html; charset=utf-8");
@@ -137,17 +148,20 @@ describe.concurrent("Markdown on request", () => {
 
   test("a page without a Markdown twin is itself, and an unknown one is missing", async () => {
     expect(typeOf(await get("/lab", "text/markdown"))).toBe("text/html; charset=utf-8");
-    expect((await get("/docs/no-such-page", "text/markdown")).status).toBe(404);
+    const missing = await get("/docs/no-such-page", "text/markdown");
+    expect(missing.status).toBe(404);
+    expect(typeOf(missing)).toBeNull();
   });
 
   test("an old address still leads to the new one", async () => {
-    const old = "/docs/guides/run-agent-and-hostile-wallet-tests";
-    for (const accept of [BROWSER, "text/markdown"]) {
-      const response = await get(old, accept);
-      expect(response.status).toBe(301);
-      expect(response.headers.get("location")).toMatch(
-        /^\/docs\/guides\/test-wallet-flows(?:\.md)?$/,
-      );
+    for (const [accept, target] of [
+      [BROWSER, "/docs/guides/test-wallet-flows"],
+      ["text/markdown", "/docs/guides/test-wallet-flows.md"],
+    ] as const) {
+      const response = await get(OLD, accept);
+      expect(response.status, accept).toBe(301);
+      expect(response.headers.get("location")).toBe(target);
+      expect(typeOf(response)).toBeNull();
     }
   });
 });
@@ -180,6 +194,11 @@ test("the server negotiates by itself", { timeout: 15_000 }, async ({ onTestFini
     });
     expect(typeOf(html), path).toBe("text/html; charset=utf-8");
   }
+  const moved = await fetch(address + OLD, {
+    headers: { accept: "text/markdown" },
+    redirect: "manual",
+  });
+  expect(moved.headers.get("location")).toBe("/docs/guides/test-wallet-flows.md");
 });
 
 const search = (query: string): Promise<Response> => get(`/.well-known/search${query}`);
@@ -189,7 +208,8 @@ describe.concurrent("search for agents", () => {
     const response = await search("?q=wagmi");
     expect(response.status).toBe(200);
     expect(typeOf(response)).toBe("text/markdown; charset=utf-8");
-    expect(response.headers.get("accept-query")).toBe("q");
+    // It would name the media types of a QUERY request, which this address does not take. RFC 10008.
+    expect(response.headers.has("accept-query")).toBe(false);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     const markdown = await response.text();
     expect(markdown).toMatch(/^# Search results\n/);
@@ -266,7 +286,7 @@ describe.concurrent("what the site publishes about itself", () => {
   test("the API catalog describes endpoints that answer", async () => {
     const response = await get("/.well-known/api-catalog");
     expect(response.status).toBe(200);
-    expect(typeOf(response)).toBe("application/linkset+json; charset=utf-8");
+    expect(typeOf(response)).toBe(LINKSET);
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     const { linkset }: { linkset: Service[] } = await response.json();
     const docs = [{ href: `${PUBLIC}/docs`, type: "text/html" }];
@@ -309,7 +329,7 @@ describe.concurrent("what the site publishes about itself", () => {
       expect(displayName).not.toBe("");
       expect(representativeQueries.length).toBeGreaterThanOrEqual(2);
       expect(representativeQueries.length).toBeLessThanOrEqual(5);
-      expect(typeOf(await follow(url)), url).toBe(`${type}; charset=utf-8`);
+      expect(typeOf(await follow(url))?.split(";")[0], url).toBe(type);
     }
   });
 });
@@ -319,51 +339,84 @@ type Tool = {
   description: string;
   inputSchema: { required: string[] };
   outputSchema?: object;
-  annotations: object;
-  execute: (input: object, options?: { signal: AbortSignal }) => Promise<unknown>;
+  execute: (input: unknown, options?: { signal: AbortSignal }) => Promise<unknown>;
 };
+/** Where a browser may offer WebMCP: the draft's place, and the two of Chrome's trials. */
+const APIS = ["window.toolManager", "navigator.modelContext", "document.modelContext"] as const;
+type Api = (typeof APIS)[number];
 declare global {
   interface Window {
-    agentTools?: Tool[];
+    /** What the page registered, by where it did. */
+    agentTools?: Partial<Record<Api, Tool[]>>;
+    /** How often the page tried to register a tool, and took one back. */
+    agentCalls?: { registered: number; aborted: number };
   }
 }
 
-/** The two shapes of WebMCP: the current draft's, and the flat one of Chrome's trial. */
-const APIS = ["toolManager", "modelContext"] as const;
-
 /** Stands in for the browser's side of WebMCP, and keeps what the page registers. */
-function offerWebMcp(api: (typeof APIS)[number]): void {
-  const tools: Tool[] = [];
-  window.agentTools = tools;
-  const registerTool = async (
-    { naturalLanguageProperties, ...tool }: Tool & { naturalLanguageProperties?: Partial<Tool> },
-    { signal }: { signal?: AbortSignal } = {},
-  ): Promise<void> => {
-    // The draft requires these two, and Chrome's trial reads the flat ones.
-    if (api === "toolManager" && !naturalLanguageProperties?.outputSchema)
-      throw new TypeError("outputSchema is required");
-    if (api === "modelContext" && !tool.description) throw new TypeError("description is required");
-    if (tools.some(({ name }) => name === tool.name)) throw new Error("registered twice");
-    const added = { ...tool, ...naturalLanguageProperties };
-    tools.push(added);
-    signal?.addEventListener("abort", () => tools.splice(tools.indexOf(added), 1));
+function offerWebMcp(apis: readonly Api[]): void {
+  const all: Partial<Record<Api, Tool[]>> = {};
+  const calls = { registered: 0, aborted: 0 };
+  Object.assign(window, { agentTools: all, agentCalls: calls });
+  const hosts = {
+    "window.toolManager": window,
+    "navigator.modelContext": navigator,
+    "document.modelContext": document,
   };
-  Object.defineProperty(api === "toolManager" ? window : document, api, {
-    value: { registerTool },
-  });
+  for (const api of apis) {
+    const tools: Tool[] = [];
+    all[api] = tools;
+    const registerTool = async (
+      { naturalLanguageProperties, ...tool }: Tool & { naturalLanguageProperties?: Partial<Tool> },
+      { signal }: { signal?: AbortSignal } = {},
+    ): Promise<void> => {
+      calls.registered += 1;
+      // The draft requires these two, and Chrome's trials read the flat ones.
+      if (api === "window.toolManager" && !naturalLanguageProperties?.outputSchema)
+        throw new TypeError("outputSchema is required");
+      if (api !== "window.toolManager" && !tool.description)
+        throw new TypeError("description is required");
+      if (tools.some(({ name }) => name === tool.name)) throw new Error("registered twice");
+      const added = { ...tool, ...naturalLanguageProperties };
+      tools.push(added);
+      signal?.addEventListener("abort", () => {
+        calls.aborted += 1;
+        tools.splice(tools.indexOf(added), 1);
+      });
+    };
+    const name = api.slice(api.indexOf(".") + 1);
+    Object.defineProperty(hosts[api], name, { value: { registerTool } });
+  }
 }
 
-/** Has the browser offer WebMCP before the page loads. */
-const withWebMcp =
-  (api: (typeof APIS)[number]) =>
-  async (context: BrowserContext): Promise<void> => {
-    await context.addInitScript(offerWebMcp, api);
-  };
+type OnFinished = Parameters<typeof visit>[1]["onFinished"];
 
-const run = (page: Page, name: string, input: object): Promise<unknown> =>
+/** The homepage in a browser that offers WebMCP in these places, once the page used it. */
+async function visitWithWebMcp(
+  apis: readonly Api[],
+  onFinished: OnFinished,
+): Promise<Awaited<ReturnType<typeof visit>> & { warnings: string[] }> {
+  const warnings: string[] = [];
+  const visited = await visit("/", {
+    onFinished,
+    prepare: async (context) => {
+      context.on("console", (message) => {
+        if (message.text().includes("WebMCP")) warnings.push(message.text());
+      });
+      await context.addInitScript(offerWebMcp, apis);
+    },
+  });
+  await visited.page.waitForFunction(() => window.agentCalls?.registered === 2);
+  return { ...visited, warnings };
+}
+
+/** What a tool returns, or the text of its error. */
+const run = (page: Page, name: string, input: unknown): Promise<unknown> =>
   page.evaluate(
     async ([tool, argument]) => {
-      const found = window.agentTools?.find((one) => one.name === tool);
+      const found = Object.values(window.agentTools ?? {})
+        .flat()
+        .find((one) => one.name === tool);
       try {
         // A caller gets JSON, whatever the tool returns.
         return JSON.parse(JSON.stringify(await found?.execute(argument)));
@@ -375,61 +428,106 @@ const run = (page: Page, name: string, input: object): Promise<unknown> =>
   );
 
 describe.concurrent("WebMCP", () => {
-  test.each(APIS)("a page offers its tools on load through %s", async (api) => {
-    const cleanUps: (() => Promise<void>)[] = [];
-    const { page, asked } = await visit("/", {
-      onFinished: (cleanUp) => cleanUps.push(cleanUp),
-      prepare: withWebMcp(api),
-    });
-    await page.waitForFunction(() => window.agentTools?.length === 2);
-    const tools = await page.evaluate(() =>
-      window.agentTools?.map(({ name, inputSchema: { required } }) => ({ name, required })),
-    );
+  test.for(APIS)("a page offers its tools on load through %s", async (api, { onTestFinished }) => {
+    const { page, asked, warnings } = await visitWithWebMcp([api], onTestFinished);
+    const tools = await page.evaluate((from) => {
+      const offered = window.agentTools?.[from] ?? [];
+      return offered.map(({ name, inputSchema: { required } }) => ({ name, required }));
+    }, api);
     expect(tools).toEqual([
       { name: "search_cropskit_docs", required: ["query"] },
       { name: "read_cropskit_doc", required: ["path"] },
     ]);
-
     expect(await run(page, "search_cropskit_docs", { query: "siwe" })).toEqual({
       results: expect.arrayContaining([
-        {
-          title: "Capabilities & SIWE",
-          path: "/docs/learn/capabilities-and-siwe",
-        },
+        { title: "Capabilities & SIWE", path: "/docs/learn/capabilities-and-siwe" },
       ]),
     });
-    for (const [path, title] of [
-      ["/docs/learn/capabilities-and-siwe", "# Capabilities & SIWE"],
-      ["/docs/learn/capabilities-and-siwe.md#siwe-server", "# Capabilities & SIWE"],
-      ["/docs", "# Introduction"],
-      ["/llms.txt", "# Docs"],
-    ] as const)
-      expect(await run(page, "read_cropskit_doc", { path })).toEqual({
-        markdown: expect.stringMatching(new RegExp(`^${title}`)),
-      });
-    for (const path of [
-      "/lab",
-      "//example.org/docs",
-      "https://example.org/docs",
-      "/docs/../lab",
-      7,
-    ])
-      expect(await run(page, "read_cropskit_doc", { path })).toMatch(/must start with \/docs/);
-    expect(await run(page, "read_cropskit_doc", { path: "/docs/nope" })).toMatch(/no page/i);
+    expect(await run(page, "read_cropskit_doc", { path: "/docs" })).toEqual({
+      markdown: expect.stringMatching(/^# Introduction/),
+    });
     expect(asked).toEqual([]);
-    for (const cleanUp of cleanUps) await cleanUp();
+    expect(warnings).toEqual([]);
   });
 
-  test("a move to another page keeps one of each tool", async ({ onTestFinished }) => {
-    const { page } = await visit("/", {
-      onFinished: onTestFinished,
-      prepare: withWebMcp("toolManager"),
+  test("the draft's place comes before the trials'", async ({ onTestFinished }) => {
+    const { page } = await visitWithWebMcp(APIS, onTestFinished);
+    const counts = await page.evaluate(() =>
+      Object.entries(window.agentTools ?? {}).map(([api, tools]) => [api, tools.length]),
+    );
+    expect(Object.fromEntries(counts)).toEqual({
+      "window.toolManager": 2,
+      "navigator.modelContext": 0,
+      "document.modelContext": 0,
     });
-    await page.waitForFunction(() => window.agentTools?.length === 2);
+  });
+
+  test("a page can be read by any address that it has", async ({ onTestFinished }) => {
+    const { page } = await visitWithWebMcp(["window.toolManager"], onTestFinished);
+    for (const [path, title] of [
+      ["/docs/learn/capabilities-and-siwe", "# Capabilities & SIWE"],
+      ["/docs/learn/capabilities-and-siwe/", "# Capabilities & SIWE"],
+      ["/docs/learn/capabilities-and-siwe.md/", "# Capabilities & SIWE"],
+      ["/docs/learn/capabilities-and-siwe.md#siwe-server", "# Capabilities & SIWE"],
+      ["/docs/", "# Introduction"],
+      ["/docs.md", "# Introduction"],
+      ["/llms.txt", "# Docs"],
+    ] as const)
+      expect(await run(page, "read_cropskit_doc", { path }), path).toEqual({
+        markdown: expect.stringMatching(new RegExp(`^${title}`)),
+      });
+  });
+
+  test("a tool says how to fix what it was given", async ({ onTestFinished }) => {
+    const { page, asked } = await visitWithWebMcp(["window.toolManager"], onTestFinished);
+    const elsewhere = ["/lab", "//example.org/docs", "https://example.org/docs", "/docs/../lab", 7];
+    for (const input of [...elsewhere.map((path) => ({ path })), {}, null, undefined])
+      expect(await run(page, "read_cropskit_doc", input)).toMatch(/must start with \/docs/);
+    for (const input of [{ query: " " }, { query: 7 }, {}, null, undefined])
+      expect(await run(page, "search_cropskit_docs", input)).toMatch(
+        /must be one or more keywords/,
+      );
+    expect(await run(page, "read_cropskit_doc", { path: "/docs/nope" })).toMatch(/no page/i);
+    expect(asked).toEqual([]);
+  });
+
+  test("a tool stops when its caller does, and says when the site is out of reach", async ({
+    onTestFinished,
+  }) => {
+    const { page } = await visitWithWebMcp(["window.toolManager"], onTestFinished);
+    // Never answered.
+    await page.route("**/api/search?*", () => undefined);
+    const stopped = await page.evaluate(async () => {
+      const controller = new AbortController();
+      const tool = window.agentTools?.["window.toolManager"]?.[0];
+      const result = tool?.execute({ query: "siwe" }, { signal: controller.signal });
+      controller.abort(new Error("The user moved on"));
+      return result?.then(String, String);
+    });
+    expect(stopped).toBe("Error: The user moved on");
+
+    await page.route("**/docs.md", (route) => route.abort());
+    const failed = await page.evaluate(async () => {
+      const read = window.agentTools?.["window.toolManager"]?.[1];
+      try {
+        return String(await read?.execute({ path: "/docs" }));
+      } catch (error) {
+        return error instanceof Error ? [error.message, String(error.cause)] : [];
+      }
+    });
+    expect(failed).toEqual([
+      expect.stringMatching(/connection.*try again/i),
+      expect.stringContaining("Failed to fetch"),
+    ]);
+  });
+
+  test("a move to another page leaves the tools alone", async ({ onTestFinished }) => {
+    const { page, warnings } = await visitWithWebMcp(["window.toolManager"], onTestFinished);
     const footer = page.getByRole("navigation", { name: "Footer" });
     await footer.getByRole("link", { name: "Lab" }).click();
-    await page.waitForURL("**/lab");
-    expect(await page.evaluate(() => window.agentTools?.length)).toBe(2);
+    await page.getByRole("heading", { level: 1, name: "Wallet Lab" }).waitFor();
+    expect(await page.evaluate(() => window.agentCalls)).toEqual({ registered: 2, aborted: 0 });
+    expect(warnings).toEqual([]);
   });
 
   test("a browser without it asks the site for nothing", async ({ onTestFinished }) => {
