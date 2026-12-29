@@ -17,9 +17,13 @@ type Context7 = {
 const config: Context7 = JSON.parse(read("context7.json"));
 const { projectTitle, description, folders, excludeFolders, excludeFiles, rules } = config;
 
+/** What we may add later: another branch, older versions, and the claim that we own the library. */
+const OPTIONAL = new Set(["branch", "previousVersions", "url", "public_key"]);
+
 /** Context7 skips what breaks its schema, and says so only in its own logs. */
 test("context7.json keeps to the schema that it names", () => {
-  expect(config).toEqual({
+  const required = Object.entries(config).filter(([key]) => !OPTIONAL.has(key));
+  expect(Object.fromEntries(required)).toEqual({
     $schema: "https://context7.com/schema/context7.json",
     projectTitle: "cropskit",
     description: expect.any(String),
@@ -31,6 +35,7 @@ test("context7.json keeps to the schema that it names", () => {
   expect(description.length).toBeGreaterThanOrEqual(10);
   expect(description.length).toBeLessThanOrEqual(500);
   for (const list of [folders, excludeFolders, excludeFiles, rules]) {
+    expect(list.filter((entry) => typeof entry !== "string")).toEqual([]);
     expect(new Set(list).size).toBe(list.length);
     expect(list.filter((entry) => entry.length < 1 || entry.length > 255)).toEqual([]);
   }
@@ -63,15 +68,17 @@ test("its prose has no em dash, and no name that the glossary retired", () => {
 });
 
 test("the cropskit entries that its rules name are public", () => {
-  const named = rules.flatMap((rule) => rule.match(/@cropskit\/[\w/*-]+/g) ?? []);
+  const named = rules.flatMap((rule) =>
+    [...rule.matchAll(/`(@cropskit\/[^`]+)`/g)].map(([, specifier = ""]) => specifier),
+  );
   expect(named.length).toBeGreaterThan(0);
   const missing = named.filter((specifier) => {
     const [, name = "", ...rest] = specifier.split("/");
-    const { exports }: { exports: Record<string, unknown> } = JSON.parse(
+    const { publishConfig }: { publishConfig: { exports: Record<string, unknown> } } = JSON.parse(
       read(`packages/${name}/package.json`),
     );
     const entry = [".", ...rest].join("/").replace(/\*$/, "");
-    return !Object.keys(exports).some((key) =>
+    return !Object.keys(publishConfig.exports).some((key) =>
       specifier.endsWith("*") ? key.startsWith(entry) : key === entry,
     );
   });

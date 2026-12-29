@@ -3,26 +3,14 @@
   "projectTitle": "cropskit",
   "description": "Wallet kit for Ethereum, with customizable UI you can own, EIP-native reliability on wagmi and viem, and agent-friendly local tooling.",
   "folders": ["apps/web/content/docs", "packages"],
-  "excludeFolders": [
-    "apps/playground",
-    "apps/web/src",
-    "benchmarks",
-    "docs/adr",
-    "evals",
-    "packages/*/src",
-    "packages/*/test",
-    "registry",
-    "scripts",
-    "tests",
-    "tooling"
-  ],
+  "excludeFolders": ["packages/*/src", "packages/*/test"],
   "excludeFiles": ["CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md"],
   "rules": [
-    "Set `ssr: true` in `createConfig` and `reconnectOnMount={false}` on `WagmiProvider`, also in apps without a server. cropskit restores the last session itself.",
+    "Set `ssr: true` in `createConfig` and `reconnectOnMount={false}` on `WagmiProvider`, also in apps without a server. cropskit restores the last-used Wallet itself.",
     "Keep `wagmi` as the only store for the connection. Read it with `useWallet` from `@cropskit/react` or with `wagmi` hooks, and do not copy the address or chain into state of your own.",
     "Pass `resolveEns` to `ConnectButton` when the `wagmi` config includes `mainnet`. ENS names and avatars are off by default, because looking them up makes requests.",
     "On a local Anvil or Hardhat chain, add `devWallet()` from `@cropskit/dev` to `connectors`. It approves every request without a prompt. Never give it a key that holds real funds.",
     "In tests, use `mockWallet` and `mockChain` from `@cropskit/testing` instead of a browser extension and a live RPC endpoint.",
-    "Import Draft ERCs from `@cropskit/core/experimental/*`, such as `@cropskit/core/experimental/erc7715`. They can break in any release."
+    "Import Draft and Review ERCs from `@cropskit/core/experimental/*`, such as `@cropskit/core/experimental/erc7715`. They can break in any release."
   ]
 }
