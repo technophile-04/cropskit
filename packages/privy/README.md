@@ -58,8 +58,8 @@ Without `createOnLogin`, a user who logs in by email has no Wallet, and connecti
 ## Documentation
 
 - [`@cropskit/privy` reference](https://cropskit.vercel.app/docs/reference/privy)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/privy/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/privy/LICENSE).

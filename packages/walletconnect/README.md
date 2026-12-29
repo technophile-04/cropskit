@@ -2,7 +2,7 @@
 
 WalletConnect Pairing Transport for cropskit.
 
-It connects mobile Wallets as a `wagmi` connector, and downloads the WalletConnect SDK only when the user connects or has a session to restore. SDK telemetry is off.
+It connects mobile Wallets as a `wagmi` connector. The WalletConnect SDK loads when the user connects, or already when they point at or focus the pairing option in the `@cropskit/ui` dialog. A page load starts it only to restore an earlier session. SDK telemetry is off.
 
 ## Install
 
@@ -34,8 +34,8 @@ export const config = createConfig({
 ## Documentation
 
 - [`@cropskit/walletconnect` reference](https://cropskit.vercel.app/docs/reference/walletconnect)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/walletconnect/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/walletconnect/LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](https://github.com/technophile-04/cropskit/blob/main/packages/walletconnect/THIRD-PARTY-NOTICES.md).

@@ -38,8 +38,8 @@ Separate entry points hold the rest, so an app only loads what it imports: `/con
 ## Documentation
 
 - [`@cropskit/core` reference](https://cropskit.vercel.app/docs/reference/core)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/core/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/core/LICENSE).

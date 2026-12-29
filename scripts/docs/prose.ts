@@ -48,8 +48,8 @@ type Line = { file: string; line: number; text: string };
 const linesOf = (file: string, text: string, first = 1): Line[] =>
   text.split("\n").map((line, index) => ({ file, line: first + index, text: line }));
 
-/** Markdown outside of the site that users read, on GitHub and npm. */
-const DOCUMENTS = ["README.md", "CHANGELOG.md", "packages/*/README.md"];
+/** Markdown outside of the site that people read, on GitHub and npm. */
+const DOCUMENTS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "packages/*/README.md"];
 
 /** No em dash in what the site and these documents say. */
 export function checkProse(

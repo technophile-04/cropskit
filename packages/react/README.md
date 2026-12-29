@@ -25,11 +25,16 @@ export function Wallet() {
   if (wallet.status !== "disconnected")
     return <button onClick={() => void disconnect()}>{wallet.address}</button>;
   if (attempt.status === "pending") return <button onClick={cancel}>Cancel</button>;
-  return wallets.map(({ connector }) => (
-    <button key={connector.uid} onClick={() => connect(connector)}>
-      {connector.name}
-    </button>
-  ));
+  return (
+    <>
+      {attempt.status === "failed" && <p>{attempt.error.message}</p>}
+      {wallets.map(({ connector }) => (
+        <button key={connector.uid} onClick={() => connect(connector)}>
+          {connector.name}
+        </button>
+      ))}
+    </>
+  );
 }
 ```
 
@@ -38,8 +43,8 @@ The [framework quick starts](https://cropskit.vercel.app/docs#start) set up the 
 ## Documentation
 
 - [`@cropskit/react` reference](https://cropskit.vercel.app/docs/reference/react)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/react/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/react/LICENSE).

@@ -7,13 +7,39 @@ import { repo, run } from "./pack.ts";
 
 export type Registry = { url: string; close: () => void };
 
+/** Keeps what pnpm notes about our registry out of the user's own cache. Returns how to undo that. */
+function useOwnCache(): () => void {
+  const before = process.env["pnpm_config_cache_dir"];
+  process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/cropskit-pnpm-cache");
+  return () => {
+    if (before === undefined) delete process.env["pnpm_config_cache_dir"];
+    else process.env["pnpm_config_cache_dir"] = before;
+  };
+}
+
 /**
  * An npm registry with the packed tarballs of a directory, so that apps get those and not a release
- * from npm. They use it for the `@cropskit` scope only, and npm for the rest.
+ * from npm. They use it for the `@cropskit` scope only, and npm for the rest. Until it is closed,
+ * every pnpm that this process starts has a cache of its own.
  */
 export async function serveRegistry(directory: string): Promise<Registry> {
-  // Not the user's own cache, where what pnpm notes about this registry would stay behind.
-  process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
+  const restoreCache = useOwnCache();
+  try {
+    const { url, close } = await serve(directory);
+    return {
+      url,
+      close: () => {
+        restoreCache();
+        close();
+      },
+    };
+  } catch (error) {
+    restoreCache();
+    throw error;
+  }
+}
+
+async function serve(directory: string): Promise<Registry> {
   const files = (await readdir(directory)).filter((file) => file.endsWith(".tgz"));
   const packages = await Promise.all(
     files.map(async (file) => {
@@ -56,7 +82,10 @@ export async function serveRegistry(directory: string): Promise<Registry> {
       }),
     );
   }).listen(0, "127.0.0.1");
-  await new Promise((ready) => server.once("listening", ready));
+  await new Promise<void>((ready, fail) => {
+    server.once("listening", ready);
+    server.once("error", fail);
+  });
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a string only for UNIX sockets.
   const { port } = server.address() as AddressInfo;
   return { url: `http://127.0.0.1:${port}/`, close: () => void server.close() };

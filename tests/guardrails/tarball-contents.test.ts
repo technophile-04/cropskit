@@ -14,6 +14,9 @@ type Manifest = {
   version?: string;
   description?: string;
   private?: boolean;
+  license?: string;
+  keywords?: string[];
+  publishConfig?: { access?: string };
   files?: string[];
   repository?: { type?: string; url?: string; directory?: string };
   homepage?: string;
@@ -112,7 +115,11 @@ describe("what the npm page of a package says", () => {
       },
       homepage: "https://cropskit.vercel.app",
       bugs: "https://github.com/technophile-04/cropskit/issues",
+      license: "MIT",
+      // npm would make a scoped package private otherwise, and refuse it.
+      publishConfig: { access: "public" },
     });
+    expect(manifest.keywords?.length).toBeGreaterThan(0);
   });
 
   test.each(published)("$name has a README that says what it is", (manifest) => {
@@ -126,7 +133,7 @@ describe("what the npm page of a package says", () => {
 
   test("every package has the same version, and one that can be released", () => {
     const versions = [...new Set(published.map(({ version }) => version))];
-    expect(versions).toEqual([expect.stringMatching(/^\d+\.\d+\.\d+$/)]);
+    expect(versions).toEqual([expect.stringMatching(/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/)]);
     expect(versions).not.toEqual(["0.0.0"]);
   });
 });
