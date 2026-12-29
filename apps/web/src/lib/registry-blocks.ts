@@ -8,7 +8,10 @@ const sources = import.meta.glob<string>(
 
 async function sourceOf(path: string): Promise<string> {
   const load = sources[`../../../../${path}`];
-  if (!load) throw new Error(`${path} is not among the sources in ${import.meta.url}`);
+  if (!load)
+    throw new Error(
+      `${path} has no source here. Add its folder to \`sources\` in apps/web/src/lib/registry-blocks.ts`,
+    );
   return load();
 }
 

@@ -1,12 +1,12 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "playwright";
 import { registryItemSchema, registrySchema } from "shadcn/schema";
 import { describe, expect, inject, test } from "vite-plus/test";
+import { workDir } from "../../scripts/work-dir.ts";
 import { visit } from "./site.ts";
 
 const site = inject("site");
@@ -376,7 +376,7 @@ describe.concurrent("the shadcn registry", () => {
   );
 
   test("each file is what `shadcn build` makes of registry.json", async ({ onTestFinished }) => {
-    const out = mkdtempSync(join(tmpdir(), "cropskit-registry-"));
+    const out = await workDir("registry-compare");
     onTestFinished(() => rmSync(out, { recursive: true }));
     const shadcn = resolve(repo, "node_modules/.bin/shadcn");
     await promisify(execFile)(shadcn, ["build", "registry.json", "--output", out], { cwd: repo });
