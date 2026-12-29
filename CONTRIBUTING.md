@@ -28,3 +28,18 @@ Signed-off-by: Ada Lovelace <ada@example.com>
 ```
 
 Forgot? `git rebase --signoff main` adds it to every commit on your branch. CI checks each commit in a pull request.
+
+## Release
+
+All packages share one version. In a pull request, set it in every `packages/*/package.json`, move the `@cropskit/*` ranges in [registry.json](registry.json) to it, and describe the release in [CHANGELOG.md](CHANGELOG.md). `pnpm test` fails if one of them is missing.
+
+After the merge, tag that commit on `main` and push the tag:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The [Release workflow](.github/workflows/release.yml) checks the packages, publishes them to npm and creates the GitHub Release. To rehearse it, start it by hand from any branch. If it stops halfway, start it by hand from the tag with `dry_run` off, and it publishes what is missing.
+
+npm accepts the workflow through [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), which each package has to allow for `release.yml`, with direct publishing turned on. A package that is not on npm yet has no such setting, so its first version needs an `NPM_TOKEN` secret.

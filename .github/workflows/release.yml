@@ -1,0 +1,80 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 publishes every package to npm and creates the GitHub Release. A run
+# started by hand only rehearses that. With `dry_run` off, it finishes a release that stopped halfway,
+# and has to start from the tag: pnpm skips the versions that npm already has.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Rehearse, without publishing anything
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # creates the GitHub Release
+  id-token: write # npm Trusted Publishing and provenance
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # No `cache`: other workflows can write to it, and what this one builds goes to npm.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: "https://registry.npmjs.org"
+      - name: Every package has the version of the tag
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -z "$TAG" ]; then
+            if [ "$DRY_RUN" != "true" ]; then
+              echo "::error::Only a tag can be published. Start this run from one, or turn dry_run on."
+              exit 1
+            fi
+            TAG="v$(node -p 'require("./packages/core/package.json").version')"
+          fi
+          node scripts/check-release.ts "$TAG" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - run: pnpm install --frozen-lockfile
+      - name: Format, lint and typecheck
+        run: pnpm check
+      - name: Unit and guardrail tests
+        run: pnpm test
+      - name: Build the packages
+        run: pnpm exec vp pack
+      - name: Package types, publint and attw
+        run: pnpm built:pack
+      - name: Bundle-size budgets
+        run: pnpm built:size
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # pnpm tries Trusted Publishing first, and this token only if npm refuses that, as it does for
+          # a package that is not on npm yet. Without the secret, NODE_AUTH_TOKEN stays unset.
+          if [ -n "$NPM_TOKEN" ]; then export NODE_AUTH_TOKEN="$NPM_TOKEN"; fi
+          flags=(--access public --provenance --no-git-checks)
+          if [ "$DRY_RUN" = "true" ]; then flags+=(--dry-run); fi
+          pnpm -r publish "${flags[@]}"
+      - name: Create the GitHub Release
+        if: github.ref_type == 'tag' && env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
