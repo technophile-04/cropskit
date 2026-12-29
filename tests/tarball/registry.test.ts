@@ -5,10 +5,12 @@ import { type Browser, chromium, type Locator, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { workDir } from "../../scripts/work-dir.ts";
 import { bundleExtension, EXTENSION, serve, serveStatic, visit } from "./browser.ts";
+import { type Registry, serveRegistry } from "./npm-registry.ts";
 import { exec, packAll, pnpm, repo, TARBALLS } from "./pack.ts";
 
 const shadcn = join(repo, "node_modules/.bin/shadcn");
 let work: string;
+let npm: Registry;
 let browser: Browser;
 let extension: string;
 let phone: string;
@@ -35,6 +37,7 @@ const OTHER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8" as const;
 beforeAll(async () => {
   work = await workDir("registry");
   await Promise.all([packAll(work), exec(shadcn, "build", "--output", join(work, "registry"))]);
+  npm = await serveRegistry(work);
   browser = await chromium.launch();
   [extension, phone, stubborn] = await Promise.all([
     bundleExtension(),
@@ -43,8 +46,9 @@ beforeAll(async () => {
   ]);
 });
 afterAll(async () => {
-  // Either is missing if `beforeAll` failed before it got there.
+  // Each is missing if `beforeAll` failed before it got there.
   try {
+    npm?.close();
     await browser?.close();
   } finally {
     if (work) await rm(work, { recursive: true, force: true });
@@ -66,6 +70,8 @@ async function build(style: string): Promise<string> {
   const config = await readFile(join(app, "components.json"), "utf8");
   await writeFile(join(app, "components.json"), config.replace("base-nova", style));
   for (const tarball of TARBALLS) await cp(join(work, tarball), join(app, tarball));
+  // The block asks for our packages by name and version.
+  await writeFile(join(app, ".npmrc"), `@cropskit:registry=${npm.url}\n`);
   await pnpm(app, "install", "--no-frozen-lockfile");
   await exec(shadcn, "add", join(work, "registry/cropskit-connect.json"), "--yes", "--cwd", app);
   await pnpm(app, "exec", "vite", "build");

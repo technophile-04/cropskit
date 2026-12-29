@@ -10,8 +10,8 @@ import {
   serve,
   visit,
 } from "../tests/tarball/browser.ts";
+import { serveRegistry } from "../tests/tarball/npm-registry.ts";
 import { exec, packAll, pnpm, repo } from "../tests/tarball/pack.ts";
-import { serveRegistry } from "./registry.ts";
 
 export type Finding = { code: string; file: string; fix: string };
 
@@ -64,8 +64,6 @@ export async function openLab(): Promise<Lab> {
 }
 
 async function setUp(work: string, cleanUps: (() => Promise<void>)[]): Promise<Omit<Lab, "close">> {
-  // Not the user's own cache, where what pnpm notes about our registry would stay behind.
-  process.env["pnpm_config_cache_dir"] = join(repo, "node_modules/.cache/evals-pnpm");
   await packAll(work, PUBLISHED);
   const registry = await serveRegistry(work);
   cleanUps.push(async () => registry.close());
