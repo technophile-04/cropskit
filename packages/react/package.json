@@ -1,8 +1,26 @@
 {
   "name": "@cropskit/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Headless React hooks for cropskit.",
+  "keywords": [
+    "connect-wallet",
+    "cropskit",
+    "ethereum",
+    "headless",
+    "hooks",
+    "react",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/react"
+  },
   "files": [
     "dist",
     "AGENTS.md"

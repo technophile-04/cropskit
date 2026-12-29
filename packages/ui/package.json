@@ -1,8 +1,28 @@
 {
   "name": "@cropskit/ui",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Accessible, themeable wallet UI for wagmi apps, built on the public cropskit hooks.",
+  "keywords": [
+    "base-ui",
+    "connect-button",
+    "connect-wallet",
+    "cropskit",
+    "ethereum",
+    "react",
+    "shadcn",
+    "ui",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/ui"
+  },
   "files": [
     "dist",
     "AGENTS.md",

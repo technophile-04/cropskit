@@ -1,8 +1,26 @@
 {
   "name": "@cropskit/thirdweb",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "thirdweb adapter for cropskit.",
+  "keywords": [
+    "connector",
+    "cropskit",
+    "embedded-wallet",
+    "ethereum",
+    "session",
+    "thirdweb",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/thirdweb"
+  },
   "files": [
     "dist",
     "AGENTS.md",

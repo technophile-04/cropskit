@@ -1,8 +1,26 @@
 {
   "name": "@cropskit/privy",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Privy adapter for cropskit.",
+  "keywords": [
+    "connector",
+    "cropskit",
+    "embedded-wallet",
+    "ethereum",
+    "privy",
+    "session",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/privy"
+  },
   "files": [
     "dist",
     "AGENTS.md"

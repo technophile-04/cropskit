@@ -14,6 +14,20 @@ test("registry.json is what the shadcn CLI expects, and its files exist", () => 
   expect(globSync("registry/*.tsx", { cwd: repo }).filter((path) => !listed.has(path))).toEqual([]);
 });
 
+test("the blocks ask for the release of cropskit that they were written for", () => {
+  const { items } = registrySchema.parse(JSON.parse(read("registry.json")));
+  const ours = items.flatMap(({ dependencies = [] }) =>
+    dependencies.filter((dependency) => dependency.startsWith("@cropskit/")),
+  );
+  expect(ours.length).toBeGreaterThan(0);
+  const outdated = ours.filter((dependency) => {
+    const [, name = "", range] = /^@cropskit\/([^@]+)(?:@(.+))?$/.exec(dependency) ?? [];
+    const { version }: { version: string } = JSON.parse(read(`packages/${name}/package.json`));
+    return range !== `^${version}`;
+  });
+  expect(outdated).toEqual([]);
+});
+
 /** What `data-slot`, or the `slot` prop of a small helper, can be in these files. */
 const slotsIn = (pattern: string): Set<string> =>
   new Set(

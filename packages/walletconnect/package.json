@@ -1,8 +1,27 @@
 {
   "name": "@cropskit/walletconnect",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "WalletConnect Pairing Transport for cropskit.",
+  "keywords": [
+    "connector",
+    "cropskit",
+    "deep-link",
+    "ethereum",
+    "pairing",
+    "qr-code",
+    "viem",
+    "wagmi",
+    "wallet",
+    "walletconnect"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/walletconnect"
+  },
   "files": [
     "dist",
     "AGENTS.md",

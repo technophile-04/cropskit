@@ -1,8 +1,26 @@
 {
   "name": "@cropskit/para",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Para adapter for cropskit.",
+  "keywords": [
+    "connector",
+    "cropskit",
+    "embedded-wallet",
+    "ethereum",
+    "para",
+    "session",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/para"
+  },
   "files": [
     "dist",
     "AGENTS.md"

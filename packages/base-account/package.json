@@ -1,8 +1,26 @@
 {
   "name": "@cropskit/base-account",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Base Account adapter for cropskit.",
+  "keywords": [
+    "base",
+    "base-account",
+    "connector",
+    "cropskit",
+    "ethereum",
+    "passkey",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/base-account"
+  },
   "files": [
     "dist",
     "AGENTS.md",

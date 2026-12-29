@@ -50,6 +50,7 @@ const packageGuides = globSync(["packages/*/AGENTS.md", "packages/*/skills/*/SKI
   cwd: repo,
 });
 const guides = ["AGENTS.md", ...packageGuides];
+const packageReadmes = globSync("packages/*/README.md", { cwd: repo });
 
 test.each(guides)("%s stays within 8 KiB", (doc) => {
   expect(Buffer.byteLength(read(doc))).toBeLessThanOrEqual(8 * 1024);
@@ -66,8 +67,8 @@ test("every published package ships its AGENTS.md", () => {
   expect(missing).toEqual([]);
 });
 
-test("every TypeScript example in the package guides compiles", () => {
-  const examples = packageGuides.flatMap((doc) =>
+test("every TypeScript example in the package guides and READMEs compiles", () => {
+  const examples = [...packageGuides, ...packageReadmes].flatMap((doc) =>
     [...read(doc).matchAll(/```(tsx?)\n(.*?)```/gs)].map(
       ([, language = "", source = ""], index) => [
         `${doc.replaceAll(/\W/g, "-")}-${index}.${language}`,
@@ -80,21 +81,40 @@ test("every TypeScript example in the package guides compiles", () => {
   expect(output).toBe("");
 });
 
-describe.each([...guides, "CODING_STANDARDS.md", "CONTRIBUTING.md", "NON-GOALS.md", "README.md"])(
-  "%s",
-  (doc) => {
-    test("has no file:line references, which rot on the next edit", () => {
-      expect(read(doc).match(/[\w-]+\.(?:tsx?|m?js|json|ya?ml|md|css):\d+/g)).toBeNull();
-    });
+describe.each([
+  ...guides,
+  ...packageReadmes,
+  "CHANGELOG.md",
+  "CODING_STANDARDS.md",
+  "CONTRIBUTING.md",
+  "NON-GOALS.md",
+  "README.md",
+])("%s", (doc) => {
+  test("has no file:line references, which rot on the next edit", () => {
+    expect(read(doc).match(/[\w-]+\.(?:tsx?|m?js|json|ya?ml|md|css):\d+/g)).toBeNull();
+  });
 
-    test("links only to files that exist", () => {
-      const links = [...read(doc).matchAll(/\]\((?!https?:|#)([^)#]+)/g)].map(
-        ([, path = ""]) => path,
-      );
-      expect(links.filter((path) => !existsSync(resolve(repo, dirname(doc), path)))).toEqual([]);
-    });
-  },
-);
+  test("links only to files that exist", () => {
+    const links = [...read(doc).matchAll(/\]\((?!https?:|#)([^)#]+)/g)].map(
+      ([, path = ""]) => path,
+    );
+    expect(links.filter((path) => !existsSync(resolve(repo, dirname(doc), path)))).toEqual([]);
+  });
+});
+
+test("the package READMEs link only to docs pages that exist", () => {
+  const urls: Record<string, string[]> = JSON.parse(read("apps/web/docs-urls.json"));
+  const links = packageReadmes.flatMap((doc) =>
+    [...read(doc).matchAll(/https:\/\/cropskit\.vercel\.app(\/docs[^)#\s]*)(?:#([^)\s]+))?/g)].map(
+      ([, path = "", anchor]) => ({ doc, path, anchor }),
+    ),
+  );
+  expect(new Set(links.map(({ doc }) => doc)).size).toBe(packageReadmes.length);
+  const dead = links.filter(
+    ({ path, anchor }) => !(anchor === undefined ? urls[path] : urls[path]?.includes(anchor)),
+  );
+  expect(dead).toEqual([]);
+});
 
 describe("cropskit commands in the guides", () => {
   const { stdout: help } = spawnSync(process.execPath, ["packages/cli/src/bin.ts", "--help"], {
@@ -103,7 +123,7 @@ describe("cropskit commands in the guides", () => {
   });
   const COMMAND = /(?:\bcropskit|@cropskit\/cli) ((?:add|doctor|dev)\b[^`\n]*|--\w+)/g;
 
-  test.each(guides)("%s names only those that exist", (doc) => {
+  test.each([...guides, ...packageReadmes])("%s names only those that exist", (doc) => {
     const unknown = [...read(doc).matchAll(COMMAND)].flatMap(([, command = ""]) => {
       const [name = "", subcommand = ""] = command.split(" ");
       const verb = name === "dev" ? `dev ${subcommand}` : name;

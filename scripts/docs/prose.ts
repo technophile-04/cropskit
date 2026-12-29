@@ -1,5 +1,5 @@
 /** The checks on wording that need no judgement. The rest is in `perfect-docs/style.md`. */
-import { existsSync, readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Root } from "mdast";
 import remarkGfm from "remark-gfm";
@@ -48,17 +48,24 @@ type Line = { file: string; line: number; text: string };
 const linesOf = (file: string, text: string, first = 1): Line[] =>
   text.split("\n").map((line, index) => ({ file, line: first + index, text: line }));
 
-/** No em dash in what the site and the README say. */
+/** Markdown outside of the site that users read, on GitHub and npm. */
+const DOCUMENTS = ["README.md", "CHANGELOG.md", "packages/*/README.md"];
+
+/** No em dash in what the site and these documents say. */
 export function checkProse(
   root: string,
   pages: readonly Page[],
   sources: readonly SourceFile[],
 ): string[] {
-  const readmeFile = join(root, "README.md");
-  const readme = existsSync(readmeFile) ? readFileSync(readmeFile, "utf8") : "";
+  const documents = globSync(DOCUMENTS, { cwd: root }).map((file) => ({
+    file,
+    source: readFileSync(join(root, file), "utf8"),
+  }));
   const lines = [
     ...pages.flatMap(({ file, source }) => linesOf(file, proseOf(source, parsePage(source)))),
-    ...linesOf("README.md", proseOf(readme, markdown.parse(readme))),
+    ...documents.flatMap(({ file, source }) =>
+      linesOf(file, proseOf(source, markdown.parse(source))),
+    ),
     ...sources.flatMap(({ file, runs }) =>
       runs
         .filter(({ text, isCode, isCell }) => !isCode && !(isCell && isEmptyCell(text)))

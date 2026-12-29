@@ -1,8 +1,27 @@
 {
   "name": "@cropskit/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Headless, zero-dependency wallet-connection core for wagmi and viem.",
+  "keywords": [
+    "connect-wallet",
+    "cropskit",
+    "eip-1193",
+    "eip-6963",
+    "ethereum",
+    "headless",
+    "siwe",
+    "viem",
+    "wagmi",
+    "wallet"
+  ],
+  "homepage": "https://cropskit.vercel.app",
+  "bugs": "https://github.com/technophile-04/cropskit/issues",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/technophile-04/cropskit.git",
+    "directory": "packages/core"
+  },
   "files": [
     "dist",
     "docs",
