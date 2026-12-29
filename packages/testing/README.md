@@ -2,7 +2,7 @@
 
 Mock Wallets, failure presets, and the adapter Conformance Suite for testing wagmi apps.
 
-Mock Wallets are ordinary `wagmi` connectors that a test drives from the wallet's side, so no browser extension is needed.
+Mock Wallets are ordinary `wagmi` connectors that a test drives from the Wallet's side, so no browser extension is needed.
 
 ## Install
 
@@ -32,13 +32,13 @@ test("connects with a single prompt", async () => {
 });
 ```
 
-Presets such as `lockedWallet` and `rejectingWallet` reproduce one failure each. To check a wallet adapter of your own, run `runAdapterConformanceSuite` from `@cropskit/testing/conformance`, which needs Vitest.
+Presets such as `lockedWallet` and `rejectingWallet` reproduce one failure each. To check a Wallet adapter of your own, run `runAdapterConformanceSuite` from `@cropskit/testing/conformance`, which needs Vitest.
 
 ## Documentation
 
 - [`@cropskit/testing` reference](https://cropskit.vercel.app/docs/reference/testing)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/testing/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/testing/LICENSE).

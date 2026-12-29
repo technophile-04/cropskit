@@ -2,7 +2,7 @@
 
 Safe Apps adapter for cropskit.
 
-Inside Safe, the app connects to the Safe that opened it. On any other page the connector stays out of the picker and never loads Safe's SDK.
+Inside Safe, the app connects to the Safe that opened it. The connector loads Safe's SDK only when the app is embedded in an iframe, asks the embedding page once, and gives up if no Safe answers. It stays out of the picker everywhere.
 
 ## Install
 
@@ -32,8 +32,8 @@ Safe opens your app in an iframe, so serve `manifest.json` with CORS headers and
 ## Documentation
 
 - [`@cropskit/safe` reference](https://cropskit.vercel.app/docs/reference/safe)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/safe/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/safe/LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](https://github.com/technophile-04/cropskit/blob/main/packages/safe/THIRD-PARTY-NOTICES.md).

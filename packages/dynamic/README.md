@@ -55,8 +55,8 @@ Add `walletConnectors: [EthereumWalletConnectors]` from `@dynamic-labs/ethereum`
 ## Documentation
 
 - [`@cropskit/dynamic` reference](https://cropskit.vercel.app/docs/reference/dynamic)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/dynamic/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/dynamic/LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](https://github.com/technophile-04/cropskit/blob/main/packages/dynamic/THIRD-PARTY-NOTICES.md).

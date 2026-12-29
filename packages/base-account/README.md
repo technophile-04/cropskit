@@ -32,8 +32,8 @@ Do not send `Cross-Origin-Opener-Policy: same-origin`, because Base Account's wi
 ## Documentation
 
 - [`@cropskit/base-account` reference](https://cropskit.vercel.app/docs/reference/base-account)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/base-account/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/base-account/LICENSE). Third-party artwork is credited in [THIRD-PARTY-NOTICES.md](https://github.com/technophile-04/cropskit/blob/main/packages/base-account/THIRD-PARTY-NOTICES.md).

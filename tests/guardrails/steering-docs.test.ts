@@ -116,6 +116,21 @@ test("the package READMEs link only to docs pages that exist", () => {
   expect(dead).toEqual([]);
 });
 
+/** npm shows a README by itself, and takes a relative link to be one from the root of the repo. */
+test.each(packageReadmes)("%s links to its files on GitHub, not next to it", (doc) => {
+  const targets = [...read(doc).matchAll(/\]\(([^)\s]+)/g)].map(([, target = ""]) => target);
+  expect(targets.filter((target) => !target.startsWith("https://"))).toEqual([]);
+  const blob = "https://github.com/technophile-04/cropskit/blob/main/";
+  const files = targets.filter((target) => target.startsWith(blob));
+  const own = files.map((target) => target.slice(blob.length));
+  expect(own).toEqual(
+    expect.arrayContaining([`${dirname(doc)}/AGENTS.md`, `${dirname(doc)}/LICENSE`]),
+  );
+  expect(
+    own.filter((path) => dirname(path) !== dirname(doc) || !existsSync(join(repo, path))),
+  ).toEqual([]);
+});
+
 describe("cropskit commands in the guides", () => {
   const { stdout: help } = spawnSync(process.execPath, ["packages/cli/src/bin.ts", "--help"], {
     cwd: repo,

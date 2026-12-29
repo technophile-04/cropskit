@@ -6,26 +6,36 @@ import { expect, test } from "vite-plus/test";
 const repo = resolve(import.meta.dirname, "../..");
 const read = (path: string): string => readFileSync(resolve(repo, path), "utf8");
 
-test("registry.json is what the shadcn CLI expects, and its files exist", () => {
-  const { items } = registrySchema.parse(JSON.parse(read("registry.json")));
+// This throws unless the file is what the shadcn CLI expects.
+const { items } = registrySchema.parse(JSON.parse(read("registry.json")));
+
+test("the files that registry.json lists exist, and it lists every block", () => {
   const files = items.flatMap(({ files: listed = [] }) => listed.map(({ path }) => path));
   expect(files.filter((path) => !existsSync(resolve(repo, path)))).toEqual([]);
   const listed = new Set(files);
   expect(globSync("registry/*.tsx", { cwd: repo }).filter((path) => !listed.has(path))).toEqual([]);
 });
 
-test("the blocks ask for the release of cropskit that they were written for", () => {
-  const { items } = registrySchema.parse(JSON.parse(read("registry.json")));
-  const ours = items.flatMap(({ dependencies = [] }) =>
-    dependencies.filter((dependency) => dependency.startsWith("@cropskit/")),
+type Manifest = { version: string; peerDependencies?: Record<string, string> };
+const manifestOf = (name: string): Manifest => JSON.parse(read(`packages/${name}/package.json`));
+const oursIn = (names: readonly string[]): string[] =>
+  names.filter((name) => name.startsWith("@cropskit/"));
+
+test.each(items)("$name asks for this release of what it imports, and of its peers", (block) => {
+  const sources = (block.files ?? []).map(({ path }) => read(path)).join("\n");
+  const imported = [...sources.matchAll(/ from "@cropskit\/([\w-]+)/g)].map(
+    ([, name = ""]) => name,
   );
-  expect(ours.length).toBeGreaterThan(0);
-  const outdated = ours.filter((dependency) => {
-    const [, name = "", range] = /^@cropskit\/([^@]+)(?:@(.+))?$/.exec(dependency) ?? [];
-    const { version }: { version: string } = JSON.parse(read(`packages/${name}/package.json`));
-    return range !== `^${version}`;
-  });
-  expect(outdated).toEqual([]);
+  expect(imported.length).toBeGreaterThan(0);
+  const peers = imported.flatMap((name) =>
+    oursIn(Object.keys(manifestOf(name).peerDependencies ?? {})).map(
+      (peer) => peer.split("/")[1] ?? "",
+    ),
+  );
+  const expected = [...new Set([...imported, ...peers])].map(
+    (name) => `@cropskit/${name}@^${manifestOf(name).version}`,
+  );
+  expect(oursIn(block.dependencies ?? []).toSorted()).toEqual(expected.toSorted());
 });
 
 /** What `data-slot`, or the `slot` prop of a small helper, can be in these files. */

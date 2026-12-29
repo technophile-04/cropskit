@@ -616,6 +616,11 @@ describe("prose", () => {
     ],
     ["the changelog", { "CHANGELOG.md": "# Changelog\n\nGreets — loudly.\n" }, "CHANGELOG.md:3"],
     [
+      "the guide for contributors",
+      { "CONTRIBUTING.md": "# Contributing\n\nGreets — loudly.\n" },
+      "CONTRIBUTING.md:3",
+    ],
+    [
       "the site's source",
       { "apps/web/src/routes/index.tsx": "export const Home = () => (\n  <p>Hi — you</p>\n);\n" },
       "apps/web/src/routes/index.tsx:2",

@@ -34,8 +34,8 @@ The Dev Wallet only works on chains 31337 and 1337 by default, and stays out of 
 ## Documentation
 
 - [`@cropskit/dev` reference](https://cropskit.vercel.app/docs/reference/dev)
-- [AGENTS.md](AGENTS.md), a guide for coding agents that matches the installed version
+- [AGENTS.md](https://github.com/technophile-04/cropskit/blob/main/packages/dev/AGENTS.md), the guide for coding agents, which the package also ships for its own version
 
 ## License
 
-[MIT](LICENSE).
+[MIT](https://github.com/technophile-04/cropskit/blob/main/packages/dev/LICENSE).
