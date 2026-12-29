@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test } from "vite-plus/test";
+import { markdownRoute } from "../../apps/web/src/lib/agent-routes.ts";
+import { sitemapOf } from "../../apps/web/src/lib/sitemap.ts";
 import { scratchDir } from "./scratch.ts";
 
 const script = resolve(import.meta.dirname, "../../scripts/check-site.ts");
@@ -22,17 +24,12 @@ const pageWith = (headings: string): string => PAGE.replace("<p>Hi</p>", heading
 
 /** What Nitro writes for Vercel. */
 const HEADERS = { src: "^/docs$", headers: { Vary: "Accept" }, continue: true };
-const NEGOTIATE = {
-  src: "^/docs$",
-  has: [{ type: "header", key: "accept", value: "x" }],
-  dest: "/__server",
-};
 const FILES = { handle: "filesystem" };
 
 /** Checks a site whose build wrote these docs pages, or for `undefined` left one out. */
 function check(
   pages: Record<string, string | undefined>,
-  { env = {}, urls = {}, source = "", routes = [NEGOTIATE, HEADERS, FILES] }: Options = {},
+  { env = {}, urls = {}, source = "", routes = [markdownRoute, HEADERS, FILES] }: Options = {},
 ) {
   const output = env["VERCEL"] ? "apps/web/.vercel/output/static" : "apps/web/.output/public";
   const files: Record<string, string> = {
@@ -58,16 +55,41 @@ test.each([{}, { VERCEL: "1" }])("passes a site whose pages are whole (%o)", (en
 });
 
 // Vercel sends a built page to whoever asks, unless a route before its files says otherwise.
-test("fails for a Vercel build that never gets to negotiate Markdown", () => {
-  const env = { VERCEL: "1" };
-  const lines = [
-    "✗ Vercel finds the built pages before the route that negotiates Markdown. Put it first in `vercel.config.routes`",
-  ];
-  for (const routes of [
-    [HEADERS, FILES],
-    [HEADERS, FILES, NEGOTIATE],
-  ])
-    expect(check({ greeting: PAGE }, { env, routes })).toEqual({ status: 1, lines });
+const whenAccept = (value: string) => [{ type: "header", key: "accept", value }];
+test.each([
+  ["is missing", [HEADERS, FILES], "/ to an Accept of `text/markdown`"],
+  ["comes too late", [HEADERS, FILES, markdownRoute], "/ to an Accept of `text/markdown`"],
+  ["leaves pages out", [{ ...markdownRoute, src: "^/$" }, FILES], "/docs to an Accept of"],
+  [
+    "reads the case of a media type",
+    [{ ...markdownRoute, has: whenAccept(".*text/(?:markdown|x-markdown).*") }, FILES],
+    "/ to an Accept of `Text/Markdown`",
+  ],
+  [
+    "takes plain text for Markdown",
+    [{ ...markdownRoute, has: whenAccept("(?i:.*text/(?:plain|markdown|x-markdown).*)") }, FILES],
+    "/ to an Accept of `application/json, text/plain, */*`",
+  ],
+  [
+    "leads to a file",
+    [{ ...markdownRoute, dest: "/index.html" }, FILES],
+    "/ to an Accept of `text/markdown`",
+  ],
+  [
+    "takes files for pages",
+    [{ ...markdownRoute, src: "^/.*$" }, FILES],
+    "/docs.md to an Accept of `text/markdown`",
+  ],
+])("fails for a Vercel build whose route to Markdown %s", (_, routes, problem) => {
+  const { status, lines } = check({ greeting: PAGE }, { env: { VERCEL: "1" }, routes });
+  expect(status).toBe(1);
+  expect(lines[0]).toContain(`✗ Vercel answers ${problem}`);
+});
+
+test("a sitemap stays XML, whatever is in an address", () => {
+  expect(sitemapOf(["/docs/a&b<c>"])).toContain(
+    "<url><loc>https://cropskit.vercel.app/docs/a&amp;b&lt;c&gt;</loc></url>",
+  );
 });
 
 test("fails for every page that is missing or cannot hydrate", () => {
