@@ -1,0 +1,274 @@
+---
+title: Test Apps with Dev Wallet
+description: Send real contract transactions from your app to Anvil or Hardhat, and verify them in Playwright, in CI and from a coding agent.
+---
+
+Connect an auto-approving [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) to Anvil or Hardhat, fund it from the CLI, mint from your own UI, and verify the result on-chain. The same loop runs in Playwright, in CI and from a coding agent, without a browser extension.
+
+Assumes an app that renders [`ConnectButton`](/docs/reference/ui#ConnectButton), Anvil or Hardhat on your machine, and a contract to call. The examples use an ERC-721 token with a public `mint()`, deployed by a Foundry script.
+
+## Install testing packages [#install]
+
+```npm
+npm install -D @cropskit/dev @cropskit/cli @playwright/test
+```
+
+## Mount Dev Wallet [#config]
+
+Add the local chain and [`devWallet`](/docs/reference/dev#devWallet) to your wagmi config:
+
+```ts title="src/wagmi.ts"
+import { devWallet } from "@cropskit/dev";
+import { createConfig, http, injected } from "wagmi";
+import { foundry } from "wagmi/chains";
+
+export const config = createConfig({
+  chains: [foundry], // [!code focus]
+  connectors: [injected(), devWallet()], // [!code focus]
+  ssr: true,
+  transports: { [foundry.id]: http("http://127.0.0.1:8545") }, // [!code focus]
+});
+```
+
+The Dev Wallet hides itself when a production config lists no local chain. To keep its code out of the production bundle as well, add the connector only when `process.env.NODE_ENV !== "production"`.
+
+To skip the connect dialog during local development, pass [`devWallet({ autoConnect: true })`](/docs/reference/dev#devWallet), which connects on the first visit. Read the [`autoConnect` conditions](/docs/reference/dev#DevWalletOptions) before you deploy a build that still lists a local chain.
+
+## Wire a contract write and read [#contract]
+
+Keep the address and ABI in one module, so the app and its tests call the same contract:
+
+```ts title="src/contract.ts"
+import { parseAbi } from "viem";
+
+export const nft = {
+  // The first contract that Anvil's first account deploys.
+  address: "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  abi: parseAbi([
+    "function mint()",
+    "function balanceOf(address owner) view returns (uint256)",
+  ]),
+} as const;
+```
+
+[`useWallet`](/docs/reference/react#useWallet) supplies the connected address, and wagmi's hooks send the transaction and wait for its receipt. Because the balance is read at the receipt's block, it updates as soon as the mint confirms:
+
+```tsx title="src/mint-button.tsx"
+import { useWallet } from "@cropskit/react";
+import type { Address } from "viem";
+import { useReadContract, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
+import { nft } from "./contract";
+
+export function MintButton() {
+  const wallet = useWallet();
+  if (wallet.status !== "connected") return null;
+  return <Mint key={wallet.address} owner={wallet.address} />;
+}
+
+function Mint({ owner }: { owner: Address }) {
+  const mint = useWriteContract();
+  const receipt = useWaitForTransactionReceipt({ hash: mint.data });
+  const balance = useReadContract({
+    ...nft,
+    functionName: "balanceOf",
+    args: [owner],
+    blockNumber: receipt.data?.blockNumber, // [!code focus]
+  });
+  const error = mint.error ?? receipt.error ?? balance.error;
+
+  return (
+    <section>
+      <button
+        disabled={mint.isPending || receipt.isLoading}
+        onClick={() => mint.mutate({ ...nft, functionName: "mint" })}
+      >
+        Mint
+      </button>
+      <p>
+        NFTs owned: <output data-testid="nft-balance">{balance.data?.toString()}</output>
+      </p>
+      {error && <p role="alert">{error.message}</p>}
+    </section>
+  );
+}
+```
+
+Render `<MintButton />` next to your [`ConnectButton`](/docs/reference/ui#ConnectButton).
+
+## Verify the full loop in Playwright [#test]
+
+The spec connects through the stable [data attributes](/docs/reference/ui/styles#attributes), reads the generated address from `data-address`, and funds it with [`cropskit dev fund`](/docs/reference/cli#dev-fund). After minting through the UI, it asks the chain for the same balance, so a UI that only looks correct still fails:
+
+```ts title="tests/app.spec.ts"
+import { execFileSync } from "node:child_process";
+import { expect, test } from "@playwright/test";
+import { createPublicClient, getAddress, http, parseEther } from "viem";
+import { foundry } from "viem/chains";
+import { nft } from "../src/contract";
+
+const rpc = "http://127.0.0.1:8545";
+const chain = createPublicClient({ chain: foundry, transport: http(rpc) });
+
+function cropskit(...args: string[]): { ok: boolean } {
+  const output = execFileSync("npx", ["cropskit", ...args, "--json"], { encoding: "utf8" });
+  return JSON.parse(output);
+}
+
+function deploy(): void {
+  const deployer = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"; // Unlocked in Anvil.
+  const script = ["script", "script/Deploy.s.sol", "--rpc-url", rpc, "--broadcast"];
+  execFileSync("forge", [...script, "--unlocked", "--sender", deployer]);
+}
+
+test.beforeEach(() => {
+  expect(cropskit("dev", "reset").ok).toBe(true);
+  deploy(); // The reset removed the contract.
+});
+
+test("mints from the app", async ({ page }) => {
+  const button = page.locator('[data-slot="connect-button"]');
+  const devWallet = page.locator(
+    '[data-slot="connect-modal"] [data-group="dev"] [data-slot="wallet-option"]',
+  );
+  await page.goto("/");
+  await button.click();
+  await devWallet.click();
+  await expect(button).toHaveAttribute("data-state", "connected");
+
+  const address = getAddress((await button.getAttribute("data-address")) ?? "");
+  expect(cropskit("dev", "fund", "--address", address, "--amount", "1").ok).toBe(true);
+
+  await expect(page.getByTestId("nft-balance")).toHaveText("0");
+  await page.getByRole("button", { name: "Mint" }).click();
+  await expect(page.getByTestId("nft-balance")).toHaveText("1");
+  expect(page.context().pages()).toHaveLength(1); // No wallet popup opened.
+
+  const owned = await chain.readContract({ ...nft, functionName: "balanceOf", args: [address] });
+  expect(owned).toBe(1n);
+  expect(await chain.getBalance({ address })).toBeLessThan(parseEther("1")); // Paid for gas.
+});
+```
+
+Every reset starts the chain over, so the contract lands on the same address each time. To reset from TypeScript instead of the CLI, use [`connectLocalNode`](/docs/reference/dev/local-node#connectLocalNode).
+
+Hardhat 3 and forked Hardhat nodes answer a reset with [`E_RESET_UNSUPPORTED`](/docs/reference/cli#failures). Drop the `beforeEach` there and deploy once in Playwright's `globalSetup`, which runs after the node has started. Each Playwright test still gets its own Dev Wallet account, because the key lives in the tab's session storage.
+
+## Run in CI [#ci]
+
+Playwright starts both the chain and the app before the first test, locally and in CI:
+
+```ts title="playwright.config.ts"
+import { defineConfig } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "tests",
+  workers: 1, // Every test resets the one chain they share.
+  use: { baseURL: "http://localhost:5173" },
+  webServer: [
+    { command: "anvil", port: 8545 },
+    {
+      command: "npm run dev",
+      url: "http://localhost:5173",
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
+});
+```
+
+Playwright refuses to start while another node occupies port 8545, which keeps the resets away from a chain you are developing on. Stop that node, then run `npx playwright test`.
+
+On GitHub Actions, install Foundry and Chromium before the same command:
+
+```yaml title=".github/workflows/e2e.yml"
+name: e2e
+on: pull_request
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive # Foundry libraries, such as forge-std.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+```
+
+## Give your coding agent the loop [#agent]
+
+Paste these steps into the `AGENTS.md` of your repo. They work with Playwright, `agent-browser` or any other headless browser:
+
+```text title="AGENTS.md"
+## Verify wallet changes in the running app
+
+With `--json`, every `cropskit` command prints one JSON object. When it has an
+`error`, follow `error.remediation`.
+
+1. Run `npx cropskit doctor --json`. Fix every finding with severity `error`.
+2. Run `npx cropskit dev status --json`. On `E_NODE_UNREACHABLE`, start `anvil`
+   or `npx hardhat node` in the background, then deploy the contracts.
+3. Start the app and open it in a headless browser. Unless
+   `[data-slot="connect-button"]` already has `data-state="connected"`, click it,
+   then click `[data-group="dev"] [data-slot="wallet-option"]`.
+4. Wait for `[data-slot="connect-button"][data-state="connected"]`, and read the
+   account from its `data-address` attribute.
+5. Run `npx cropskit dev fund --address <address> --json`. A new account has no ETH.
+6. Use the feature you changed through the UI. The Dev Wallet approves every
+   request by itself, so wait for the UI to show the confirmed result.
+7. Verify the same result on-chain with `cast call` or viem. For the ETH balance,
+   run `npx cropskit dev status --address <address> --json`.
+8. Run `npx cropskit dev reset --json` when you finish or before you start over.
+   It removes deployed contracts, so deploy them again before the next run.
+```
+
+The [CLI reference](/docs/reference/cli) lists every command, finding and error code.
+
+<Aside title="Skip funding with a deterministic key">
+  Anvil and Hardhat fund the same well-known accounts with 10,000 ETH each. Pass the key of the first one, and the Dev Wallet has ETH from the start while it still signs messages, typed data and [SIWE](/docs/learn/capabilities-and-siwe#siwe) requests:
+
+  ```ts
+  import { devWallet } from "@cropskit/dev";
+
+  export const fundedWallet = devWallet({
+    privateKey: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80",
+  });
+  ```
+
+  Never pass a key that holds real funds, because it ships in the client bundle. Tests that share this account also share its balance and its tokens, so reset the chain between them.
+</Aside>
+
+<Aside title="Impersonate any address on a local fork">
+  To test as an account that already holds tokens on a live network, fork that network and check that the node accepts the address:
+
+  ```sh
+  anvil --fork-url https://ethereum-rpc.publicnode.com
+  npx cropskit dev impersonate --address 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 --json
+  ```
+
+  Then connect the Dev Wallet as that address. The fork keeps chain ID `1`, so the Dev Wallet needs `allowLiveNetworks: true` to use it:
+
+  ```ts
+  import { devWallet } from "@cropskit/dev";
+  import { createConfig, http } from "wagmi";
+  import { mainnet } from "wagmi/chains";
+
+  export const forkConfig = createConfig({
+    chains: [mainnet],
+    connectors: [
+      devWallet({
+        impersonateAddress: "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045", // [!code focus]
+        allowLiveNetworks: true, // [!code focus]
+      }),
+    ],
+    ssr: true,
+    transports: { [mainnet.id]: http("http://127.0.0.1:8545") }, // The fork, not mainnet.
+  });
+  ```
+
+  An impersonated account can send transactions, but it cannot sign messages unless the node owns its key.
+</Aside>

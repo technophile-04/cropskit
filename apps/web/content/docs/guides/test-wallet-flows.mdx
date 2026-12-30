@@ -1,16 +1,18 @@
 ---
-title: Test Wallet Flows End-to-End
-description: Run deterministic Playwright specs and coding-agent workflows against Dev Wallet and Mock Wallets.
+title: Test Wallet Failure Modes
+description: Write deterministic Playwright specs for declined requests, locked Wallets and unsupported chains, and run the Conformance Suite, without a browser extension or a local node.
 ---
 
-Automate wallet flows in Playwright and coding-agent loops without browser extensions: pair [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) for happy-path signing with [failure presets](/docs/learn/testing-and-dev-wallet#failure-presets) for rejection, locked-prompt, and wrong-chain failure modes.
+Reproduce a declined request, a locked Wallet and an unsupported chain in Playwright, with [Mock Wallets](/docs/learn/testing-and-dev-wallet#mock-wallet) and [failure presets](/docs/learn/testing-and-dev-wallet#failure-presets) in place of browser extensions and a local node.
+
+To test full app transactions against Anvil or Hardhat, see [Test Apps with Dev Wallet](/docs/guides/test-apps-with-dev-wallet).
 
 Assumes an app rendering [`ConnectButton`](/docs/reference/ui#ConnectButton).
 
 ## Install testing packages [#install]
 
 ```npm
-npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
+npm install -D @cropskit/testing @playwright/test
 ```
 
 ## Mount test Wallets via query parameter [#config]
@@ -18,12 +20,12 @@ npm install -D @cropskit/dev @cropskit/testing @cropskit/cli @playwright/test
 Select test Wallets via `?wallet=<mode>` during development and test runs, and strip them from production builds:
 
 ```ts title="src/test-wallets.ts"
-import { devWallet } from "@cropskit/dev";
-import { lockedWallet, rejectingWallet, wrongChainWallet } from "@cropskit/testing";
+import { lockedWallet, mockWallet, rejectingWallet, wrongChainWallet } from "@cropskit/testing";
 import type { CreateConnectorFn } from "wagmi";
 
 const wallets: Record<string, () => CreateConnectorFn> = {
-  dev: () => devWallet(),
+  // Authorized from the start, because a reload creates a new Mock Wallet.
+  mock: () => mockWallet({ name: "Test Wallet", isAuthorized: true }),
   locked: () => lockedWallet({ name: "Test Wallet" }),
   rejecting: () => rejectingWallet({ name: "Test Wallet" }),
   "wrong-chain": () => wrongChainWallet({ name: "Test Wallet" }),
@@ -38,16 +40,16 @@ export function testWallets(): CreateConnectorFn[] {
 
 ```ts title="src/wagmi.ts"
 import { createConfig, http, injected } from "wagmi";
-import { foundry } from "wagmi/chains";
+import { mainnet } from "wagmi/chains";
 import { testWallets } from "./test-wallets";
 
 const isTest = process.env.NODE_ENV !== "production";
 
 export const config = createConfig({
-  chains: [foundry],
+  chains: [mainnet],
   connectors: [injected(), ...(isTest ? testWallets() : [])],
   ssr: true,
-  transports: { [foundry.id]: http("http://127.0.0.1:8545") },
+  transports: { [mainnet.id]: http() },
 });
 ```
 
@@ -70,7 +72,7 @@ async function connect(page: Page, wallet: string): Promise<void> {
 }
 
 test("connects, and is still connected after a reload", async ({ page }) => {
-  await connect(page, "dev");
+  await connect(page, "mock");
   await expect(page.locator(button)).toHaveAttribute("data-state", "connected");
   await page.reload();
   await expect(page.locator(button)).toHaveAttribute("data-state", "connected");
@@ -95,30 +97,6 @@ test("notices a wallet on another network", async ({ page }) => {
 ```
 
 </ExamplePreview>
-
-## Run locally against Anvil [#run]
-
-Start a local Anvil chain, boot the dev server, and run Playwright:
-
-```sh
-anvil
-npx vite
-npx playwright test
-```
-
-Fund a freshly generated Dev Wallet account before submitting transactions:
-
-```sh
-npx cropskit dev fund --address 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
-```
-
-## Agent workflow [#agent]
-
-Coding agents can verify wallet integrations end-to-end with zero browser extensions. Expose these three entry points in your repo instructions:
-
-- `npx cropskit doctor --json` reports static configuration diagnostics and remediation steps as structured JSON.
-- `/?wallet=dev` mounts an auto-approving local Dev Wallet.
-- `npx cropskit dev` controls Anvil or Hardhat state; pass `--json` for machine-readable output.
 
 ## Run the Conformance Suite [#conformance]
 

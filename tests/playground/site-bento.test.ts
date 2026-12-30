@@ -19,6 +19,8 @@ test("the local mint example goes from a funded burner wallet to a contract read
     expect.stringContaining("mint()"),
     expect.stringContaining("balanceOf"),
   ]);
+  const guide = section.getByRole("link", { name: "Set up a burner wallet" });
+  expect(await guide.getAttribute("href")).toBe("/docs/guides/test-apps-with-dev-wallet");
   expect(asked).toEqual([]);
 });
 

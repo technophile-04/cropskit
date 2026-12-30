@@ -113,6 +113,12 @@ test("a site that is complete and true passes", () => {
   });
 });
 
+test("a page may show a workflow in YAML", () => {
+  const workflow = '```yaml title=".github/workflows/e2e.yml"\non: pull_request\n```\n';
+  const changes = { [page("guides/greet")]: `${GUIDE}\n${workflow}` };
+  expect(run(site(changes))).toEqual(expect.objectContaining({ status: 0 }));
+});
+
 test("a signature may use a type of viem that the page does not import", () => {
   const changes = {
     "node_modules/viem/package.json": JSON.stringify({ name: "viem", types: "index.d.ts" }),

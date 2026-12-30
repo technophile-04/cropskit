@@ -17,8 +17,7 @@ export function Bento(): ReactNode {
           <Link
             className="whitespace-nowrap font-medium text-fd-foreground"
             to="/docs/$"
-            params={{ _splat: "learn/testing-and-dev-wallet" }}
-            hash="dev-wallet"
+            params={{ _splat: "guides/test-apps-with-dev-wallet" }}
           >
             Set up a burner wallet →
           </Link>

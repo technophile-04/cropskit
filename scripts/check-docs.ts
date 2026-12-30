@@ -36,7 +36,7 @@ const readJson = <T>(path: string, fallback: T): T =>
   existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback;
 
 /** Blocks that are explicitly not TypeScript. */
-const OTHER_LANGUAGES = new Set(["sh", "npm", "json", "text", "css", "html", "diff"]);
+const OTHER_LANGUAGES = new Set(["sh", "npm", "json", "yaml", "text", "css", "html", "diff"]);
 
 const checkLanguages = (pages: readonly Page[]): string[] =>
   pages.flatMap(({ blocks }) =>
