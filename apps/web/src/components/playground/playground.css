@@ -75,18 +75,22 @@
     color: #3b0f7a;
   }
 }
-/* Room for the tallest panel, so that nothing below the stage moves. */
+/* Room for the tallest panel, so that nothing below the stage moves. Also before there is a scene. */
+.pg-stage,
+.pg-scene {
+  min-height: 40rem;
+}
 .pg-scene {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: center;
   gap: 1.25rem;
-  min-height: 40rem;
   padding: 1.5rem 1rem;
 }
 /* The words below a pairing code take more lines. */
 @media (max-width: 639.98px) {
+  .pg-stage,
   .pg-scene {
     min-height: 41.5rem;
   }

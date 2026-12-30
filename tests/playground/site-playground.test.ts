@@ -488,6 +488,129 @@ const looks = Object.values(STYLES).flatMap(({ name }) =>
   SCHEMES.map((scheme) => ({ name, scheme })),
 );
 
+type Trace = { heights: Set<number>; views: string[]; opacities: Set<string>; pressed: string[] };
+declare global {
+  interface Window {
+    stageTrace?: Trace;
+  }
+}
+
+/** Writes down what the stage shows after each change to it, painted or not. */
+function recordStage(): void {
+  const stage = document.querySelector<HTMLElement>(".pg-stage");
+  if (!stage) throw new Error("There is no stage.");
+  const trace: Trace = { heights: new Set(), views: [], opacities: new Set(), pressed: [] };
+  window.stageTrace = trace;
+  const record = (): void => {
+    trace.heights.add(stage.offsetHeight);
+    const buttons = Array.from(
+      stage.querySelectorAll<HTMLElement>('[data-slot="connect-button"], .command-trigger'),
+      ({ dataset }) => dataset["state"],
+    );
+    const panels = Array.from(
+      stage.querySelectorAll<HTMLElement>(
+        '[data-slot="connect-panel"], [data-slot="account-panel"], .command-palette',
+      ),
+      ({ dataset }) => dataset["view"],
+    );
+    const view = `${buttons.join("+") || "no button"}, ${panels.join("+") || "no panel"}`;
+    if (trace.views.at(-1) !== view) trace.views.push(view);
+    const label = stage.querySelector('[data-slot="label"]');
+    if (label) trace.opacities.add(getComputedStyle(label).opacity);
+  };
+  record();
+  new MutationObserver(record).observe(stage, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  const states = document.querySelector(".pg-states");
+  if (!states) throw new Error("There are no states.");
+  new MutationObserver(() => {
+    const names = Array.from(
+      states.querySelectorAll('[aria-pressed="true"]'),
+      ({ textContent }) => textContent,
+    );
+    trace.pressed.push(names.join("+"));
+  }).observe(states, { subtree: true, attributeFilter: ["aria-pressed"] });
+}
+
+describe.concurrent("the way from one state to the next", () => {
+  test.for(["Default", "Command"])(
+    "goes straight there, in the %s style",
+    async (name, { expect, onTestFinished }) => {
+      const { page, asked } = await visit("/", { onFinished: onTestFinished });
+      await style(page, name);
+      await page.evaluate(recordStage);
+      const seen: [string, string[]][] = [];
+      for (const state of [
+        "Connect",
+        "Account",
+        "Locked",
+        "Declined",
+        "Wrong network",
+        "Connect",
+        "Account",
+        "QR",
+        "Account",
+        "Wrong network",
+        "QR",
+        "Declined",
+        "Account",
+      ] as const) {
+        // All but the last one, which is where this step starts.
+        await page.evaluate(() =>
+          window.stageTrace?.views.splice(0, window.stageTrace.views.length - 1),
+        );
+        await pill(page, state).click();
+        await page.locator(`.pg-stage ${STATES[state]}`).first().waitFor();
+        seen.push([state, await page.evaluate(() => window.stageTrace?.views ?? [])]);
+      }
+
+      // Nothing below the stage moves.
+      expect(await page.evaluate(() => window.stageTrace?.heights.size)).toBe(1);
+      expect(await page.evaluate(() => window.stageTrace?.pressed)).toEqual(
+        seen.map(([state]) => state),
+      );
+      const picker = "disconnected, picker";
+      const account = "connected, account";
+      const wrong = "unsupported-chain, account";
+      const declined = ["disconnected, pending", "disconnected, error"];
+      // Each step starts from the state before it, and has nothing in between.
+      expect(seen).toEqual([
+        ["Connect", ["disconnected, no panel", picker]],
+        ["Account", [picker, account]],
+        ["Locked", [account, "disconnected, pending"]],
+        ["Declined", declined],
+        ["Wrong network", ["disconnected, error", wrong]],
+        ["Connect", [wrong, picker]],
+        ["Account", [picker, account]],
+        ["QR", [account, "disconnected, qr"]],
+        ["Account", ["disconnected, qr", account]],
+        ["Wrong network", [account, wrong]],
+        ["QR", [wrong, "disconnected, qr"]],
+        ["Declined", ["disconnected, qr", ...declined]],
+        ["Account", ["disconnected, error", account]],
+      ]);
+      expect(asked).toEqual([]);
+    },
+  );
+});
+
+describe.concurrent("another app on the stage", () => {
+  test("does not make a button blink that says the same", async ({ expect, onTestFinished }) => {
+    const { page } = await open("Locked", onTestFinished);
+    await page.locator(`.pg-stage ${STATES.Locked}`).waitFor();
+    const label = page.locator('[data-slot="connect-button"] [data-slot="label"]');
+    await expect.poll(() => label.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
+    await page.evaluate(recordStage);
+    await pill(page, "Declined").click();
+    await page.locator(`.pg-stage ${STATES.Declined}`).waitFor();
+    expect(await page.evaluate(() => [...(window.stageTrace?.opacities ?? [])])).toEqual(["1"]);
+  });
+});
+
 describe.concurrent("every state on the stage", () => {
   test.for(looks)(
     "is accessible and fits a small phone in $name, $scheme",

@@ -5,8 +5,8 @@ import { Choice } from "@/components/choice";
 import { ACCENTS, CORNERS, type Scheme, SCHEMES } from "@/lib/sandbox/themes";
 import { usePageScheme } from "@/lib/sandbox/use-page-scheme";
 import { useStage } from "@/lib/sandbox/use-slot";
-import type { StageRequest } from "./live-stage";
-import { stateOn, type Surface, surfaceOn } from "./on-stage";
+import type { Staging } from "./live-stage";
+import { type StageRequest, stateOn, type Surface, surfaceOn } from "./on-stage";
 import type { Source } from "./setups";
 import { isEdgeCase, type StateId } from "./state-ids";
 import { States } from "./states";
@@ -43,7 +43,9 @@ export function Playground(): ReactNode {
     setSource(source);
     setFound([...found, open]);
   }
-  const current = useStage(stage, (element) => request && stateOn(element, request.id));
+  /** What was ready last. The stage goes on with it until there is something else to show. */
+  const [staged, setStaged] = useState<Staging>();
+  const current = useStage(stage, (element) => request && stateOn(element, request));
 
   const show = (id: StateId): void => {
     setSource(source);
@@ -111,14 +113,15 @@ export function Playground(): ReactNode {
             <ClientOnly>
               <Suspense>
                 <LiveStage
-                  key={app}
                   app={app}
+                  request={request}
+                  staged={staged}
+                  onReady={setStaged}
                   isHeadless={look.style === "command"}
                   stage={stage}
                   portal={portal}
                   found={found}
                   open={open}
-                  request={request}
                   onClose={close}
                 />
               </Suspense>

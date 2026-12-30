@@ -1,40 +1,41 @@
 import { useConnectDialog, useDisconnectWallet, useWallet } from "@cropskit/react";
 import { AccountPanel, ConnectPanel, NetworkSwitcher } from "@cropskit/ui";
-import { type ReactNode, type RefObject, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { mainnet } from "wagmi/chains";
 import { useSlot } from "@/lib/sandbox/use-slot";
-import { MODAL } from "./on-stage";
-import type { StateId } from "./state-ids";
+import { MODAL, type StageRequest } from "./on-stage";
 import { CommandPalette } from "./styles/command";
 
 type PreviewProps = {
   /** The state that the visitor asked for. */
-  id: StateId;
+  request: StageRequest;
+  /** It gets ready out of sight, or behind the last state. */
+  isShown: boolean;
+  /** Whether it got to that state. From then on, it follows wherever the visitor takes it. */
+  isReady: boolean;
   isHeadless: boolean;
   stage: RefObject<HTMLElement | null>;
   delayedMs: number | undefined;
   /** The user of the sandbox approved this page before, so that connecting takes no time. */
   approve: (() => void) | undefined;
+  onReady: () => void;
   onClose: () => void;
 };
 
 /**
  * One state of the kit, right on the stage. Only for an app of the sandbox, whose wallets do as they
- * are told. Give it another `key` for each time that it is asked for.
+ * are told.
  */
 export function Preview(props: PreviewProps): ReactNode {
-  const { id, isHeadless, onClose } = props;
-  const { showsAccount, isAside, dialog } = useStaged(props);
-  if (isAside) return null;
-  if (isHeadless)
-    return showsAccount || dialog.isOpen ? (
-      <CommandPalette dialog={dialog} onClose={onClose} />
-    ) : null;
+  const { request, isShown, isHeadless, onClose } = props;
+  const { panel, dialog } = useStaged(props);
+  if (!panel || !isShown) return null;
+  if (isHeadless) return <CommandPalette dialog={dialog} onClose={onClose} />;
   return (
     <>
-      {id === "wrong-network" && <NetworkSwitcher chainId={mainnet.id} />}
-      {showsAccount ? (
+      {request.id === "wrong-network" && <NetworkSwitcher chainId={mainnet.id} />}
+      {panel === "account" ? (
         <AccountPanel showBalance resolveEns onClose={onClose} />
       ) : (
         <ConnectPanel dialog={dialog} onClose={onClose} />
@@ -43,60 +44,59 @@ export function Preview(props: PreviewProps): ReactNode {
   );
 }
 
-/** Brings the app to a state, and then follows wherever the visitor takes it. */
-function useStaged({ id, stage, delayedMs, approve }: PreviewProps) {
+/** Brings the app to a state, and says so. */
+function useStaged(props: PreviewProps) {
+  const { request, isShown, isReady, stage, delayedMs, approve, onReady } = props;
+  const { id } = request;
   const wallet = useWallet();
   const dialog = useConnectDialog({ delayedMs });
   const connectors = useConnectors();
-  const { mutateAsync: connect } = useConnect();
+  const { mutate: connect } = useConnect();
   const disconnect = useDisconnectWallet();
-  const [hasArrived, setHasArrived] = useState(false);
-  // A wallet takes one request at a time, and a phone shows one code.
-  const isAside = useSlot(stage, MODAL) !== null;
+  // A wallet takes one request at a time, and a phone shows one code. The dialog may also be that of
+  // the last app, on its way out.
+  const isAside = useSlot(stage, MODAL) !== null && isShown;
 
+  const isLoading = wallet.status === "loading";
   const isConnected = "address" in wallet;
   const needsAccount = id === "account" || id === "wrong-network";
 
-  const arrive = useEffectEvent(async (visit: AbortSignal) => {
+  const moveWallet = useEffectEvent(() => {
     const [first] = connectors;
-    if (needsAccount && !isConnected && first) {
-      approve?.();
-      await connect({ connector: first });
-    } else if (!needsAccount) {
-      if (isConnected) await disconnect();
-      // The visitor was faster, and nobody would call off what starts now.
-      if (visit.aborted) return;
-      const wanted = id === "qr" ? connectors.find(({ type }) => type === "pairing") : first;
-      if (id === "connect" || !wanted) dialog.browse();
-      else dialog.choose(wanted);
-    }
-    setHasArrived(true);
+    if (!needsAccount && isConnected) void disconnect();
+    if (!needsAccount || isConnected || !first) return;
+    approve?.();
+    connect({ connector: first });
   });
-  const leave = useEffectEvent(() => dialog.setOpen(false));
-  const isLoading = wallet.status === "loading";
   useEffect(() => {
-    if (isLoading) return undefined;
-    const visit = new AbortController();
-    void arrive(visit.signal);
-    return () => {
-      visit.abort();
-      leave();
-    };
-  }, [isLoading]);
+    if (!isLoading) moveWallet();
+  }, [isLoading, request]);
+
+  const openDialog = useEffectEvent(() => {
+    const [first] = connectors;
+    const wanted = id === "qr" ? connectors.find(({ type }) => type === "pairing") : first;
+    if (isReady || id === "connect" || !wanted) dialog.browse();
+    else dialog.choose(wanted);
+  });
+  const closeDialog = useEffectEvent(() => dialog.setOpen(false));
+  // Before the browser paints, and before there is a panel, which would open it on the picker.
+  const needsDialog = wallet.status === "disconnected" && !isAside && (isReady || !needsAccount);
+  useLayoutEffect(() => {
+    if (needsDialog) openDialog();
+  }, [needsDialog, request]);
+  useLayoutEffect(() => closeDialog, [request]);
   useEffect(() => {
-    if (isAside) leave();
+    if (isAside) closeDialog();
   }, [isAside]);
 
-  // The panel of the kit does this by itself.
-  const reopen = useEffectEvent(() => {
-    if (!dialog.isOpen) dialog.browse();
-  });
-  const isOver = hasArrived && !isAside && wallet.status === "disconnected";
+  const isThere = needsAccount ? isConnected : !isConnected && dialog.isOpen;
+  const show = useEffectEvent(onReady);
   useEffect(() => {
-    if (isOver) reopen();
-  }, [isOver]);
+    if (isThere && !isReady) show();
+  }, [isThere, isReady, request]);
 
+  const isOpening = needsDialog && !dialog.isOpen;
   // The dialog first says that it worked.
-  const showsAccount = hasArrived ? isConnected && !dialog.isOpen : needsAccount;
-  return { showsAccount, isAside, dialog };
+  const panel = isConnected && !dialog.isOpen ? "account" : "connect";
+  return { panel: isAside || isOpening ? undefined : panel, dialog };
 }

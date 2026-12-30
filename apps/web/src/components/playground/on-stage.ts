@@ -1,5 +1,8 @@
 import { isEdgeCase, type StateId } from "./state-ids";
 
+/** A state for the stage. The visitor may ask for the same one again. */
+export type StageRequest = { id: StateId; count: number };
+
 /** What opens over the page, from the button. */
 export type Surface = "modal" | "popover";
 
@@ -20,8 +23,11 @@ export function surfaceOn(stage: HTMLElement): Surface | undefined {
  * The state that is on the stage. That is the one that the visitor asked for until it is there, and
  * then wherever they go from it.
  */
-export function stateOn(stage: HTMLElement, asked: StateId): StateId {
+export function stateOn(stage: HTMLElement, { id: asked, count }: StageRequest): StateId {
   if (isEdgeCase(asked)) return asked;
+  // By the page and not by the state of React, which is a step ahead of it while it renders.
+  const isThere = stage.querySelector(`.pg-scene[data-request="${count}"]`) !== null;
+  if (!isThere) return asked;
   // The panel makes way for the dialog of the button.
   if (stage.querySelector(MODAL)) return "connect";
   const view = stage.querySelector<HTMLElement>(PANEL)?.dataset["view"];
