@@ -1,6 +1,6 @@
 import "@/components/home/home.css";
 import { createFileRoute } from "@tanstack/react-router";
-import { Ecosystem, Standards } from "@/components/home/ecosystem";
+import { Ecosystem, Features } from "@/components/home/features";
 import { Hero } from "@/components/home/hero";
 import { Install } from "@/components/home/install";
 import { Pillars } from "@/components/home/pillars";
@@ -33,7 +33,7 @@ function Home() {
       <Playground />
       <WholeLoop />
       <Pillars />
-      <Standards />
+      <Features />
       <Ecosystem />
       <Install />
     </Site>

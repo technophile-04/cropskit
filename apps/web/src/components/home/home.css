@@ -1,4 +1,4 @@
-.home-links {
+.loop-links {
   display: flex;
   flex-wrap: wrap;
   column-gap: 1.5rem;
@@ -17,178 +17,105 @@
   }
 }
 
-/* The rules are the gaps, so that they fit any number of columns. */
-.ruled {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--color-fd-border);
-
-  & > li {
-    background: var(--color-fd-background);
-  }
-}
-@media (min-width: 640px) {
-  .ruled {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1024px) {
-  .ruled {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-}
-
-.loop {
-  --loop-green: #006d50;
-  --loop-tint: color-mix(in srgb, var(--color-fd-primary) 7%, var(--color-fd-background));
-}
-.dark .loop {
-  --loop-green: #52e6bb;
-}
-
-.loop-controls {
-  display: flex;
-  border-block: 1px solid var(--color-fd-border);
-
-  & ol {
-    display: grid;
-    flex: 1;
-    grid-template-columns: repeat(4, auto);
-  }
-  & button {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.625rem;
-    width: 100%;
-    min-height: 3.25rem;
-    color: var(--color-fd-muted-foreground);
-    font-size: 0.875rem;
-    font-weight: 500;
-    cursor: pointer;
-  }
-  & button > span {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-  }
-  & button:hover,
-  & [aria-current] {
-    color: var(--color-fd-foreground);
-  }
-  & [aria-current] {
-    background: var(--loop-tint);
-  }
-  & [aria-current] > span {
-    color: var(--color-fd-primary);
-  }
-  & button:focus-visible {
-    outline-offset: -2px;
-  }
-  & li + li,
-  & .loop-toggle {
-    border-inline-start: 1px solid var(--color-fd-border);
-  }
-  & .loop-toggle {
-    flex: none;
-    width: 3.25rem;
-  }
-}
-.loop-progress {
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: var(--color-fd-primary);
-  transform-origin: left;
-  animation: loop-progress linear both;
-}
-@keyframes loop-progress {
-  from {
-    transform: scaleX(0);
-  }
-}
-
 .loop-stage {
   display: grid;
+  border-block-start: 1px solid var(--color-fd-border);
 }
 .loop-pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
-
-  & h3 {
-    display: flex;
-    justify-content: space-between;
-    padding: 1.25rem 1rem 0;
-    font-weight: 600;
-  }
-  & h3 > span,
-  & h4 > span {
-    color: var(--color-fd-muted-foreground);
-    font: 400 0.75rem/1.5rem var(--font-mono);
-  }
 }
-
-/* One step at a time on a small screen, in the room of the tallest, so that the app stays in view. */
-.loop-trace {
-  display: grid;
-  padding: 1rem;
-
-  & > li {
-    grid-area: 1 / 1;
-  }
-  & > li:not([data-status="now"]) {
-    visibility: hidden;
-  }
-  & h4 {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    column-gap: 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    line-height: 1.5rem;
-  }
-}
-.loop-lines {
-  display: grid;
-  margin-block-start: 0.375rem;
-
-  & code {
-    padding-inline-start: 2ch;
-    font: 400 0.75rem/1.375rem var(--font-mono);
-    overflow-wrap: anywhere;
-    text-indent: -2ch;
-    white-space: pre-wrap;
-  }
-  & code::before {
-    color: var(--color-fd-primary);
-    content: "  ";
-  }
-  & [data-kind="shell"]::before {
-    content: "$ ";
-  }
-  & [data-kind="code"]::before {
-    content: "> ";
-  }
-  & [data-kind="output"] {
-    color: var(--color-fd-muted-foreground);
-  }
-}
-
 .loop-app {
   border-block-start: 1px solid var(--color-fd-border);
 }
+.loop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  padding-inline-start: 1rem;
+
+  & h3 {
+    font-weight: 600;
+  }
+  & button {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--color-fd-muted-foreground);
+    cursor: pointer;
+  }
+  & button:hover {
+    color: var(--color-fd-foreground);
+  }
+}
+
+.loop-steps {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: 1fr;
+
+  & > li {
+    display: grid;
+    border-block-start: 1px solid var(--color-fd-border);
+  }
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.125rem 1rem;
+    text-align: start;
+    cursor: pointer;
+  }
+  & strong {
+    display: block;
+    color: var(--color-fd-muted-foreground);
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  & button:hover strong,
+  & [aria-current] strong {
+    color: var(--color-fd-foreground);
+  }
+  & [aria-current] {
+    background: color-mix(in srgb, var(--color-fd-primary) 7%, var(--color-fd-background));
+    box-shadow: inset 3px 0 var(--color-fd-primary);
+  }
+}
+.loop-head button:focus-visible,
+.loop-steps button:focus-visible {
+  outline-offset: -2px;
+}
+.loop-number {
+  color: var(--color-fd-muted-foreground);
+  font: 400 0.875rem/1 var(--font-mono);
+
+  [aria-current] > & {
+    color: var(--color-fd-primary);
+  }
+}
+.loop-summary {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9375rem;
+
+  & code {
+    font: 400 0.8125rem/1.5rem var(--font-mono);
+  }
+}
+
 .loop-canvas {
   display: grid;
   flex: 1;
   place-items: center;
-  margin-block-start: 1.25rem;
   padding: 1.5rem 1rem;
   background: radial-gradient(var(--color-fd-border) 0.8px, transparent 1px) center / 16px 16px;
 }
-.vault {
+.loop-vault {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
@@ -198,7 +125,7 @@
   border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
   background: var(--color-fd-card);
 }
-.vault-head {
+.loop-vault-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -209,7 +136,7 @@
     letter-spacing: -0.02em;
   }
 }
-.vault-account {
+.loop-vault-account {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -224,13 +151,12 @@
     height: 1.25rem;
     border-radius: 50%;
   }
-  &[data-disconnected] {
-    border-color: transparent;
-    background: var(--color-fd-primary);
-    color: var(--color-fd-primary-foreground);
+  [data-step="impersonate"] & {
+    border-color: var(--color-fd-primary);
+    box-shadow: 0 0 0 1px var(--color-fd-primary);
   }
 }
-.vault-figures {
+.loop-vault-figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
@@ -247,39 +173,33 @@
     line-height: 2.25rem;
     white-space: nowrap;
   }
-}
-.vault-now {
-  display: inline-block;
-  color: var(--color-fd-foreground);
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-
+  & strong {
+    color: var(--color-fd-foreground);
+    font-size: 1.375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
   & small {
     font-size: 0.875rem;
     font-weight: 500;
     letter-spacing: 0;
   }
 }
-.vault-cells {
+.loop-vault-cells {
   display: grid;
   grid-template-columns: repeat(20, 1fr);
   gap: 3px;
 
   & i {
     height: 1.25rem;
-    border: 1px solid var(--color-fd-border);
-  }
-  &[data-connected="true"] i {
-    border-color: transparent;
     background: color-mix(in srgb, currentColor 28%, transparent);
   }
-  &[data-connected="true"] i[data-deposited="true"] {
+  & [data-deposited="true"] {
     background: var(--color-fd-primary);
     transform: translateY(-4px);
   }
 }
-.vault-action {
+.loop-vault-action {
   display: grid;
   place-items: center;
   min-height: 2.75rem;
@@ -288,95 +208,45 @@
   font-size: 0.9375rem;
   font-weight: 500;
 
-  &[data-ready="true"] {
-    background: var(--color-fd-foreground);
-    color: var(--color-fd-background);
+  [data-step="transact"] & {
+    background: var(--color-fd-primary);
+    color: var(--color-fd-primary-foreground);
   }
 }
-.vault-receipt {
-  font-size: 0.8125rem;
+.loop-vault-status {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+  text-align: center;
 
-  & > div {
-    display: flex;
-    justify-content: space-between;
-    padding-block: 0.5rem;
-    border-block-start: 1px solid var(--color-fd-border);
-  }
-  & > div:last-child {
-    padding-block-end: 0;
-  }
-  & dt {
-    color: var(--color-fd-muted-foreground);
-  }
-  & [data-confirmed="true"] {
-    color: var(--loop-green);
+  [data-step="verify"] & {
+    color: #006d50;
     font-weight: 500;
+  }
+  .dark [data-step="verify"] & {
+    color: #52e6bb;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .loop-controls button {
-    transition: color 140ms;
-  }
-  .vault-now,
-  .loop-trace [data-status="now"] .loop-lines {
-    animation: loop-enter 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .vault-cells i {
+  .loop-vault-cells i {
     transition:
       background-color 300ms,
       transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .vault-cells i:nth-last-child(2) {
-    transition-delay: 70ms;
-  }
-  .vault-cells i:last-child {
-    transition-delay: 140ms;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .loop-progress {
-    display: none;
-  }
-}
-@keyframes loop-enter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@media (max-width: 479.98px) {
-  .loop-controls button {
-    font-size: 0.8125rem;
-  }
-  .loop-controls button > span {
-    display: none;
-  }
-  .loop-controls .loop-toggle {
-    width: 2.75rem;
-  }
 }
 @media (min-width: 640px) {
-  /* Quarters of the whole row, so that the middle rule meets the one between the panes. */
-  .loop-controls ol {
-    grid-template-columns: repeat(3, calc((100% + 3.25rem) / 4)) 1fr;
+  .loop-head {
+    padding-inline-start: 2rem;
   }
-  .loop-pane h3 {
+  .loop-steps button {
     padding-inline: 2rem;
   }
-  .loop-trace {
-    padding: 1.25rem 2rem;
-  }
-  .loop-lines code {
-    font-size: 0.8125rem;
-    line-height: 1.5rem;
-  }
   .loop-canvas {
-    padding: 2.5rem 2rem;
+    padding: 2rem;
   }
-  .vault {
+  .loop-vault {
     padding: 1.75rem;
   }
-  .vault-now {
+  .loop-vault-figures strong {
     font-size: 1.75rem;
   }
 }
@@ -388,28 +258,8 @@
     border-block-start: 0;
     border-inline-start: 1px solid var(--color-fd-border);
   }
-  /* The whole run, which fills up from the top. */
-  .loop-trace {
-    gap: 1.5rem;
-    padding-block: 1.25rem 2rem;
-
-    & > li {
-      grid-area: auto;
-      padding-inline-start: 1rem;
-      border-inline-start: 2px solid var(--color-fd-border);
-    }
-    & > li:not([data-status="now"]) {
-      visibility: visible;
-    }
-    & > li[data-status="now"] {
-      border-color: var(--color-fd-primary);
-    }
-    & > li[data-status="next"] {
-      color: var(--color-fd-muted-foreground);
-    }
-    & > li[data-status="next"] .loop-lines {
-      visibility: hidden;
-    }
+  .loop-steps strong {
+    font-size: 1.375rem;
   }
 }
 
@@ -464,7 +314,7 @@
   margin-inline: -1rem;
   border-block-end: 1px solid var(--color-fd-border);
 }
-.themes {
+.pillar-themes {
   display: grid;
   grid-template: repeat(3, 1fr) / minmax(0, 1fr);
 
@@ -484,9 +334,28 @@
     font: 400 0.8125rem/1.5rem var(--font-mono);
   }
 }
-.themes-button {
-  display: inline-grid;
-  place-items: center;
+.pillar-themes > [data-look="violet"] {
+  --primary: #5549e9;
+  --radius: 0.5rem;
+}
+.pillar-themes > [data-look="jade"] {
+  --primary: #096450;
+  --radius: 2rem;
+}
+.pillar-themes > [data-look="rust"] {
+  --primary: #c2410c;
+  --radius: 0rem;
+}
+/* What `@cropskit/ui` does to its button when the radius is 0. */
+.pillar-themes > [data-look="rust"] > .pillar-themes-button {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+}
+.pillar-themes-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--primary);
   min-height: 2.75rem;
   padding-inline: 1.25rem;
   color: #fff;
@@ -494,7 +363,7 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.store {
+.pillar-store {
   display: grid;
   grid-template-columns: auto minmax(0.75rem, 1fr) auto minmax(0.75rem, 1fr) auto;
   align-items: center;
@@ -523,7 +392,7 @@
     font: 400 0.75rem/1.25rem var(--font-mono);
   }
 }
-.store-side {
+.pillar-store-side {
   display: grid;
   grid-auto-rows: 1fr;
   height: 100%;
@@ -535,19 +404,19 @@
   }
 }
 @media (max-width: 479.98px) {
-  .store {
+  .pillar-store {
     font-size: 0.8125rem;
 
     & > strong {
       padding-inline: 0.625rem;
     }
   }
-  .store-side > span {
+  .pillar-store-side > span {
     padding-inline: 0.5rem;
   }
 }
 @media (max-width: 359.98px) {
-  .vault-figures {
+  .loop-vault-figures {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
 
@@ -557,22 +426,21 @@
       justify-content: space-between;
     }
   }
-  .themes > li {
-    gap: 0.5rem;
+  .pillar-themes {
+    height: auto;
 
-    & > code {
-      font-size: 0.75rem;
+    & > li {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding-block: 1.25rem;
     }
-  }
-  .themes-button {
-    padding-inline: 0.75rem;
-    font-size: 0.875rem;
   }
 }
 @media (min-width: 640px) {
   .pillars > article,
-  .themes > li,
-  .store {
+  .pillar-themes > li,
+  .pillar-store {
     padding-inline: 2rem;
   }
   .pillar-figure {
@@ -590,5 +458,36 @@
       border-block-start: 0;
       border-inline-start: 1px solid var(--color-fd-border);
     }
+  }
+}
+
+.adapters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The rules are the gaps, so that they fit any number of columns. */
+  gap: 1px;
+  background: var(--color-fd-border);
+
+  & > li {
+    background: var(--color-fd-background);
+  }
+}
+@media (min-width: 640px) {
+  .adapters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .adapters {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.features li a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--color-fd-primary);
+  &:hover {
+    color: var(--color-fd-primary);
   }
 }

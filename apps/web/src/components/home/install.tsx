@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { CopyCommand } from "@/components/brand/copy-command";
+import { addUiCommand } from "@/lib/shared";
 
 const COMMANDS = {
   pnpm: "pnpm add @cropskit/react @cropskit/ui",
-  shadcn: "npx @cropskit/cli add ui",
+  shadcn: addUiCommand,
   npm: "npm install @cropskit/react @cropskit/ui",
 } as const;
 type Tool = keyof typeof COMMANDS;

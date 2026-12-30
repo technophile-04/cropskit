@@ -13,6 +13,7 @@ const GLYPHS = {
   play: "M7 4v16l13-8z",
   signature: "M3 20h18M4 15c4 0 7-11 9-11s-2 11 0 11 2-4 4-4 1 4 4 4",
   standards: "M12 3 4 7v5c0 5 3 8 8 9 5-1 8-4 8-9V7zM9 12l2 2 4-4",
+  wallet: "M17 7V3H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5m14 9v.01",
   delegation: "M11 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM2 20v-2a5 5 0 0 1 10 0v2m1-10h9m-4-4 4 4-4 4",
 } as const;
 
