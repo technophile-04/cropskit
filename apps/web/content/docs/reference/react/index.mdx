@@ -35,6 +35,20 @@ export function Address() {
 
 Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
 
+### `WalletState` [#WalletState]
+
+```ts signature
+type WalletState =
+  | { status: "loading" }
+  | { status: "disconnected" }
+  | { status: "connected"; address: Address; connector: Connector; chain: Chain }
+  | { status: "unsupported-chain"; address: Address; connector: Connector; chainId: number };
+```
+
+Return type of `useWallet`, re-exported from `@cropskit/core`, whose [`WalletState` entry](/docs/reference/core#WalletState) describes each status.
+
+Concept: [Wallet State](/docs/learn/connection-flow#wallet-state).
+
 ### `useDisconnectWallet` [#useDisconnectWallet]
 
 ```ts signature
@@ -316,6 +330,32 @@ A component that takes the controller can drive it with plain buttons, next to [
 
 </ExamplePreview>
 
+`isOpen` also turns `false` while an `external`-presenting Wallet shows its own window. A native `<dialog>` that follows `isOpen` then closes and fires `onClose`, where an unconditional `setOpen(false)` would cancel the connection attempt that is still waiting for that window. Guard the handler:
+
+```tsx
+import { useConnectDialog } from "@cropskit/react";
+import { useEffect, useRef } from "react";
+
+export function NativeDialog() {
+  const dialog = useConnectDialog();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (dialog.isOpen) ref.current?.showModal();
+    else ref.current?.close();
+  }, [dialog.isOpen]);
+  return (
+    <dialog
+      ref={ref}
+      onClose={() => {
+        if (dialog.isOpen) dialog.setOpen(false); // [!code focus]
+      }}
+    >
+      {dialog.view.name}
+    </dialog>
+  );
+}
+```
+
 The `qr` view holds the pairing `uri`, which these controls do not draw. Add an image of it as in [QR code rendering](/docs/learn/pairing-and-mobile#qr), or a real phone has nothing to scan.
 
 Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
@@ -330,7 +370,7 @@ type ConnectDialogOptions = ConnectFlowOptions & {
 
 Options for `useConnectDialog`, extending `ConnectFlowOptions`.
 
-- `mobileWallets`: Mobile wallet entries surfaced as direct deep links on mobile viewports. Requires a connector backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
+- `mobileWallets`: Mobile wallet entries surfaced as direct deep links on phones, and on computers for entries with a `desktopLink`. Requires a connector backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
 Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
 
@@ -353,7 +393,7 @@ type ConnectDialog = {
 Controller object returned by `useConnectDialog`.
 
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
-- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt. Opening prepares the mobile links, which contacts the pairing relay on a phone.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle`, and calling `setOpen(true)` again from the picker prepares them.
 - `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `setOpen(true)`.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
 - `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.

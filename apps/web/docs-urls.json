@@ -193,7 +193,8 @@
     "restoreSession",
     "session",
     "transition",
-    "wallet-state"
+    "wallet-state",
+    "yarn"
   ],
   "/docs/reference/core/capabilities": [
     "AccountDelegation",
@@ -218,7 +219,9 @@
     "ResolvedWalletMeta",
     "VERSION",
     "WalletMeta",
+    "chain-access",
     "errors",
+    "getAppTransport",
     "getWalletMeta",
     "list",
     "normalizeError",
@@ -355,6 +358,7 @@
     "NetworkSwitchState",
     "WalletGroup",
     "WalletOption",
+    "WalletState",
     "connection-attempt",
     "dialog",
     "list",

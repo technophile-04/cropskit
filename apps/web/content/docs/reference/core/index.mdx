@@ -10,6 +10,12 @@ Framework-agnostic primitives operating directly on a wagmi `Config`. In React a
 npm install @cropskit/core @wagmi/core viem
 ```
 
+## Yarn peer warning [#yarn]
+
+In an app that installs only `wagmi`, Yarn reports `YN0002` (`doesn't provide @wagmi/core, requested by @cropskit/core`), because it does not count `@wagmi/core`, a dependency of `wagmi`, as provided by the app.
+
+With `nodeLinker: node-modules`, the warning is harmless. Plug'n'Play enforces it and fails on import, so add `@wagmi/core` at the version that `yarn why @wagmi/core` prints, which keeps a single copy in the app.
+
 Re-exports all symbols from [`@cropskit/core/config`](/docs/reference/core/config). Import from `@cropskit/core/config` directly inside server-executed files.
 
 ## Wallet State [#wallet-state]

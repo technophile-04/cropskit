@@ -1,5 +1,6 @@
 "use client";
 
+export type { WalletState } from "@cropskit/core";
 export * from "./config.ts";
 export type { MobileLink, MobileWallet } from "./mobile-links.ts";
 export {
