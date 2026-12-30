@@ -1,6 +1,6 @@
 {
   "name": "@cropskit/dev",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Dev Wallet for local Hardhat and Anvil chains.",
   "keywords": [
     "anvil",

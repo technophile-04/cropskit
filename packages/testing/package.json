@@ -1,6 +1,6 @@
 {
   "name": "@cropskit/testing",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Mock Wallets, failure presets, and the adapter Conformance Suite for testing wagmi apps.",
   "keywords": [
     "conformance",

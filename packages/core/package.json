@@ -1,6 +1,6 @@
 {
   "name": "@cropskit/core",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Headless, zero-dependency wallet-connection core for wagmi and viem.",
   "keywords": [
     "connect-wallet",
