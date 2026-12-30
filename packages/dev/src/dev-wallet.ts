@@ -24,9 +24,11 @@ import { type Account, createProvider, impersonate } from "./provider.ts";
 export type DevWalletOptions = {
   /** Shown in the picker. Defaults to "Dev Wallet". */
   name?: string;
+  /** Shown in the picker: a URL or a data URI. */
+  icon?: string;
   /**
-   * Connects by itself when the page restores the session, on a local chain only. It leaves users alone
-   * who disconnected it or used another wallet. Off by default.
+   * Connects by itself when the page finds no session to restore, on a local chain only. It leaves users
+   * alone who disconnected it or used another wallet. Off by default.
    */
   autoConnect?: boolean;
   /**
@@ -110,13 +112,14 @@ const refusal = (): Error =>
  * In an app without local chains it stays out of the picker, so it can be left in for production.
  */
 export function devWallet(options: DevWalletOptions = {}): CreateConnectorFn {
-  const { name = "Dev Wallet", allowLiveNetworks, autoConnect = false } = options;
+  const { name = "Dev Wallet", icon, allowLiveNetworks, autoConnect = false } = options;
   return (config) => {
     const chains = config.chains.filter((chain) => allowLiveNetworks || isLocal(chain));
     const warning = warningFor(chains);
     const connector: ReturnType<CreateConnectorFn> & Marks = sessionConnector({
       id: ID,
       name: warning ? `${name} (live networks)` : name,
+      ...(icon !== undefined && { icon }),
       meta: { group: "dev", presents: "inline", listed: chains.length > 0 },
       session: createSession(config, chains, options),
     })(config);
@@ -196,11 +199,10 @@ function createSession(
     return provider;
   }
 
-  /** Whether to connect without being asked, given what `CONNECTED` said. */
-  async function isWelcome(last: ReturnType<typeof lastSeen>): Promise<boolean> {
+  /** Whether to connect without being asked, given what `CONNECTED` said and the last-used wallet. */
+  function isWelcome(last: ReturnType<typeof lastSeen>, recent: unknown): boolean {
     // Without storage, nothing would remember that the user disconnected.
     if (!options.autoConnect || !storage || last === DISCONNECTED) return false;
-    const recent = await storage.getItem("recentConnectorId");
     // The key can be gone with its tab, while the user never disconnected.
     return recent === ID ? last !== undefined : recent === null || recent === undefined;
   }
@@ -212,15 +214,17 @@ function createSession(
   }
 
   const local = chains.find(isLocal);
-  // A wallet that connects by itself does so on a local chain, wherever the user left it.
-  const restorable = options.autoConnect ? chains.filter(isLocal) : chains;
   return {
     async restore() {
       const last = lastSeen(await storage?.getItem(CONNECTED));
+      const recent = await storage?.getItem("recentConnectorId");
       // An app may have dropped the chain since the last visit.
-      const chain = restorable.find(({ id }) => id === last);
-      const provider = chain ? await open(chain.id) : null;
-      if (provider || !local || !(await isWelcome(last))) return provider;
+      const chain = chains.find(({ id }) => id === last);
+      // With `autoConnect` we are asked without a last-used wallet too. That is a first visit, which
+      // must not end up on a live network, whatever we wrote down before.
+      const isSession = chain && (!options.autoConnect || isLocal(chain) || recent === ID);
+      const provider = isSession ? await open(chain.id) : null;
+      if (provider || !local || !isWelcome(last, recent)) return provider;
       return start(local);
     },
     async login() {

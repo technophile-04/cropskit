@@ -196,6 +196,12 @@ describe("the name", () => {
   });
 });
 
+test("shows the app's own icon, and none by default", () => {
+  const icon = "data:image/svg+xml,<svg/>";
+  expect(open({ icon }).connector.icon).toBe(icon);
+  expect(open().connector.icon).toBeUndefined();
+});
+
 describe("autoConnect", () => {
   const auto = { autoConnect: true };
 
@@ -287,26 +293,32 @@ describe("autoConnect", () => {
     });
   });
 
-  test("never goes back to a live network that the user moved to", async () => {
+  test("goes back to a live network that the user moved to, if the app still allows it", async () => {
     const allowed = { ...auto, allowLiveNetworks: true };
     const { config } = await visit(allowed, [foundry, mainnet]);
     await switchChain(config, { chainId: mainnet.id });
-    expect(projectWalletState(config)).toMatchObject({ chain: { id: mainnet.id } });
+    const { address } = Object(projectWalletState(config));
 
-    expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject({
+    const session = { status: "connected", address, chain: { id: mainnet.id } };
+    expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject(session);
+    expect((await visit(allowed, [mainnet])).state()).toMatchObject(session);
+    expect((await visit(auto, [foundry, mainnet])).state()).toMatchObject({
       status: "connected",
       chain: { id: foundry.id },
     });
   });
 
-  test("ignores a live network it was on, in an app that has no local chain", async () => {
+  test("stays off live networks once nothing says that the user had it last", async () => {
     const allowed = { ...auto, allowLiveNetworks: true };
     const { config } = await visit(allowed, [foundry, mainnet]);
     await switchChain(config, { chainId: mainnet.id });
-    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
-    // Also once nothing says which wallet the user had last.
     await config.storage?.removeItem("recentConnectorId");
+
     expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
+    expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject({
+      status: "connected",
+      chain: { id: foundry.id },
+    });
   });
 
   test.each([{}, { impersonateAddress: BOB.address }])(
@@ -336,6 +348,24 @@ describe("autoConnect", () => {
       expect(node.calls.map(({ method }) => method)).toEqual(["eth_blockNumber"]);
     },
   );
+
+  test("asks a live network nothing either when it goes back there", async () => {
+    const node = await startStandIn("anvil");
+    onTestFinished(node.stop);
+    const load = async () => {
+      const config = createConfig({
+        chains: [foundry, mainnet],
+        connectors: [devWallet({ ...auto, allowLiveNetworks: true })],
+        transports: { [foundry.id]: http(node.url), [mainnet.id]: http(node.url) },
+        storage: createStorage({ storage: window.localStorage }),
+      });
+      await restoreSession(config);
+      return config;
+    };
+    await switchChain(await load(), { chainId: mainnet.id });
+    expect(projectWalletState(await load())).toMatchObject({ chain: { id: mainnet.id } });
+    expect(node.calls).toEqual([]);
+  });
 
   test("needs storage, or it could not remember that the user disconnected", async () => {
     const config = createConfig({
