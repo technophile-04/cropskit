@@ -69,7 +69,7 @@ export function LocalMint(): ReactNode {
             >
               Mint
             </text>
-            <path fill="var(--paper)" d="m110 86 30 15-12 3 8 14-7 4-8-15-8 10Z" />
+            <path fill="var(--paper)" d="m114 89 30 15-12 3 8 14-7 4-8-15-8 10Z" />
           </g>
         </svg>
         <div>
@@ -92,14 +92,14 @@ export function LocalMint(): ReactNode {
             <path d="M-8-16h-4q-5 0-5 6v5q0 5-6 5 6 0 6 5v5q0 6 5 6h4M8-16h4q5 0 5 6v5q0 5 6 5-6 0-6 5v5q0 6-5 6H8" />
           </g>
           <circle
-            cx="154"
-            cy="110"
+            cx="156"
+            cy="108"
             r="21"
             fill="var(--paper)"
             stroke="var(--jade)"
             strokeWidth="2"
           />
-          <path d="m144 110 7 7 13-15" strokeWidth="3" stroke="var(--jade)" />
+          <path d="m146 108 7 7 13-15" strokeWidth="3" stroke="var(--jade)" />
         </svg>
         <div>
           <strong>Check the contract</strong>
