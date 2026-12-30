@@ -3,11 +3,18 @@ import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "rea
 import type { Chain } from "viem";
 import { type Config, type Connector, useChains, useConfig } from "wagmi";
 import { switchChain } from "wagmi/actions";
+import { type OnError, useReport } from "./use-report.ts";
 import { useWallet } from "./use-wallet.ts";
 
 export type NetworkSwitchOptions = {
   /** When to give up on the wallet. Defaults to 5 minutes, as long as a Connection Attempt gets. */
   timeoutMs?: number | undefined;
+  /**
+   * Called once for each switch that fails, with the error of the `failed` state. A switch that is
+   * cancelled or forgotten did not fail. It may be a new function on every render, and an error that it
+   * throws is only logged.
+   */
+  onError?: OnError | undefined;
 };
 
 export type NetworkSwitchState =
@@ -56,10 +63,9 @@ async function requestChain(config: Config, connector: Connector, chainId: numbe
 }
 
 /** The Network Switches of one caller, one at a time. */
-function createSwitch(config: Config) {
+function createSwitch(config: Config, report: OnError) {
   const listeners = new Set<() => void>();
   let state = IDLE;
-  let attempts = 0;
   let isGone = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Stops looking at the wallet, which only a switch that is not `idle` does. */
@@ -86,19 +92,21 @@ function createSwitch(config: Config) {
       return false;
 
     unwatch?.();
-    attempts += 1;
-    const attempt = attempts;
-    const setFailed = (error: CropsKitError): void =>
+    // Each switch has a state of its own, so a late answer cannot fail the one that came after it.
+    const pending: NetworkSwitchState = { status: "pending", targetChainId: chainId };
+    const fail = (cause: unknown): void => {
+      if (state !== pending) return;
+      const error = normalizeError(cause);
       setState({ status: "failed", targetChainId: chainId, error });
+      report(error);
+    };
+    setState(pending);
     // Some wallets would go there all the same, and leave the app on a chain that it cannot read.
     if (!config.chains.some(({ id }) => id === chainId)) {
-      setFailed(new CropsKitError("E_UNSUPPORTED_CHAIN"));
+      fail(new CropsKitError("E_UNSUPPORTED_CHAIN"));
       return false;
     }
 
-    const fail = (error: unknown): void => {
-      if (attempt === attempts && state.status === "pending") setFailed(normalizeError(error));
-    };
     // The chain that the wallet is on decides, not its answer: some move and never answer.
     const follow = (): void => {
       const holder = holderOf(config);
@@ -112,8 +120,8 @@ function createSwitch(config: Config) {
 
     unwatch = config.subscribe((now) => now, follow);
     timer = setTimeout(() => fail(new CropsKitError("E_CONNECT_TIMEOUT")), timeoutMs);
+    // Before the wallet is asked, because it may move before it even returns.
     const hasSwitched = new Promise<boolean>((resolve) => void (resolveSwitch = resolve));
-    setState({ status: "pending", targetChainId: chainId });
     requestChain(config, requester.connector, chainId).catch(fail);
     return hasSwitched;
   };
@@ -148,11 +156,13 @@ function createSwitch(config: Config) {
  */
 export function useNetworkSwitch({
   timeoutMs = 5 * 60_000,
+  onError,
 }: NetworkSwitchOptions = {}): NetworkSwitch {
   const config = useConfig();
   const wallet = useWallet();
   const chains = useChains();
-  const network = useMemo(() => createSwitch(config), [config]);
+  const report = useReport(config, onError);
+  const network = useMemo(() => createSwitch(config, report), [config, report]);
   const state = useSyncExternalStore(network.subscribe, network.read, () => IDLE);
   // Before the layout effects of the component itself, which may already call `switchTo`.
   useLayoutEffect(() => network.mount(), [network]);

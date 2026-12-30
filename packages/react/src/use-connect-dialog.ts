@@ -10,7 +10,7 @@ import {
 } from "react";
 import { type Connector, useConfig } from "wagmi";
 import { isComputer, linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
-import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
+import { type ConnectFlowOptions, useFlow } from "./use-connect-flow.ts";
 import { useWallet } from "./use-wallet.ts";
 import { useWallets, type WalletOption } from "./use-wallets.ts";
 
@@ -25,8 +25,8 @@ export type ConnectView =
       /** Wallet apps on this device. Empty where links cannot open any. */
       links: readonly MobileLink[];
       /**
-       * The links have no `href` until they are `ready`. `setOpen(true)` prepares those that a picker
-       * shows as `idle`, and `retry` those that `failed`.
+       * The links have no `href` until they are `ready`. `prepareLinks` prepares those that are `idle`,
+       * and `retry` those that `failed`.
        */
       linksStatus: "idle" | "pending" | "ready" | "failed";
     }
@@ -59,7 +59,7 @@ export type ConnectDialog = {
   isOpen: boolean;
   /**
    * Closing calls off whatever is under way. Opening prepares the links on a phone. On a computer they
-   * stay `idle`, and a second `setOpen(true)` from the picker prepares them.
+   * stay `idle` until `prepareLinks`.
    */
   setOpen: (isOpen: boolean) => void;
   /**
@@ -67,6 +67,11 @@ export type ConnectDialog = {
    * so it prepares none, and contacts no relay.
    */
   browse: () => void;
+  /**
+   * Gives the picker's `idle` links their `href`, which contacts the relay. Call it when the user asks
+   * for a wallet app. Does nothing for links in any other state, or while there is no picker.
+   */
+  prepareLinks: () => void;
   /** Stays as it was while the dialog closes, so that an exit animation has something to show. */
   view: ConnectView;
   /** Asks this wallet, instead of any other. Opens the dialog if it is closed. */
@@ -253,7 +258,7 @@ export function useConnectDialog({
 }: ConnectDialogOptions = {}): ConnectDialog {
   const wallets = useWallets();
   const wallet = useWallet();
-  const { attempt, connect, cancel, retry: askAgain, reset } = useConnectFlow(options);
+  const { attempt, connect, cancel, retry: askAgain, reset, read } = useFlow(options);
   const [wantsOpen, setWantsOpen] = useState(false);
   const [wantsLinks, setWantsLinks] = useState(true);
   const [path, setPath] = useState<Path>(BROWSING);
@@ -281,6 +286,12 @@ export function useConnectDialog({
   }, [isOpen, connected, attempt, path, wallets, mobileWallets, isExpired, wantsLinks]);
   if (live && live !== shown) setShown(live);
 
+  // Ahead of `wantsOpen` until React renders.
+  const isShowing = useRef(false);
+  const show = (next: boolean): void => {
+    isShowing.current = next;
+    setWantsOpen(next);
+  };
   const stop = (): void => {
     cancel();
     reset();
@@ -294,13 +305,19 @@ export function useConnectDialog({
       connect(pairing.connector);
   };
   const open = (withLinks: boolean): void => {
-    setWantsOpen(true);
+    show(true);
     setConnected(undefined);
     back(withLinks);
   };
   const backRef = useRef(back);
-  useEffect(() => {
+  /** What is on screen now, also for a caller that kept a function of an older render. */
+  const liveRef = useRef(live);
+  useLayoutEffect(() => {
     backRef.current = back;
+    liveRef.current = live;
+    return () => {
+      liveRef.current = undefined;
+    };
   });
   useEffect(() => {
     if (external === "declined") backRef.current();
@@ -310,19 +327,27 @@ export function useConnectDialog({
     view: live ?? shown,
     setOpen(next) {
       if (next) {
-        // Most people at a computer want something else than a wallet app on it.
+        // Most people at a computer want something else than a wallet app on it. Opening it a second
+        // time is how apps asked for the links before there was `prepareLinks`.
         open(!isComputer() || live?.name === "picker");
         return;
       }
-      setWantsOpen(false);
+      show(false);
       setConnected(undefined);
       stop();
     },
     browse: () => open(false),
+    prepareLinks() {
+      const { current } = liveRef;
+      const isIdle = current?.name === "picker" && current.linksStatus === "idle";
+      // The attempt is ahead of the screen when the user has just chosen a wallet, or these links.
+      const isUpToDate = isShowing.current && read().status === "idle";
+      if (isIdle && current.links.length > 0 && isUpToDate) backRef.current(true);
+    },
     choose(connector) {
       // The way back leads to a picker that this user has not seen yet.
       if (!wantsOpen && isComputer()) setWantsLinks(false);
-      setWantsOpen(true);
+      show(true);
       setConnected(undefined);
       setPath(CHOOSING);
       connect(connector);

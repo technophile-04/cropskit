@@ -19,7 +19,7 @@ export const config = createConfig({
 });
 ```
 
-Its connector id is `devWallet`, and its picker group is `dev`. `name` changes what the picker calls it. A new account has no ETH: fund it with `cropskit dev fund --address <address>` from `@cropskit/cli`.
+Its connector id is `devWallet`, and its picker group is `dev`. `name` and `icon`, a URL or a data URI, change how the picker shows it. A new account has no ETH: fund it with `cropskit dev fund --address <address>` from `@cropskit/cli`.
 
 ## Which account it uses
 
@@ -29,9 +29,10 @@ Its connector id is `devWallet`, and its picker group is `dev`. `name` changes w
 
 ## Connect without a click
 
-`devWallet({ autoConnect: true })` connects when the page restores the session, on 31337 or 1337 only, also for a user who had moved to a live network. It is off by default.
+`devWallet({ autoConnect: true })` connects a user who has no session to restore, on 31337 or 1337 and never on a live network. It is off by default.
 
 - It needs `useWallet` or `<CropsKitSession />` from `@cropskit/react` on the page, or a call to `restoreSession` from `@cropskit/core`.
+- A reload restores the chain that the user was on, also a live one while `allowLiveNetworks` allows it.
 - It leaves alone a user who disconnected it, called `clearDevWallet`, or used another wallet last.
 - A deployed app that still lists a local chain would connect its visitors too, so leave that chain out of production.
 

@@ -196,6 +196,12 @@ describe("the name", () => {
   });
 });
 
+test("shows the app's own icon, and none by default", () => {
+  const icon = "data:image/svg+xml,<svg/>";
+  expect(open({ icon }).connector.icon).toBe(icon);
+  expect(open().connector.icon).toBeUndefined();
+});
+
 describe("autoConnect", () => {
   const auto = { autoConnect: true };
 
@@ -287,43 +293,116 @@ describe("autoConnect", () => {
     });
   });
 
-  test("never goes back to a live network that the user moved to", async () => {
+  test("goes back to a live network that the user moved to, if the app still allows it", async () => {
     const allowed = { ...auto, allowLiveNetworks: true };
     const { config } = await visit(allowed, [foundry, mainnet]);
     await switchChain(config, { chainId: mainnet.id });
-    expect(projectWalletState(config)).toMatchObject({ chain: { id: mainnet.id } });
+    const { address } = Object(projectWalletState(config));
 
+    const session = { status: "connected", address, chain: { id: mainnet.id } };
+    expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject(session);
+    expect((await visit(allowed, [mainnet])).state()).toMatchObject(session);
+    expect((await visit(auto, [foundry, mainnet])).state()).toMatchObject({
+      status: "connected",
+      chain: { id: foundry.id },
+    });
+  });
+
+  test("stays off live networks once nothing says that the user had it last", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const { config } = await visit(allowed, [foundry, mainnet]);
+    await switchChain(config, { chainId: mainnet.id });
+    await config.storage?.removeItem("recentConnectorId");
+
+    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
     expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject({
       status: "connected",
       chain: { id: foundry.id },
     });
   });
 
-  test("ignores a live network it was on, in an app that has no local chain", async () => {
+  test("goes back to a live network next to the wallet used last, for an app that restores all", async () => {
     const allowed = { ...auto, allowLiveNetworks: true };
-    const { config } = await visit(allowed, [foundry, mainnet]);
+    const wallet = mockWallet({ id: "other" });
+    const args = [allowed, [foundry, mainnet], [wallet]] satisfies Parameters<typeof open>;
+    const { config } = await visit(...args);
     await switchChain(config, { chainId: mainnet.id });
-    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
-    // Also once nothing says which wallet the user had last.
-    await config.storage?.removeItem("recentConnectorId");
-    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
+    const other = config.connectors.find(({ id }) => id === "other");
+    if (!other) throw new Error("The app has no other wallet.");
+    await connect(config, { connector: other });
+
+    const next = open(...args);
+    await restoreSession(next.config, { multiConnection: true });
+    const sessions = [...next.config.state.connections.values()];
+    expect(sessions.map(({ connector, chainId }) => [connector.id, chainId])).toEqual([
+      ["other", mainnet.id],
+      ["devWallet", mainnet.id],
+    ]);
   });
+
+  test("is restored when the record of the last-used wallet cannot be read", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const chains: Parameters<typeof open>[1] = [localhost, foundry, mainnet];
+    const { config } = await visit(allowed, chains);
+    const reload = async () => {
+      window.localStorage.setItem("wagmi.recentConnectorId", "{not JSON");
+      return (await visit(allowed, chains)).state();
+    };
+    await switchChain(config, { chainId: foundry.id });
+    expect(await reload()).toMatchObject({ status: "connected", chain: { id: foundry.id } });
+    // Nothing says that it is still theirs, so this is as good as a first visit.
+    await switchChain(config, { chainId: mainnet.id });
+    expect(await reload()).toMatchObject({ status: "connected", chain: { id: localhost.id } });
+  });
+
+  test("takes no live network from a last-used wallet that can be read only the second time", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const wallet = mockWallet({ id: "other" });
+    const args = [allowed, [foundry, mainnet], [wallet]] satisfies Parameters<typeof open>;
+    const { config } = await visit(...args);
+    await switchChain(config, { chainId: mainnet.id });
+    const other = config.connectors.find(({ id }) => id === "other");
+    if (!other) throw new Error("The app has no other wallet.");
+    await connect(config, { connector: other });
+
+    // oxlint-disable-next-line typescript/unbound-method -- It gets its `this` back below.
+    const read = Storage.prototype.getItem;
+    let failures = 1;
+    const flaky = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (
+      this: Storage,
+      key,
+    ) {
+      if (key === "wagmi.recentConnectorId" && failures-- > 0) throw new Error("Busy.");
+      return read.call(this, key);
+    });
+    const next = await visit(...args);
+    flaky.mockRestore();
+    // As on a first visit: on a local chain. The user's own choice is still there after a reload.
+    expect(next.state()).toMatchObject({ connector: { id: "devWallet" }, chain: foundry });
+    expect((await visit(...args)).state()).toMatchObject({ connector: { id: "other" } });
+  });
+
+  /** Page loads of an app whose chains are all at one local node, which keeps what it is asked. */
+  async function onNode(options: DevWalletOptions, chains: readonly [Chain, ...Chain[]]) {
+    const node = await startStandIn("anvil");
+    onTestFinished(node.stop);
+    const load = async () => {
+      const config = createConfig({
+        chains,
+        connectors: [devWallet({ ...auto, ...options })],
+        transports: Object.fromEntries(chains.map(({ id }) => [id, http(node.url)])),
+        storage: createStorage({ storage: window.localStorage }),
+      });
+      await restoreSession(config);
+      return config;
+    };
+    return { node, load };
+  }
 
   test.each([{}, { impersonateAddress: BOB.address }])(
     "asks the chain nothing until the app does, with %o",
     async (account) => {
-      const node = await startStandIn("anvil");
-      onTestFinished(node.stop);
-      const load = async () => {
-        const config = createConfig({
-          chains: [foundry],
-          connectors: [devWallet({ ...auto, ...account })],
-          transports: { [foundry.id]: http(node.url) },
-          storage: createStorage({ storage: window.localStorage }),
-        });
-        await restoreSession(config);
-        return config;
-      };
+      const { node, load } = await onNode(account, [foundry]);
       await load();
       const config = await load();
       expect(projectWalletState(config)).toMatchObject({ status: "connected", chain: foundry });
@@ -336,6 +415,13 @@ describe("autoConnect", () => {
       expect(node.calls.map(({ method }) => method)).toEqual(["eth_blockNumber"]);
     },
   );
+
+  test("asks a live network nothing either when it goes back there", async () => {
+    const { node, load } = await onNode({ allowLiveNetworks: true }, [foundry, mainnet]);
+    await switchChain(await load(), { chainId: mainnet.id });
+    expect(projectWalletState(await load())).toMatchObject({ chain: { id: mainnet.id } });
+    expect(node.calls).toEqual([]);
+  });
 
   test("needs storage, or it could not remember that the user disconnected", async () => {
     const config = createConfig({

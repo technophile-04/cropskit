@@ -32,6 +32,7 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 ```ts signature
 type DevWalletOptions = {
   name?: string;
+  icon?: string;
   autoConnect?: boolean;
   allowLiveNetworks?: boolean;
 } & (
@@ -44,9 +45,10 @@ type DevWalletOptions = {
 Display, account source, and network policy options for `devWallet`.
 
 - `name`: Label in the wallet picker. Defaults to `"Dev Wallet"`; with `allowLiveNetworks` and a non-local chain, it gains the suffix `" (live networks)"`.
-- `autoConnect`: Connects during [passive session restore](/docs/learn/connection-flow#restore), without a click. Defaults to `false`.
+- `icon`: Icon URL or inline data URI for the wallet picker.
+- `autoConnect`: Connects without a click when [passive session restore](/docs/learn/connection-flow#restore) finds no session to restore. Defaults to `false`.
   - Applies only to visitors who last used the Dev Wallet or no Wallet at all, and who have not disconnected it. Disconnecting or calling [`clearDevWallet`](/docs/reference/dev#clearDevWallet) keeps it off until the user connects again.
-  - Only ever connects on chain `31337` or `1337`, and does nothing in a config without either. With `allowLiveNetworks`, a user who had moved to a live network is back on a local chain after a reload. Any deployment that still lists a local chain would connect its visitors, so leave those chains out of production builds.
+  - Only ever connects on chain `31337` or `1337`, and does nothing in a config without either, even with `allowLiveNetworks`. A stored session is not affected: it is restored on the chain it was on, which can be a live network while `allowLiveNetworks` permits it. Any deployment that still lists a local chain would connect its visitors, so leave those chains out of production builds.
   - Has no effect with `storage: null`, because a reload could not tell that the user had disconnected.
 - `storage`: Browser storage backend for the auto-generated ephemeral key (`"session"` or `"local"`).
 - `privateKey`: Static hex private key (bypasses browser storage). Because this key ships in the client bundle, never supply a key controlling real funds.

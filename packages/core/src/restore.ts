@@ -28,14 +28,19 @@ export type RestoreResult = {
 
 /**
  * Set by a connector that wants to be asked on a first visit too. Only a wallet for development should.
+ * It is asked in place of `isAuthorized`, and told whether this is a first visit, so that it need not
+ * work that out again and come to another answer. Version 0.1.1 of `@cropskit/dev` has `true` here.
  * A registered symbol, because such a connector is in another package.
  */
 const AUTO_CONNECT: unique symbol = Symbol.for("cropskit.autoConnect");
-const connectsItself = (connector: Connector & { [AUTO_CONNECT]?: boolean }): boolean =>
-  connector[AUTO_CONNECT] === true;
+type AutoConnect = boolean | ((isFirstVisit: boolean) => Promise<boolean>);
+const autoConnectOf = (connector: Connector & { [AUTO_CONNECT]?: AutoConnect }) =>
+  connector[AUTO_CONNECT] ?? false;
 
 /** In place of the id of a wallet that is not to be restored. A first visit has no id at all. */
 const FORGOTTEN = "";
+/** In place of an id that storage failed to give us. There may well be one. */
+const UNREADABLE = Symbol("unreadable");
 
 const restoring = new WeakMap<Config, { result: Promise<RestoreResult>; callOff: () => void }>();
 
@@ -73,8 +78,9 @@ async function runRestore(
   const { status, connections } = config.state;
   const hasActed =
     signal.aborted || status === "connecting" || [...connections.values()].some(isLiveConnection);
-  const isFirstVisit = recentId === null || recentId === undefined;
-  const eager = isFirstVisit ? config.connectors.filter(connectsItself) : [];
+  const isUnreadable = recentId === UNREADABLE;
+  const isFirstVisit = isUnreadable || recentId === null || recentId === undefined;
+  const eager = isFirstVisit ? config.connectors.filter(autoConnectOf) : [];
   const hasRecent = typeof recentId === "string" && recentId !== FORGOTTEN;
   if (hasActed || (!hasRecent && eager.length === 0)) {
     settle(config, []);
@@ -91,7 +97,12 @@ async function runRestore(
   const reopened = await Promise.all(
     candidates.map(async (connector) => {
       try {
-        const connection = await reopen(connector, options);
+        const ask = isFirstVisit || connector === recent ? autoConnectOf(connector) : false;
+        const isAuthorized =
+          typeof ask === "function"
+            ? () => ask(isFirstVisit)
+            : (): Promise<boolean> => connector.isAuthorized();
+        const connection = await reopen(connector, isAuthorized, options);
         if (connection !== EXPIRED) return connection;
         failures.push({ connector, error: new CropsKitError("E_RECONNECT_TIMEOUT") });
       } catch (cause) {
@@ -115,7 +126,9 @@ async function runRestore(
     unique.flatMap((session) => session?.connection ?? []),
   );
   const [first] = restored;
-  if (isFirstVisit && first) await withDeadline(remember(config, first.connector, signal), options);
+  // What we could not read may be another wallet, which the user finds again next time.
+  if (isFirstVisit && !isUnreadable && first)
+    await withDeadline(remember(config, first.connector, signal), options);
   return { restored: restored.map(({ connector }) => connector), failures };
 }
 
@@ -134,12 +147,13 @@ type Reopened = { connection: Connection; provider: unknown };
 /** Reopens one wallet if it still recognises this site, all within one deadline. */
 async function reopen(
   connector: Connector,
+  isAuthorized: () => Promise<boolean>,
   options: SessionOptions,
 ): Promise<Reopened | undefined | typeof EXPIRED> {
   let expired = false;
   const work = async (): Promise<Reopened | undefined> => {
     // A wallet that answers late must not be reopened behind the user's back.
-    if (!(await connector.isAuthorized()) || expired) return undefined;
+    if (!(await isAuthorized()) || expired) return undefined;
     const { accounts, chainId } = await connector.connect({ isReconnecting: true });
     const [first, ...rest] = accounts;
     if (!first) return undefined;
@@ -263,11 +277,13 @@ async function hydrated(config: Config): Promise<void> {
   await new Promise<void>((resolve) => void persist.onFinishHydration(resolve));
 }
 
-async function readRecentId(config: Config): Promise<string | null | undefined> {
+async function readRecentId(
+  config: Config,
+): Promise<string | null | undefined | typeof UNREADABLE> {
   try {
     return await config.storage?.getItem("recentConnectorId");
   } catch {
-    return null;
+    return UNREADABLE;
   }
 }
 
