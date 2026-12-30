@@ -119,6 +119,17 @@ test("a page may show a workflow in YAML", () => {
   expect(run(site(changes))).toEqual(expect.objectContaining({ status: 0 }));
 });
 
+test.each([
+  ["a list that is never closed", "on: [push", 1],
+  ["a key that is there twice", "on: push\njobs: {}\non: pull_request", 3],
+])("YAML with %s is reported on its line", (_, code, line) => {
+  const block = `\`\`\`yaml\n${code}\n\`\`\`\n`;
+  const first = `${GUIDE}\n${block}`.split("\n").indexOf("```yaml") + 2;
+  const { status, output } = run(site({ [page("guides/greet")]: `${GUIDE}\n${block}` }));
+  expect(output).toContain(`${page("guides/greet")}:${first + line - 1} is not valid YAML: `);
+  expect(status).toBe(1);
+});
+
 test("a signature may use a type of viem that the page does not import", () => {
   const changes = {
     "node_modules/viem/package.json": JSON.stringify({ name: "viem", types: "index.d.ts" }),

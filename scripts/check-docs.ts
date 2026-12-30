@@ -8,6 +8,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseDocument } from "yaml";
 import { isExample } from "./docs/blocks.ts";
 import { checkCoverage, checkVocabularies } from "./docs/coverage.ts";
 import { checkExamples } from "./docs/examples.ts";
@@ -48,6 +49,19 @@ const checkLanguages = (pages: readonly Page[]): string[] =>
       ),
   );
 
+/** Only the syntax. What the keys mean is up to the tool that reads them. */
+const checkYaml = (pages: readonly Page[]): string[] =>
+  pages.flatMap(({ blocks }) =>
+    blocks
+      .filter(({ language }) => language === "yaml")
+      .flatMap(({ code, file, line }) =>
+        parseDocument(code, { prettyErrors: false }).errors.map(({ message, pos: [offset] }) => {
+          const row = code.slice(0, offset).split("\n").length - 1;
+          return `${file}:${line + row} is not valid YAML: ${message}`;
+        }),
+      ),
+  );
+
 /** What `apps/web/src/components/mdx.tsx` gives to a page. The build renders nothing for others. */
 const COMPONENTS = new Set([
   "Aside",
@@ -81,6 +95,7 @@ function check(pages: readonly Page[]): Record<string, string[]> {
   return {
     examples: [
       ...checkLanguages(pages),
+      ...checkYaml(pages),
       ...checkComponents(pages),
       ...checkIncludes(pages),
       ...checkExamples(root, workDir, pages, specifiersOf(exported)),
