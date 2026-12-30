@@ -12,7 +12,7 @@ Review [Passive session restore](/docs/learn/connection-flow#restore) first to u
 Locate every RainbowKit import, polyfill, and storage shim in the codebase:
 
 ```sh
-grep -rnE "@rainbow-me/rainbowkit|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next .
+grep -rnE "@rainbow-me/rainbowkit|burner-connector|async-storage|indexedDB" --exclude-dir=node_modules --exclude-dir=.next .
 ```
 
 Every match corresponds to a removal or replacement in the steps below.
@@ -31,6 +31,13 @@ If you support mobile wallets over WalletConnect, install the lazy-loaded pairin
 npm install @cropskit/walletconnect @walletconnect/universal-provider
 ```
 
+If you use `burner-connector` for local development, replace it with the [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet) and list [`devWallet()`](/docs/reference/dev#devWallet) in `connectors`:
+
+```npm
+npm uninstall burner-connector
+npm install @cropskit/dev
+```
+
 Delete any `indexedDB` SSR stubs, bundler aliases, or `transpilePackages` workarounds previously added for RainbowKit.
 
 ## Update wagmi v2 hooks to v3 [#wagmi]
@@ -43,8 +50,10 @@ Delete any `indexedDB` SSR stubs, bundler aliases, or `transpilePackages` workar
 | `useConnect().connectors`    | `useConnectors()`     |
 | `useSwitchChain().chains`    | `useChains()`         |
 | `useDisconnect().connectors` | `useConnections()`    |
+| `writeContract`              | `mutate`              |
+| `writeContractAsync`         | `mutateAsync`         |
 
-The first three v2 names remain deprecated aliases in wagmi v3. Connectors imported from `wagmi/connectors` now require installing their underlying SDK peer dependencies directly; `injected()` requires none.
+The last two rows are the functions that `useWriteContract` returns; other mutation hooks, such as `useSendTransaction` and `useSignMessage`, follow the same pattern. The three renamed hooks and the old function names remain deprecated aliases in wagmi v3. Connectors imported from `wagmi/connectors` now require installing their underlying SDK peer dependencies directly; `injected()` requires none.
 
 ## Migrate config and providers [#providers]
 
@@ -85,7 +94,7 @@ Replace `RainbowKitAuthenticationProvider` with [`useSiwe`](/docs/reference/reac
 | RainbowKit ConnectButton      | [`ConnectButton`](/docs/reference/ui#ConnectButton)                                                                                                                                                                                                        |
 | `showBalance` prop            | Same prop; renders inside the account popover and defaults to `false`                                                                                                                                                                                      |
 | Automatic ENS name and avatar | Opt in with `resolveEns` on [`ConnectButton`](/docs/reference/ui#ConnectButton), [`AccountPopover`](/docs/reference/ui#AccountPopover), or [`AccountPanel`](/docs/reference/ui#AccountPanel). See [ENS names and avatars](/docs/learn/connection-flow#ens) |
-| ConnectButton.Custom          | [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping custom triggers                                                                                                                       |
+| ConnectButton.Custom          | [`useConnectDialog`](/docs/reference/react#useConnectDialog) to draw the modal yourself, or [`ConnectModal`](/docs/reference/ui#ConnectModal) and [`AccountPopover`](/docs/reference/ui#AccountPopover) to put your own triggers on the prebuilt surfaces |
 | `useConnectModal`             | [`ConnectModal`](/docs/reference/ui#ConnectModal) wrapping the trigger element                                                                                                                                                                             |
 | `useAccountModal`             | [`AccountPopover`](/docs/reference/ui#AccountPopover) wrapping the trigger element                                                                                                                                                                         |
 | `useChainModal`               | [`NetworkSwitcher`](/docs/reference/ui#NetworkSwitcher)                                                                                                                                                                                                    |
@@ -93,7 +102,9 @@ Replace `RainbowKitAuthenticationProvider` with [`useSiwe`](/docs/reference/reac
 | `theme.colors.accentColor`    | `--cropskit-primary` and `--cropskit-primary-foreground`                                                                                                                                                                                                   |
 | `theme.radii`                 | `--cropskit-radius`                                                                                                                                                                                                                                        |
 
-Custom triggers branch on [Wallet State](/docs/learn/connection-flow#wallet-state):
+With [`ConnectButton.Custom`](/docs/reference/ui#ConnectButton) you drew the button while RainbowKit kept the modal. [`useConnectDialog`](/docs/reference/react#useConnectDialog) also hands you the modal's state, so an app with its own design system can migrate without `@cropskit/ui`. See [Headless connect dialog](/docs/learn/connection-flow#connect-dialog) for its views.
+
+To keep the prebuilt surfaces, custom triggers branch on [Wallet State](/docs/learn/connection-flow#wallet-state):
 
 ```tsx
 import { useWallet } from "@cropskit/react";
