@@ -1,4 +1,5 @@
 import { type Config, type Connection, type Connector, watchConnectors } from "@wagmi/core";
+import { introduceApp } from "./app-transport.ts";
 import { EXPIRED, withDeadline } from "./deadline.ts";
 import type { CoreEnv } from "./env.ts";
 import { CropsKitError } from "./errors.ts";
@@ -25,6 +26,17 @@ export type RestoreResult = {
   failures: readonly SessionFailure[];
 };
 
+/**
+ * Set by a connector that wants to be asked on a first visit too. Only a wallet for development should.
+ * A registered symbol, because such a connector is in another package.
+ */
+const AUTO_CONNECT: unique symbol = Symbol.for("cropskit.autoConnect");
+const connectsItself = (connector: Connector & { [AUTO_CONNECT]?: boolean }): boolean =>
+  connector[AUTO_CONNECT] === true;
+
+/** In place of the id of a wallet that is not to be restored. A first visit has no id at all. */
+const FORGOTTEN = "";
+
 const restoring = new WeakMap<Config, Promise<RestoreResult>>();
 
 /**
@@ -46,21 +58,25 @@ export function restoreSession(
 }
 
 async function runRestore(config: Config, options: RestoreOptions): Promise<RestoreResult> {
+  introduceApp(config);
   // Writing state before `wagmi` has read its storage would overwrite the stored session.
   await withDeadline(hydrated(config), options);
   const recentId = await withDeadline(readRecentId(config), options);
 
   const { status, connections } = config.state;
   const isBusy = status === "connecting" || [...connections.values()].some(isLiveConnection);
-  if (typeof recentId !== "string" || isBusy) {
+  const isFirstVisit = recentId === null || recentId === undefined;
+  const eager = isFirstVisit ? config.connectors.filter(connectsItself) : [];
+  const hasRecent = typeof recentId === "string" && recentId !== FORGOTTEN;
+  if (isBusy || (!hasRecent && eager.length === 0)) {
     settle(config, []);
     return { restored: [], failures: [] };
   }
   config.setState((state) => ({ ...state, status: "reconnecting" }));
 
-  const recent = await withDeadline(discovered(config, recentId), options);
-  const candidates = recent === EXPIRED || !recent ? [] : [recent];
-  if (options.multiConnection)
+  const recent = hasRecent && (await withDeadline(discovered(config, recentId), options));
+  const candidates = recent === EXPIRED || !recent ? [...eager] : [recent];
+  if (options.multiConnection && hasRecent)
     candidates.push(...config.connectors.filter((connector) => connector !== recent));
 
   const failures: SessionFailure[] = [];
@@ -90,6 +106,9 @@ async function runRestore(config: Config, options: RestoreOptions): Promise<Rest
     config,
     unique.flatMap((session) => session?.connection ?? []),
   );
+  // From now on it is the last-used wallet, as if the user had chosen it.
+  const [first] = restored;
+  if (isFirstVisit && first) await withDeadline(writeRecentId(config, first.connector.id), options);
   return { restored: restored.map(({ connector }) => connector), failures };
 }
 
@@ -148,7 +167,8 @@ export async function disconnectWallet(
     }),
   );
   // These wallets may still recognise the site, so a reload must not go back to them.
-  if (failures.length > 0 || wasRestoring) await withDeadline(forgetRecentId(config), options);
+  if (failures.length > 0 || wasRestoring)
+    await withDeadline(writeRecentId(config, FORGOTTEN), options);
 
   for (const connector of connectors) follow(config, connector, false);
   config.setState((state) => {
@@ -232,9 +252,9 @@ async function readRecentId(config: Config): Promise<string | null | undefined> 
   }
 }
 
-async function forgetRecentId(config: Config): Promise<void> {
+async function writeRecentId(config: Config, id: string): Promise<void> {
   try {
-    await config.storage?.removeItem("recentConnectorId");
+    await config.storage?.setItem("recentConnectorId", id);
   } catch {
     // Storage that cannot be written cannot restore a session either.
   }

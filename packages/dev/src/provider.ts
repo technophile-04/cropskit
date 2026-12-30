@@ -61,7 +61,7 @@ export async function createProvider(
   });
   const assertOwn = (asked: Address | undefined): void => {
     if (asked && !isAddressEqual(asked, address))
-      throw new UnauthorizedProviderError(new Error(`The Dev Wallet is ${address}.`));
+      throw new UnauthorizedProviderError(new Error(`This wallet is ${address}.`));
   };
 
   const answers: Record<string, (first: never, second: never) => unknown> = {

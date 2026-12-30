@@ -1,7 +1,7 @@
-import { wallet } from "@cropskit/core/config";
+import { getAppTransport, wallet } from "@cropskit/core/config";
 import { pairingConnector } from "@cropskit/core/pairing";
 import type { WalletConnectOptions } from "./options.ts";
-import { walletConnectTransport } from "./transport.ts";
+import { createTransport } from "./transport.ts";
 
 /** The official mark, from `@web3icons/core`; see `THIRD-PARTY-NOTICES.md`. */
 const ICON =
@@ -16,10 +16,10 @@ export function walletConnectWallet(
       pairingConnector({
         name: "WalletConnect",
         icon: ICON,
-        transport: walletConnectTransport({
+        transport: createTransport({
           ...options,
           chains: config.chains,
-          transports: config.transports,
+          transportOf: (chainId) => getAppTransport(config, chainId),
         }),
       })(config),
     { group: "mobile" },

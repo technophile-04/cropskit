@@ -72,7 +72,7 @@ Both functions return `undefined` when a wallet has nothing for that platform. L
 - Accounts and methods count per chain. What a wallet approved on Ethereum only is refused on Base with code 4200.
 - Each `projectId` gets one client per page, also under React StrictMode and hot updates.
 - Telemetry is off. While connecting it contacts two hosts, which see the page's origin, the `projectId` and the user's IP address: `relay.walletconnect.org`, and `verify.walletconnect.org`, which lets wallets warn about impostor websites.
-- Signing goes to the wallet. Reads go to the `transports` of the `wagmi` config, never to WalletConnect's RPC.
+- Signing goes to the wallet. Reads go to the `transports` or the `client` of the `wagmi` config, never to WalletConnect's RPC. A `client` needs `useWallet` or `restoreSession` on the page.
 - With a Content Security Policy, allow `wss://relay.walletconnect.org` in `connect-src` and `https://verify.walletconnect.org` in `frame-src`.
 
 ## When it fails

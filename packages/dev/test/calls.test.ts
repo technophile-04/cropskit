@@ -110,6 +110,20 @@ describe("batches of calls (EIP-5792)", () => {
     expect(node.calls.map(({ method }) => method)).not.toContain("eth_sendRawTransaction");
   });
 
+  test("are refused in words that fit a wallet with a name of the app's own", async () => {
+    const { request } = await app(node.url, { privateKey: ALICE, name: "Burner" });
+    const refused = [
+      { atomicRequired: true },
+      { from: BOB },
+      { capabilities: { paymasterService: { url: "x" } } },
+    ];
+    for (const more of refused) {
+      const reason = await request("wallet_sendCalls", batch(more)).then(() => "sent", String);
+      expect(reason).toMatch(/This wallet/);
+      expect(reason).not.toContain("Dev Wallet");
+    }
+  });
+
   test("are refused when not even the first call can be sent, and can then be retried", async () => {
     const { request } = await app(node.url, { impersonateAddress: STRANGER });
     const calls = batch({ from: STRANGER, id: "0x01" });

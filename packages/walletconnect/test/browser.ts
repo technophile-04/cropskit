@@ -9,7 +9,7 @@ import {
 } from "@wagmi/core";
 import { normalizeError } from "@cropskit/core";
 import { UniversalProvider } from "@walletconnect/universal-provider";
-import { http } from "viem";
+import { createClient, http } from "viem";
 import { base, mainnet } from "viem/chains";
 import { vi } from "vite-plus/test";
 
@@ -191,18 +191,23 @@ export function createBrowser(phone = createPhone()) {
         return sdk;
       });
     },
-    load(connectorFn: CreateConnectorFn, onRpc: (method: string) => unknown = () => "0x0") {
+    load(
+      connectorFn: CreateConnectorFn,
+      onRpc: (method: string) => unknown = () => "0x0",
+      /** Which of its two ways to name a node the app uses. */
+      via: "transports" | "client" = "transports",
+    ) {
       const uris: string[] = [];
       const fetchFn: typeof fetch = async (_, request) => {
         const { id, method } = JSON.parse(await new Response(request?.body).text());
         return Response.json({ id, jsonrpc: "2.0", result: onRpc(method) });
       };
+      const nodeOf = (chainId: number) => http(`https://rpc.example/${chainId}`, { fetchFn });
       const config = createConfig({
         chains: [mainnet, base],
-        transports: {
-          [mainnet.id]: http("https://rpc.example/1", { fetchFn }),
-          [base.id]: http("https://rpc.example/8453", { fetchFn }),
-        },
+        ...(via === "client"
+          ? { client: ({ chain }) => createClient({ chain, transport: nodeOf(chain.id) }) }
+          : { transports: { [mainnet.id]: nodeOf(mainnet.id), [base.id]: nodeOf(base.id) } }),
         connectors: [watched(connectorFn, uris)],
         storage: createStorage({
           storage: {
