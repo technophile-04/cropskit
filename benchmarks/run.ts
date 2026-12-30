@@ -22,10 +22,11 @@ const WAGMI_3 = { wagmi: "3.7.12", viem: "2.58.15", "@tanstack/react-query": "5.
 const WAGMI_2 = { ...WAGMI_3, wagmi: "2.19.5" };
 const REACT_19 = { react: "19.3.1", "react-dom": "19.3.1" };
 const REACT_18 = { react: "18.3.1", "react-dom": "18.3.1" };
-const CROPSKIT = {
-  "@cropskit/core": "latest",
-  "@cropskit/react": "latest",
-  "@cropskit/ui": "latest",
+const HEADLESS = { "@cropskit/core": "latest", "@cropskit/react": "latest" };
+const CROPSKIT = { ...HEADLESS, "@cropskit/ui": "latest" };
+const WALLETCONNECT = {
+  "@cropskit/walletconnect": "latest",
+  "@walletconnect/universal-provider": "2.26.2",
 };
 
 type Setup = { app: string; dependencies: Record<string, string>; baseline?: string };
@@ -41,13 +42,18 @@ const SETUPS: Record<string, Setup> = {
   // The others all come with WalletConnect, so this is the fair one to hold against them.
   "cropskit with WalletConnect": {
     app: "cropskit-walletconnect",
-    dependencies: {
-      ...CROPSKIT,
-      "@cropskit/walletconnect": "latest",
-      "@walletconnect/universal-provider": "2.26.2",
-      ...WAGMI_3,
-      ...REACT_19,
-    },
+    dependencies: { ...CROPSKIT, ...WALLETCONNECT, ...WAGMI_3, ...REACT_19 },
+    baseline: "wagmi 3, React 19",
+  },
+  // The hooks with a native `<dialog>` that draws every view, for apps that bring their own design.
+  "cropskit headless": {
+    app: "cropskit-headless",
+    dependencies: { ...HEADLESS, ...WAGMI_3, ...REACT_19 },
+    baseline: "wagmi 3, React 19",
+  },
+  "cropskit headless with WalletConnect": {
+    app: "cropskit-headless-walletconnect",
+    dependencies: { ...HEADLESS, ...WALLETCONNECT, ...WAGMI_3, ...REACT_19 },
     baseline: "wagmi 3, React 19",
   },
   "@rainbow-me/rainbowkit@2.2.11": {

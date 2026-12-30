@@ -2,7 +2,7 @@ import { Fragment, useId, useState } from "react";
 import { benchmarks, type Kit, kilobytes, metrics } from "../lib/benchmarks";
 import "./benchmarks.css";
 
-const { date, kits, idleSeconds, core, mobile, others } = benchmarks;
+const { date, kits, idleSeconds, core, mobile, headless, headlessMobile, others } = benchmarks;
 const largest = Math.max(...kits.map(({ kitOnly }) => kitOnly.jsLoaded));
 
 function InitialBytes({ setups }: { setups: Kit[] }) {
@@ -130,31 +130,63 @@ function Measurements() {
   );
 }
 
+type SwitchProps = {
+  label: string;
+  /** What to call it while off, and while on. */
+  names: readonly [string, string];
+  isOn: boolean;
+  onChange: (isOn: boolean) => void;
+};
+
+function Switch({ label, names, isOn, onChange }: SwitchProps) {
+  const id = useId();
+  return (
+    <div className="bench-option" role="group" aria-labelledby={id}>
+      <span id={id}>{label}</span>
+      <div className="bench-toggle">
+        {names.map((name, index) => {
+          const value = index === 1;
+          return (
+            <button
+              type="button"
+              key={name}
+              aria-pressed={isOn === value}
+              onClick={() => onChange(value)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function Benchmarks() {
   const initialJs = useId();
   const idleNetwork = useId();
-  const [withWalletConnect, setWithWalletConnect] = useState(true);
-  const setups = [withWalletConnect ? mobile : core, ...others];
+  const [isHeadless, setHeadless] = useState(false);
+  const [hasWalletConnect, setWalletConnect] = useState(true);
+  const [alone, paired] = isHeadless ? [headless, headlessMobile] : [core, mobile];
+  const setups = [hasWalletConnect ? paired : alone, ...others];
   return (
     <div className="not-prose bench">
       <section aria-labelledby={initialJs}>
         <div className="bench-heading">
           <h3 id={initialJs}>Initial JavaScript</h3>
-          <div className="bench-toggle" role="group" aria-label="cropskit setup">
-            <button
-              type="button"
-              aria-pressed={!withWalletConnect}
-              onClick={() => setWithWalletConnect(false)}
-            >
-              Core + UI
-            </button>
-            <button
-              type="button"
-              aria-pressed={withWalletConnect}
-              onClick={() => setWithWalletConnect(true)}
-            >
-              + WalletConnect
-            </button>
+          <div className="bench-options">
+            <Switch
+              label="UI"
+              names={["Prebuilt", "Headless"]}
+              isOn={isHeadless}
+              onChange={setHeadless}
+            />
+            <Switch
+              label="WalletConnect"
+              names={["Off", "On"]}
+              isOn={hasWalletConnect}
+              onChange={setWalletConnect}
+            />
           </div>
         </div>
         <p>

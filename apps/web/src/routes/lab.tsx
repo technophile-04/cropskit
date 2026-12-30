@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { NetworkSwitchIllustration, QrCraftIllustration } from "@/components/illustrations";
 import { Lab } from "@/components/lab/lab";
+import { isScenarioId, type ScenarioId } from "@/components/lab/scenarios";
 import { Site } from "@/components/site";
 
 const pageTitle = "Wallet Lab | cropskit";
@@ -9,6 +10,11 @@ const pageDescription =
   "Seven real-world wallet scenarios exercised live against the real cropskit components and state machine.";
 
 export const Route = createFileRoute("/lab")({
+  // A link to a scenario that does not exist opens the first one. Leaving the key out would keep what
+  // the URL says, because the router puts the raw query under this.
+  validateSearch: ({ scenario }): { scenario?: ScenarioId | undefined } => ({
+    scenario: isScenarioId(scenario) ? scenario : undefined,
+  }),
   head: () => ({
     meta: [
       { title: pageTitle },
@@ -36,6 +42,10 @@ const details = [
 ];
 
 function LabPage(): ReactNode {
+  const { scenario = "hung" } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // The page is prerendered without a query, so the first render has to ignore it.
+  const id = useHydrated() ? scenario : "hung";
   return (
     <Site>
       <header className="px-4 pt-14 pb-10 sm:px-8 lg:pt-20 lg:pb-14">
@@ -46,7 +56,12 @@ function LabPage(): ReactNode {
           Seven real-world wallet scenarios exercised live against the real components.
         </p>
       </header>
-      <Lab />
+      <Lab
+        id={id}
+        onPick={(picked) =>
+          void navigate({ search: { scenario: picked }, replace: true, resetScroll: false })
+        }
+      />
       <section className="seam" aria-label="Details">
         <ul className="grid md:grid-cols-2">
           {details.map(({ title, text, illustration }) => (

@@ -707,6 +707,8 @@ describe("links", () => {
     ["a page that does not exist", "/docs/learn/farewell", "/docs/learn/farewell does not exist"],
     ["an anchor that does not exist", "/docs/learn/greeting#bye", "#bye does not exist"],
     ["an anchor missing on the same page", "#bye", "#bye does not exist"],
+    ["a scenario that the lab lacks", "/lab?scenario=gohst", "/lab?scenario=gohst does not exist"],
+    ["a query that the lab ignores", "/lab?preset=ghost", "/lab?preset=ghost does not exist"],
   ])("reports %s", (_, href, problem) => {
     const { status, output } = run(
       site({ [page("guides/greet")]: `${GUIDE}\n[Broken](${href})\n` }),
@@ -714,6 +716,13 @@ describe("links", () => {
     expect(output).toContain(problem);
     expect(output).toContain("✗ links");
     expect(status).toBe(1);
+  });
+
+  test("accepts the lab, and every scenario that it has", () => {
+    const links = "[Lab](/lab) and [Ghost](/lab?scenario=ghost)";
+    const { status, output } = run(site({ [page("guides/greet")]: `${GUIDE}\n${links}\n` }));
+    expect(output).toContain("✓ links");
+    expect(status).toBe(0);
   });
 
   test("reports a heading without an anchor of its own", () => {

@@ -11,23 +11,19 @@ import { type Check, type Scenario, type ScenarioId, SCENARIOS } from "./scenari
 
 const LabRun = lazy(() => import("./lab-run"));
 
-/** Picks a scenario, plays it, and shows what the page did. */
-export function Lab(): ReactNode {
-  const [run, setRun] = useState<{ id: ScenarioId; count: number }>({ id: "hung", count: 0 });
+type LabProps = { id: ScenarioId; onPick: (id: ScenarioId) => void };
+
+/** Plays a scenario, and shows what the page did. */
+export function Lab({ id, onPick }: LabProps): ReactNode {
+  const [count, setCount] = useState(0);
   return (
     <section aria-label="Scenarios">
       <div className="seam" />
       <div className="lab">
         <div className="lab-list">
-          <Choice
-            label="Scenario"
-            kind="list"
-            options={SCENARIOS}
-            value={run.id}
-            onChange={(id) => setRun({ id, count: run.count + 1 })}
-          />
+          <Choice label="Scenario" kind="list" options={SCENARIOS} value={id} onChange={onPick} />
         </div>
-        <Run key={run.count} id={run.id} onAgain={() => setRun({ ...run, count: run.count + 1 })} />
+        <Run key={`${id} ${count}`} id={id} onAgain={() => setCount(count + 1)} />
       </div>
     </section>
   );

@@ -145,3 +145,6 @@ export const SCENARIOS = {
 } as const satisfies Record<string, Scenario>;
 
 export type ScenarioId = keyof typeof SCENARIOS;
+
+export const isScenarioId = (value: unknown): value is ScenarioId =>
+  typeof value === "string" && Object.hasOwn(SCENARIOS, value);
