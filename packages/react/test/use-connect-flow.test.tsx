@@ -17,7 +17,7 @@ type FlowOptions = Parameters<typeof useConnectFlow>[0];
 
 function start(connectors: CreateConnectorFn[], options?: FlowOptions) {
   const config = browser().load(connectors);
-  const { result } = renderHook(() => useConnectFlow(options), {
+  const { result, rerender, unmount } = renderHook(() => useConnectFlow(options), {
     wrapper: ({ children }) => (
       <StrictMode>
         <Providers config={config}>{children}</Providers>
@@ -26,6 +26,8 @@ function start(connectors: CreateConnectorFn[], options?: FlowOptions) {
   });
   return {
     config,
+    rerender,
+    unmount,
     attempt: () => result.current.attempt,
     connect: (id: string) => act(() => result.current.connect(find(config, id))),
     cancel: () => act(() => result.current.cancel()),
@@ -184,6 +186,89 @@ describe("useConnectFlow", () => {
     await wait();
     expect(flow.attempt()).toEqual({ status: "idle" });
     expect(wallet.promptCount()).toBe(1);
+  });
+});
+
+describe("onError", () => {
+  test("hears once why each attempt failed, and nothing of one that works", async () => {
+    const wallet = { failOnConnect: new Error("Not now.") };
+    const onError = vi.fn();
+    const flow = start([mockWallet(wallet)], { onError });
+    flow.connect("mock");
+    await wait();
+    const attempt = flow.attempt();
+    expect(attempt.status).toBe("failed");
+    expect(onError.mock.calls).toEqual([["error" in attempt && attempt.error]]);
+    flow.retry();
+    await wait();
+    expect(onError).toHaveBeenCalledTimes(2);
+
+    Reflect.deleteProperty(wallet, "failOnConnect");
+    flow.retry();
+    await wait();
+    expect(connectedIds(flow.config)).toEqual(["mock"]);
+    expect(onError).toHaveBeenCalledTimes(2);
+  });
+
+  test("hears of a silent wallet at the deadline", async () => {
+    const onError = vi.fn();
+    const flow = start([lockedWallet()], { onError, timeoutMs: 1_000 });
+    flow.connect("locked");
+    await wait(999);
+    expect(onError).not.toHaveBeenCalled();
+    await wait(5 * 60_000);
+    expect(onError.mock.calls).toEqual([[expect.objectContaining({ code: "E_CONNECT_TIMEOUT" })]]);
+  });
+
+  test.each<[string, (flow: ReturnType<typeof start>) => void]>([
+    ["the user cancels", (flow) => flow.cancel()],
+    ["the user chooses another wallet", (flow) => flow.connect("other")],
+    ["the component is gone", (flow) => flow.unmount()],
+  ])("hears nothing once %s", async (_, end) => {
+    const onError = vi.fn();
+    const failOnConnect = new Error("Not now.");
+    const flow = start(
+      [mockWallet({ failOnConnect, connectDelayMs: 1_000 }), mockWallet({ id: "other" })],
+      { onError },
+    );
+    flow.connect("mock");
+    await wait(500);
+    end(flow);
+    await wait(5 * 60_000);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  test("may be a new function on every render", async () => {
+    const heard: string[] = [];
+    const options: FlowOptions = { onError: () => void heard.push("first") };
+    const flow = start([lockedWallet()], options);
+    flow.connect("locked");
+    const pending = flow.attempt();
+    options.onError = () => void heard.push("second");
+    flow.rerender();
+    expect(flow.attempt()).toBe(pending);
+    await wait(5 * 60_000);
+    options.onError = () => void heard.push("third");
+    flow.rerender();
+    expect(heard).toEqual(["second"]);
+  });
+
+  test.each([
+    ["the wallet declines", rejectingWallet({ id: "mock" })],
+    ["the deadline", lockedWallet({ id: "mock" })],
+  ])("may throw after %s, which changes nothing about the attempt", async (_, wallet) => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const bug = new Error("The toaster is on fire.");
+    const onError = vi.fn(() => {
+      throw bug;
+    });
+    const flow = start([wallet], { onError, timeoutMs: 1_000 });
+    flow.connect("mock");
+    await wait(1_000);
+    expect(flow.attempt().status).toBe("failed");
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls).toEqual([[expect.stringContaining("onError"), bug]]);
   });
 });
 

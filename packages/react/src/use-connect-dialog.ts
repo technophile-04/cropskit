@@ -25,8 +25,8 @@ export type ConnectView =
       /** Wallet apps on this device. Empty where links cannot open any. */
       links: readonly MobileLink[];
       /**
-       * The links have no `href` until they are `ready`. `setOpen(true)` prepares those that a picker
-       * shows as `idle`, and `retry` those that `failed`.
+       * The links have no `href` until they are `ready`. `prepareLinks` prepares those that are `idle`,
+       * and `retry` those that `failed`.
        */
       linksStatus: "idle" | "pending" | "ready" | "failed";
     }
@@ -59,7 +59,7 @@ export type ConnectDialog = {
   isOpen: boolean;
   /**
    * Closing calls off whatever is under way. Opening prepares the links on a phone. On a computer they
-   * stay `idle`, and a second `setOpen(true)` from the picker prepares them.
+   * stay `idle` until `prepareLinks`.
    */
   setOpen: (isOpen: boolean) => void;
   /**
@@ -67,6 +67,11 @@ export type ConnectDialog = {
    * so it prepares none, and contacts no relay.
    */
   browse: () => void;
+  /**
+   * Gives the picker's `idle` links their `href`, which contacts the relay. Call it when the user asks
+   * for a wallet app. Does nothing for links in any other state, or while there is no picker.
+   */
+  prepareLinks: () => void;
   /** Stays as it was while the dialog closes, so that an exit animation has something to show. */
   view: ConnectView;
   /** Asks this wallet, instead of any other. Opens the dialog if it is closed. */
@@ -310,7 +315,8 @@ export function useConnectDialog({
     view: live ?? shown,
     setOpen(next) {
       if (next) {
-        // Most people at a computer want something else than a wallet app on it.
+        // Most people at a computer want something else than a wallet app on it. Opening it a second
+        // time is how apps asked for the links before there was `prepareLinks`.
         open(!isComputer() || live?.name === "picker");
         return;
       }
@@ -319,6 +325,9 @@ export function useConnectDialog({
       stop();
     },
     browse: () => open(false),
+    prepareLinks() {
+      if (live?.name === "picker" && live.linksStatus === "idle") back(true);
+    },
     choose(connector) {
       // The way back leads to a picker that this user has not seen yet.
       if (!wantsOpen && isComputer()) setWantsLinks(false);

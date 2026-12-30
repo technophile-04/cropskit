@@ -478,6 +478,33 @@ describe("onError", () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  test.each<
+    [string, number, (requests: ReturnType<typeof scripted>["requests"]) => Promise<unknown>]
+  >([
+    ["an unsupported chain", 5, async () => {}],
+    ["a wallet that declines", sepolia.id, async ([request]) => request?.fail(declined)],
+    ["the deadline", sepolia.id, () => vi.advanceTimersByTimeAsync(1_000)],
+  ])("may throw after %s, which changes nothing about the switch", async (_, chainId, fail) => {
+    const { wallet, requests } = scripted();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+    const bug = new Error("The toaster is on fire.");
+    const onError = vi.fn(() => {
+      throw bug;
+    });
+    const { result, use, ask } = await openWith({ onError, timeoutMs: 1_000 }, wallet);
+    await use("mock");
+    fakeClock();
+    const answers = ask(chainId);
+    await act(async () => {
+      await fail(requests);
+    });
+    expect(await settled(answers)).toEqual([false]);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(result.current.state.status).toBe("failed");
+    expect(logged.mock.calls).toEqual([[expect.stringContaining("onError"), bug]]);
+  });
+
   test("may ask again at once", async () => {
     const { wallet, requests } = scripted();
     const config = browser().load([wallet]);

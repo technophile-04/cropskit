@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { wallet } from "@cropskit/core";
 import { pairingConnector } from "@cropskit/core/pairing";
-import { type MobileWallet, useConnectDialog, useDisconnectWallet } from "@cropskit/react";
+import {
+  type ConnectDialogOptions,
+  type MobileWallet,
+  useConnectDialog,
+  useDisconnectWallet,
+} from "@cropskit/react";
 import { lockedWallet, mockWallet, rejectingWallet } from "@cropskit/testing";
 import { act, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
@@ -18,10 +23,17 @@ afterEach(() => {
 
 const wait = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function start(connectors: CreateConnectorFn[], mobileWallets?: readonly MobileWallet[]) {
+async function start(
+  connectors: CreateConnectorFn[],
+  mobileWallets?: readonly MobileWallet[],
+  options?: ConnectDialogOptions,
+) {
   const config = browser().load(connectors);
   const { result, unmount } = renderHook(
-    () => ({ ...useConnectDialog({ mobileWallets }), disconnect: useDisconnectWallet() }),
+    () => ({
+      ...useConnectDialog({ ...options, mobileWallets }),
+      disconnect: useDisconnectWallet(),
+    }),
     {
       wrapper: ({ children }) => (
         <StrictMode>
@@ -266,6 +278,40 @@ describe("choosing a wallet", () => {
   });
 });
 
+describe("onError", () => {
+  test("hears why a wallet did not connect, also when the dialog has nothing to explain", async () => {
+    const onError = vi.fn();
+    const closed = Object.assign(new Error("Closed"), { code: 4001 });
+    const app = await start([rejectingWallet(), vendor(closed)], [], { onError });
+    app.open();
+    for (const id of ["rejecting", "mock"]) {
+      app.choose(id);
+      await wait(100);
+    }
+    expect(app.view()).toMatchObject({ name: "picker" });
+    expect(onError.mock.calls).toEqual([
+      [expect.objectContaining({ code: "E_USER_REJECTED" })],
+      [expect.objectContaining({ code: "E_USER_REJECTED" })],
+    ]);
+  });
+
+  test.each<[string, (app: Awaited<ReturnType<typeof start>>) => void]>([
+    ["closes the dialog", (app) => app.act((dialog) => dialog.setOpen(false))],
+    ["goes back", (app) => app.act((dialog) => dialog.back())],
+    ["leaves the page", (app) => app.unmount()],
+  ])("hears nothing of a code that is withdrawn because the user %s", async (_, leave) => {
+    const onError = vi.fn();
+    const { connector, pairings } = phone();
+    const app = await start([connector], [], { onError });
+    app.open();
+    app.choose("phone");
+    leave(app);
+    pairings[0]?.fail(new Error("Withdrawn"));
+    await wait(5 * 60_000);
+    expect(onError).not.toHaveBeenCalled();
+  });
+});
+
 describe("pairing with a phone", () => {
   test("shows the code and when it expires, and keeps the session that comes of it", async () => {
     const { connector, pairings } = phone();
@@ -398,12 +444,16 @@ describe("wallet apps on a computer", () => {
     const { connector, pairings, active } = phone();
     const app = await start([connector, lockedWallet()], [desk]);
     app.open();
-    app.open();
-    expect(app.view()).toMatchObject({
+    app.act((dialog) => dialog.prepareLinks());
+    const ready = {
       name: "picker",
       linksStatus: "ready",
       links: [{ href: `desk://wc?uri=${encodeURIComponent(uri(1))}` }],
-    });
+    };
+    expect(app.view()).toMatchObject(ready);
+    // They are there already, so this keeps the code that the user may be about to follow.
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.view()).toMatchObject(ready);
     app.act((dialog) => dialog.setOpen(false));
     await wait();
     expect(active()).toHaveLength(0);
@@ -411,6 +461,28 @@ describe("wallet apps on a computer", () => {
     app.act((dialog) => dialog.back());
     expect(app.view()).toMatchObject(idle);
     expect(pairings).toHaveLength(1);
+  });
+
+  test("get their links from opening the dialog twice too, as apps did before", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [desk]);
+    app.open();
+    app.open();
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
+    expect(pairings).toHaveLength(1);
+  });
+
+  test("get no links while the picker is not on screen", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector, lockedWallet()], [desk]);
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.dialog().isOpen).toBe(false);
+    app.choose("locked");
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.view()).toMatchObject({ name: "pending", connector: { id: "locked" } });
+    app.act((dialog) => dialog.back());
+    expect(app.view()).toMatchObject(idle);
+    expect(pairings).toHaveLength(0);
   });
 
   test("leave the QR code one click away", async () => {
@@ -485,7 +557,7 @@ describe("opening a wallet on the same phone", () => {
     expect(pairings).toHaveLength(1);
     expect(active()).toHaveLength(0);
 
-    app.open();
+    app.act((dialog) => dialog.prepareLinks());
     expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
     expect(pairings).toHaveLength(2);
   });

@@ -492,7 +492,7 @@ function Picker({ view: { groups, links, linksStatus }, dialog }: PickerProps) {
               size="lg"
               className="h-14 justify-start gap-3 px-3"
               data-slot="show-links"
-              onClick={() => dialog.setOpen(true)}
+              onClick={dialog.prepareLinks}
             >
               <Wallet className="size-8 p-1.5" />
               Open a wallet app

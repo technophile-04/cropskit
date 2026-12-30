@@ -1,8 +1,9 @@
 import { CropsKitError, normalizeError, projectWalletState } from "@cropskit/core";
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import type { Chain } from "viem";
 import { type Config, type Connector, useChains, useConfig } from "wagmi";
 import { switchChain } from "wagmi/actions";
+import { type OnError, useReport } from "./use-report.ts";
 import { useWallet } from "./use-wallet.ts";
 
 export type NetworkSwitchOptions = {
@@ -10,9 +11,10 @@ export type NetworkSwitchOptions = {
   timeoutMs?: number | undefined;
   /**
    * Called once for each switch that fails, with the error of the `failed` state. A switch that is
-   * cancelled or forgotten did not fail. It may be a new function on every render.
+   * cancelled or forgotten did not fail. It may be a new function on every render, and an error that it
+   * throws is only logged.
    */
-  onError?: ((error: CropsKitError) => void) | undefined;
+  onError?: OnError | undefined;
 };
 
 export type NetworkSwitchState =
@@ -61,7 +63,7 @@ async function requestChain(config: Config, connector: Connector, chainId: numbe
 }
 
 /** The Network Switches of one caller, one at a time. */
-function createSwitch(config: Config) {
+function createSwitch(config: Config, report: OnError) {
   const listeners = new Set<() => void>();
   let state = IDLE;
   let isGone = false;
@@ -82,11 +84,7 @@ function createSwitch(config: Config) {
   };
   const cancel = (): void => setState(IDLE);
 
-  const switchTo = async (
-    chainId: number,
-    timeoutMs: number,
-    onError: (error: CropsKitError) => void,
-  ): Promise<boolean> => {
+  const switchTo = async (chainId: number, timeoutMs: number): Promise<boolean> => {
     const requester = holderOf(config);
     // While this one is pending, a second request would only stack prompts in the wallet. That does
     // not cover a prompt that is still open after `cancel`, or the switch of another component.
@@ -100,7 +98,7 @@ function createSwitch(config: Config) {
       if (state !== pending) return;
       const error = normalizeError(cause);
       setState({ status: "failed", targetChainId: chainId, error });
-      onError(error);
+      report(error);
     };
     setState(pending);
     // Some wallets would go there all the same, and leave the app on a chain that it cannot read.
@@ -163,18 +161,13 @@ export function useNetworkSwitch({
   const config = useConfig();
   const wallet = useWallet();
   const chains = useChains();
-  const network = useMemo(() => createSwitch(config), [config]);
+  const report = useReport(onError);
+  const network = useMemo(() => createSwitch(config, report), [config, report]);
   const state = useSyncExternalStore(network.subscribe, network.read, () => IDLE);
-  // `useEffectEvent` would do, but React 19.0 and 19.1 do not have it.
-  const latestOnError = useRef(onError);
-  // Both before the layout effects of the component itself, which may already call `switchTo`.
-  useLayoutEffect(() => {
-    latestOnError.current = onError;
-  });
+  // Before the layout effects of the component itself, which may already call `switchTo`.
   useLayoutEffect(() => network.mount(), [network]);
   const switchTo = useCallback(
-    (chainId: number) =>
-      network.switchTo(chainId, timeoutMs, (error) => latestOnError.current?.(error)),
+    (chainId: number) => network.switchTo(chainId, timeoutMs),
     [network, timeoutMs],
   );
   const current = wallet.status === "connected" ? wallet.chain : undefined;

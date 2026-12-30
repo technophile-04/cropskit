@@ -8,12 +8,19 @@ import {
 import { useMemo, useSyncExternalStore } from "react";
 import { type Config, type Connector, useConfig } from "wagmi";
 import { connect } from "wagmi/actions";
+import { type OnError, useReport } from "./use-report.ts";
 
 export type ConnectFlowOptions = {
   /** When to mark an attempt as `delayed`. Defaults to 4 seconds. */
   delayedMs?: number | undefined;
   /** When to give up on the wallet. Defaults to 5 minutes, as long as a pairing code lasts. */
   timeoutMs?: number | undefined;
+  /**
+   * Called once for each attempt that fails, with the error of the `failed` attempt. One that is
+   * cancelled or replaced did not fail. It may be a new function on every render, and an error that it
+   * throws is only logged.
+   */
+  onError?: OnError | undefined;
 };
 
 export type ConnectFlow = {
@@ -29,7 +36,7 @@ export type ConnectFlow = {
 };
 
 export type Answer = Awaited<ReturnType<Connector["connect"]>>;
-type FlowOptions = ConnectFlowOptions & {
+type FlowOptions = Omit<ConnectFlowOptions, "onError"> & {
   /** Asks the wallet to connect, in place of a plain `connect`. */
   askWallet?: (connector: Connector) => Promise<Answer>;
 };
@@ -53,7 +60,10 @@ function admit(config: Config, connector: Connector, answer: Answer): Promise<un
 }
 
 /** The Connection Attempts of one caller. */
-export function createFlow(config: Config): {
+export function createFlow(
+  config: Config,
+  report?: OnError,
+): {
   read: () => ConnectAttempt;
   subscribe: (listener: () => void) => () => void;
   connect: (connector: Connector, options: FlowOptions) => void;
@@ -86,6 +96,7 @@ export function createFlow(config: Config): {
         }));
     }
     for (const listener of listeners) listener();
+    if (next.status === "failed") report?.(next.error);
   };
 
   const isConnected = ({ uid }: Connector): boolean => config.state.connections.has(uid);
@@ -175,9 +186,14 @@ export function createFlow(config: Config): {
  *
  * An approval that comes after the user cancelled or chose another wallet is turned down.
  */
-export function useConnectFlow({ delayedMs, timeoutMs }: ConnectFlowOptions = {}): ConnectFlow {
+export function useConnectFlow({
+  delayedMs,
+  timeoutMs,
+  onError,
+}: ConnectFlowOptions = {}): ConnectFlow {
   const config = useConfig();
-  const flow = useMemo(() => createFlow(config), [config]);
+  const report = useReport(onError);
+  const flow = useMemo(() => createFlow(config, report), [config, report]);
   const attempt = useSyncExternalStore(flow.subscribe, flow.read, () => IDLE);
   const actions = useMemo(() => {
     const options = { delayedMs, timeoutMs };

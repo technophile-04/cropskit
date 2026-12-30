@@ -44,7 +44,7 @@ test("passes when every budgeted package is under its limit", () => {
 
 test.each([
   ["core", 5_500],
-  ["react", 5_000],
+  ["react", 5_500],
   ["ui", 10_500],
 ])("fails when %s goes over its budget", (name, bytes) => {
   const { ok, output } = checkSize({ [name]: { "index.js": moduleOf(bytes) } });

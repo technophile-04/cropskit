@@ -23,6 +23,7 @@ const showing = (view: ConnectView): ConnectDialog => ({
   view,
   setOpen: none,
   browse: none,
+  prepareLinks: none,
   choose: none,
   follow: none,
   showCode: none,

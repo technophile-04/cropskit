@@ -339,7 +339,7 @@ function MobileLinks({ view, dialog }: MobileLinksProps): ReactNode {
   const { links, linksStatus } = view;
   if (linksStatus === "idle")
     return (
-      <button type="button" data-slot="show-links" onClick={() => dialog.setOpen(true)}>
+      <button type="button" data-slot="show-links" onClick={dialog.prepareLinks}>
         <WalletIcon name="">
           <Icon name="wallet" />
         </WalletIcon>

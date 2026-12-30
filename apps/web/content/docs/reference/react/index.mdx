@@ -178,13 +178,15 @@ Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 type ConnectFlowOptions = {
   delayedMs?: number | undefined;
   timeoutMs?: number | undefined;
+  onError?: ((error: CropsKitError) => void) | undefined;
 };
 ```
 
-Timing options for `useConnectFlow`.
+Deadlines and failure callback for `useConnectFlow`.
 
 - `delayedMs`: Delay in milliseconds before marking a pending attempt `delayed`. Defaults to `4000`.
 - `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
+- `onError`: Called once each time an attempt becomes `failed`, with the same `CropsKitError` as the attempt, for example to report it. A user who declines counts as a failure, with the code `E_USER_REJECTED`. Not called when an attempt is cancelled or superseded, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending attempt. An error that it throws is logged and changes nothing about the attempt.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -258,7 +260,7 @@ type NetworkSwitchOptions = {
 Deadline and failure callback for `useNetworkSwitch`.
 
 - `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
-- `onError`: Called once each time a switch becomes `failed`, with the same `CropsKitError` as the state, for example to show a toast. Not called when a switch is cancelled, when the account or the Wallet changes, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending switch.
+- `onError`: Called once each time a switch becomes `failed`, with the same `CropsKitError` as the state, for example to show a toast. Not called when a switch is cancelled, when the account or the Wallet changes, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending switch. An error that it throws is logged, so `switchTo` still never rejects.
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 
@@ -358,7 +360,7 @@ export function NativeDialog() {
 }
 ```
 
-On a computer, `view.links` holds the entries of `mobileWallets` that have a `desktopLink`. They stay `idle` without an `href` when the dialog opens, so that opening it contacts no pairing relay. Render one button in place of rows that cannot be clicked, and have it call `setOpen(true)` to prepare the links:
+On a computer, `view.links` holds the entries of `mobileWallets` that have a `desktopLink`. They stay `idle` without an `href` when the dialog opens, so that opening it contacts no pairing relay. Render one button in place of rows that cannot be clicked, and have it call `prepareLinks`:
 
 ```tsx
 // [!fold]
@@ -366,10 +368,10 @@ import type { ConnectDialog } from "@cropskit/react";
 
 // [!endfold]
 export function WalletAppLinks({ dialog }: { dialog: ConnectDialog }) {
-  const { view, setOpen, follow, retry } = dialog;
+  const { view, prepareLinks, follow, retry } = dialog;
   if (view.name !== "picker" || view.links.length === 0) return null;
   if (view.linksStatus === "idle")
-    return <button onClick={() => setOpen(true)}>Open a wallet app</button>; // [!code focus]
+    return <button onClick={prepareLinks}>Open a wallet app</button>; // [!code focus]
   if (view.linksStatus === "failed") return <button onClick={retry}>Try again</button>;
   return view.links.map(({ wallet, href }) =>
     href ? (
@@ -395,7 +397,7 @@ type ConnectDialogOptions = ConnectFlowOptions & {
 };
 ```
 
-Options for `useConnectDialog`, extending `ConnectFlowOptions`.
+Options for `useConnectDialog`, extending [`ConnectFlowOptions`](#ConnectFlowOptions). Its `onError` also hears of failures that the dialog does not explain, such as a visitor closing the window of an `external`-presenting Wallet.
 
 - `mobileWallets`: Mobile wallet entries surfaced as direct deep links on phones, and on computers for entries with a `desktopLink`. Requires a connector backed by a [Pairing Transport](/docs/learn/pairing-and-mobile#pairing-transport).
 
@@ -408,6 +410,7 @@ type ConnectDialog = {
   isOpen: boolean;
   setOpen: (isOpen: boolean) => void;
   browse: () => void;
+  prepareLinks: () => void;
   view: ConnectView;
   choose: (connector: Connector) => void;
   follow: (walletId: string) => void;
@@ -420,8 +423,9 @@ type ConnectDialog = {
 Controller object returned by `useConnectDialog`.
 
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
-- `setOpen`: Opens or closes the dialog. Closing cancels any active Connection Attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle`, and calling `setOpen(true)` again from the picker prepares them.
-- `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `setOpen(true)`.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active Connection Attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle` until `prepareLinks`.
+- `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `prepareLinks`.
+- `prepareLinks`: Gives the picker's `idle` links their `href`, which contacts the pairing relay. Call it when the visitor asks for a wallet app. Does nothing for links in any other state, or while the picker is not showing.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
 - `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.
 - `follow`: Call inside a mobile deep link's `onClick` handler without calling `preventDefault()`, allowing the browser to navigate to the wallet app.
@@ -461,7 +465,7 @@ type ConnectView =
 
 Discriminated view state machine for custom connect dialogs:
 
-- `picker`: Grouped wallet list and mobile deep `links`. A link has an `href` once `linksStatus` is `ready`. Call `setOpen(true)` to prepare `idle` links, and `retry()` to prepare `failed` ones again.
+- `picker`: Grouped wallet list and mobile deep `links`. A link has an `href` once `linksStatus` is `ready`. Call `prepareLinks()` to prepare `idle` links, and `retry()` to prepare `failed` ones again.
 - `empty`: No connectors are available in this browser.
 - `pending`: Waiting for user approval in the selected Wallet.
 - `qr`: Pairing QR view (`uri` populates once the pairing relay responds).
