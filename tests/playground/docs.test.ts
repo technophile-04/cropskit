@@ -225,6 +225,8 @@ describe.concurrent("a long signature", () => {
       blockWith(page, declaration)
         .locator("xpath=..")
         .getByRole("button", { name: /full type/ });
+    // A busy runner takes a while to draw it, and `count` does not wait.
+    await togglesAfter("type ConnectDialog = {").first().waitFor();
     // Ten lines, and seven.
     expect(await togglesAfter("type ConnectDialog = {").count()).toBe(1);
     expect(await blockWith(page, "type ConnectFlow = {").locator(".line:visible").count()).toBe(7);
