@@ -1,4 +1,5 @@
 /** The checks on how pages refer to each other, and on the URLs that they have had. */
+import { isScenarioId } from "../../apps/web/src/components/lab/scenarios.ts";
 import type { Page } from "./site.ts";
 
 export type Urls = Record<string, readonly string[]>;
@@ -6,6 +7,12 @@ export type Redirects = Record<string, string>;
 
 /** Pages of the site that are not docs. */
 const OTHER_PAGES = new Set(["/", "/lab", "/llms.txt", "/llms-full.txt"]);
+
+const LAB = "/lab?scenario=";
+
+/** The lab opens its first scenario for one that it does not know, so nobody would notice a typo. */
+const isOtherPage = (href: string): boolean =>
+  OTHER_PAGES.has(href) || (href.startsWith(LAB) && isScenarioId(href.slice(LAB.length)));
 
 const ERRORS_PAGE = "/docs/reference/core/errors";
 
@@ -84,7 +91,7 @@ export function checkLinks(pages: readonly Page[], urls: Urls): string[] {
   );
   const links = pages.flatMap(({ file, url, links: all }) =>
     all.flatMap(({ href, line }) => {
-      if (/^[a-z]+:/.test(href) || OTHER_PAGES.has(href)) return [];
+      if (/^[a-z]+:/.test(href) || isOtherPage(href)) return [];
       const target = href.startsWith("#") ? `${url}${href}` : href;
       return hasUrl(urls, target) ? [] : [`${file}:${line} ${href} does not exist`];
     }),

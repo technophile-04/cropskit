@@ -9,6 +9,16 @@ const chart = page.getByRole("region", { name: "Initial JavaScript" });
 const readout = chart.getByRole("status");
 const network = page.getByRole("region", { name: "Requests before Connect" });
 
+const press = (group: string, name: string) =>
+  chart.getByRole("group", { name: group }).getByRole("button", { name, exact: true });
+const bars = () => chart.getByRole("button", { name: /kB$/ }).elements();
+const shows = async ({ kitOnly }: { kitOnly: { jsLoaded: number } }, note: string) => {
+  const bytes = kitOnly.jsLoaded.toLocaleString("en-US");
+  await expect.poll(() => readout.element().textContent).toContain(`${bytes} bytes`);
+  expect(readout.element().textContent).toContain(note);
+  expect(bars()).toHaveLength(4);
+};
+
 beforeEach(() => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
@@ -20,20 +30,19 @@ beforeEach(() => {
 });
 
 test("starts with comparable mobile setups and switches only the cropskit bar", async () => {
-  const mobile = chart.getByRole("button", { name: "+ WalletConnect", exact: true });
-  const core = chart.getByRole("button", { name: "Core + UI" });
   const trace = network.getByRole("status");
   await network.getByRole("button", { name: /AppKit/ }).click();
-  await expect.element(mobile).toHaveAttribute("aria-pressed", "true");
-  await expect
-    .poll(() => readout.element().textContent)
-    .toContain(apps["cropskit with WalletConnect"].kitOnly.jsLoaded.toLocaleString("en-US"));
-  await core.click();
-  await expect
-    .poll(() => readout.element().textContent)
-    .toContain(apps.cropskit.kitOnly.jsLoaded.toLocaleString("en-US"));
-  await expect.poll(() => readout.element().textContent).toContain("Base UI");
-  await mobile.click();
+  await expect.element(press("UI", "Prebuilt")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(press("WalletConnect", "On")).toHaveAttribute("aria-pressed", "true");
+  await shows(apps["cropskit with WalletConnect"], "Base UI");
+  await press("UI", "Headless").click();
+  await expect.element(press("UI", "Prebuilt")).toHaveAttribute("aria-pressed", "false");
+  await shows(apps["cropskit headless with WalletConnect"], "native <dialog>");
+  await press("WalletConnect", "Off").click();
+  await shows(apps["cropskit headless"], "native <dialog>");
+  await press("UI", "Prebuilt").click();
+  await shows(apps.cropskit, "Base UI");
+  await press("WalletConnect", "On").click();
   await expect.poll(() => readout.element().textContent).toContain("cropskit + WalletConnect");
   await expect.poll(() => trace.element().textContent).toContain("AppKit");
 });
@@ -65,7 +74,9 @@ test("shows the measured destinations and request counts for each kit", async ()
     [/RainbowKit/, apps["@rainbow-me/rainbowkit@2.2.11"]],
     [/^cropskit \d/, apps.cropskit],
     [/AppKit/, apps["@reown/appkit@2.0.0"]],
-    [/WalletConnect/, apps["cropskit with WalletConnect"]],
+    [/^cropskit \+ WalletConnect/, apps["cropskit with WalletConnect"]],
+    [/^cropskit headless \d/, apps["cropskit headless"]],
+    [/^cropskit headless \+ WalletConnect/, apps["cropskit headless with WalletConnect"]],
     [/ConnectKit/, apps["connectkit@1.9.2"]],
   ] as const) {
     const button = network.getByRole("button", { name });

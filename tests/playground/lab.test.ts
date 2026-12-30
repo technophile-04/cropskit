@@ -164,7 +164,7 @@ describe.concurrent("the playground", () => {
         ["wagmi 3, React 19", "wagmi 2, React 19", "wagmi 2, React 18", "wagmi 3, React 19"],
       ],
       ["JavaScript the kit adds at page load", ["93 kB", "568 kB", "597 kB", "748 kB"]],
-      ["Requests in 10 idle seconds, before any click", ["0", "2", "45", "17"]],
+      ["Requests in 10 idle seconds, before any click", ["0", "2", "45", "18"]],
       ["License", ["MIT", "MIT", "BSD-2-Clause", "Proprietary (Reown Community License)"]],
     ] as const)
       expect(

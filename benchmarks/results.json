@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-30",
   "environment": {
     "node": "v24.18.1",
     "platform": "darwin arm64",
@@ -15,13 +15,13 @@
   ],
   "innerLoop": {
     "command": "vp check",
-    "medianMs": 1339,
+    "medianMs": 1546,
     "runsMs": [
-      1351,
-      1328,
-      1339,
-      1333,
-      1349
+      1546,
+      1467,
+      1549,
+      1549,
+      1489
     ]
   },
   "apps": {
@@ -68,8 +68,8 @@
         "total": 0
       },
       "nodeModules": {
-        "bytes": 286570931,
-        "packages": 400
+        "bytes": 286611531,
+        "packages": 402
       },
       "idle": {
         "requests": 0,
@@ -94,8 +94,8 @@
         "total": 0
       },
       "nodeModules": {
-        "bytes": 283205891,
-        "packages": 402
+        "bytes": 283246491,
+        "packages": 404
       },
       "idle": {
         "requests": 0,
@@ -115,15 +115,15 @@
         "react-dom": "19.3.1"
       },
       "js": {
-        "loaded": 180210,
-        "total": 182152
+        "loaded": 180305,
+        "total": 182247
       },
       "css": {
-        "loaded": 5731,
-        "total": 5731
+        "loaded": 6211,
+        "total": 6211
       },
       "nodeModules": {
-        "bytes": 80564421,
+        "bytes": 80590152,
         "packages": 37
       },
       "idle": {
@@ -133,10 +133,10 @@
       },
       "kitOnly": {
         "baseline": "wagmi 3, React 19",
-        "jsLoaded": 87855,
-        "jsTotal": 89797,
-        "cssLoaded": 5731,
-        "nodeModulesBytes": 13050374,
+        "jsLoaded": 87950,
+        "jsTotal": 89892,
+        "cssLoaded": 6211,
+        "nodeModulesBytes": 13076105,
         "packages": 12
       }
     },
@@ -154,15 +154,15 @@
         "react-dom": "19.3.1"
       },
       "js": {
-        "loaded": 185579,
-        "total": 321847
+        "loaded": 185710,
+        "total": 321978
       },
       "css": {
-        "loaded": 5731,
-        "total": 5731
+        "loaded": 6211,
+        "total": 6211
       },
       "nodeModules": {
-        "bytes": 116740200,
+        "bytes": 116786092,
         "packages": 112
       },
       "idle": {
@@ -172,11 +172,85 @@
       },
       "kitOnly": {
         "baseline": "wagmi 3, React 19",
-        "jsLoaded": 93224,
-        "jsTotal": 229492,
-        "cssLoaded": 5731,
-        "nodeModulesBytes": 49226153,
+        "jsLoaded": 93355,
+        "jsTotal": 229623,
+        "cssLoaded": 6211,
+        "nodeModulesBytes": 49272045,
         "packages": 87
+      }
+    },
+    "cropskit headless": {
+      "dependencies": {
+        "@cropskit/core": "latest",
+        "@cropskit/react": "latest",
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 100564,
+        "total": 100564
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 67708532,
+        "packages": 27
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      },
+      "kitOnly": {
+        "baseline": "wagmi 3, React 19",
+        "jsLoaded": 8209,
+        "jsTotal": 8209,
+        "cssLoaded": 0,
+        "nodeModulesBytes": 194485,
+        "packages": 2
+      }
+    },
+    "cropskit headless with WalletConnect": {
+      "dependencies": {
+        "@cropskit/core": "latest",
+        "@cropskit/react": "latest",
+        "@cropskit/walletconnect": "latest",
+        "@walletconnect/universal-provider": "2.26.2",
+        "wagmi": "3.7.12",
+        "viem": "2.58.15",
+        "@tanstack/react-query": "5.108.9",
+        "react": "19.3.1",
+        "react-dom": "19.3.1"
+      },
+      "js": {
+        "loaded": 108952,
+        "total": 243229
+      },
+      "css": {
+        "loaded": 0,
+        "total": 0
+      },
+      "nodeModules": {
+        "bytes": 103904472,
+        "packages": 102
+      },
+      "idle": {
+        "requests": 0,
+        "webSockets": 0,
+        "hosts": {}
+      },
+      "kitOnly": {
+        "baseline": "wagmi 3, React 19",
+        "jsLoaded": 16597,
+        "jsTotal": 150874,
+        "cssLoaded": 0,
+        "nodeModulesBytes": 36390425,
+        "packages": 77
       }
     },
     "@rainbow-me/rainbowkit@2.2.11": {
@@ -189,16 +263,16 @@
         "react-dom": "19.3.1"
       },
       "js": {
-        "loaded": 660484,
-        "total": 1326465
+        "loaded": 660756,
+        "total": 1326906
       },
       "css": {
         "loaded": 4481,
         "total": 4481
       },
       "nodeModules": {
-        "bytes": 302332305,
-        "packages": 429
+        "bytes": 302382266,
+        "packages": 431
       },
       "idle": {
         "requests": 2,
@@ -210,10 +284,10 @@
       },
       "kitOnly": {
         "baseline": "wagmi 2, React 19",
-        "jsLoaded": 568143,
-        "jsTotal": 1234124,
+        "jsLoaded": 568415,
+        "jsTotal": 1234565,
         "cssLoaded": 4481,
-        "nodeModulesBytes": 15761374,
+        "nodeModulesBytes": 15770735,
         "packages": 29
       }
     },
@@ -236,15 +310,15 @@
         "total": 0
       },
       "nodeModules": {
-        "bytes": 258655256,
-        "packages": 319
+        "bytes": 258718415,
+        "packages": 322
       },
       "idle": {
-        "requests": 17,
+        "requests": 18,
         "webSockets": 0,
         "hosts": {
           "api.web3modal.org": 4,
-          "cca-lite.coinbase.com": 5,
+          "cca-lite.coinbase.com": 6,
           "fonts.reown.com": 8
         }
       },
@@ -253,8 +327,8 @@
         "jsLoaded": 747793,
         "jsTotal": 1013961,
         "cssLoaded": 0,
-        "nodeModulesBytes": 191141209,
-        "packages": 294
+        "nodeModulesBytes": 191204368,
+        "packages": 297
       }
     },
     "connectkit@1.9.2": {
@@ -268,15 +342,15 @@
       },
       "js": {
         "loaded": 666514,
-        "total": 1187592
+        "total": 1187607
       },
       "css": {
         "loaded": 0,
         "total": 0
       },
       "nodeModules": {
-        "bytes": 301919149,
-        "packages": 488
+        "bytes": 301960963,
+        "packages": 490
       },
       "idle": {
         "requests": 45,
@@ -290,9 +364,9 @@
       "kitOnly": {
         "baseline": "wagmi 2, React 18",
         "jsLoaded": 596692,
-        "jsTotal": 1117770,
+        "jsTotal": 1117785,
         "cssLoaded": 0,
-        "nodeModulesBytes": 18713258,
+        "nodeModulesBytes": 18714472,
         "packages": 86
       }
     }

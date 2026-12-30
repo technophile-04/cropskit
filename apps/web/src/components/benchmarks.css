@@ -1,4 +1,5 @@
 .kit-matrix,
+.edge-matrix,
 .bench {
   container-type: inline-size;
   --accent: var(--color-fd-primary);
@@ -69,6 +70,78 @@
   }
 }
 
+.edge-matrix table {
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  & :is(th, td) {
+    padding: 0.75rem;
+    vertical-align: top;
+    white-space: normal;
+  }
+  & th:first-child {
+    width: 20%;
+  }
+  & th:last-child {
+    width: 16%;
+  }
+  & td:nth-child(2) {
+    color: var(--soft);
+  }
+  & :nth-child(3):is(th, td) {
+    background: var(--tint);
+  }
+  & th:nth-child(3) {
+    color: var(--accent);
+  }
+  & a {
+    text-underline-offset: 3px;
+  }
+}
+/* Too narrow for four columns, so each row becomes a block that names its cells. */
+@container (width < 38rem) {
+  .edge-matrix table {
+    font-size: 0.875rem;
+    & thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    & tbody,
+    & tr,
+    & td {
+      display: block;
+    }
+    & td {
+      border-inline-start: 0;
+    }
+    & td:first-child {
+      padding-block: 0.65rem;
+      font-size: 1rem;
+      background: var(--color-fd-muted);
+    }
+    & td:not(:first-child)::before {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+    & td:nth-child(2)::before {
+      content: "What breaks";
+    }
+    & td:nth-child(3)::before {
+      content: "How cropskit handles it";
+      color: var(--accent);
+    }
+    & td:nth-child(4)::before {
+      content: "Verify";
+    }
+  }
+}
+
 .bench {
   color: var(--color-fd-foreground);
   font-size: 0.875rem;
@@ -115,12 +188,24 @@
   flex-wrap: wrap;
   gap: 0.6rem;
 }
+.bench-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.bench-option {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
 .bench-toggle {
   display: flex;
   background: var(--color-fd-muted);
   border-radius: 0.5rem;
   padding: 0.2rem;
-  font-size: 0.8125rem;
   & button {
     min-height: 2.25rem;
     border-radius: 0.35rem;

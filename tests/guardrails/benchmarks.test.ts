@@ -6,6 +6,8 @@ const { apps } = results;
 const setups = [
   ["cropskit", apps.cropskit],
   ["cropskit + WalletConnect", apps["cropskit with WalletConnect"]],
+  ["cropskit headless", apps["cropskit headless"]],
+  ["cropskit headless + WalletConnect", apps["cropskit headless with WalletConnect"]],
   ["RainbowKit 2.2.11", apps["@rainbow-me/rainbowkit@2.2.11"]],
   ["ConnectKit 1.9.2", apps["connectkit@1.9.2"]],
   ["AppKit 2.0.0", apps["@reown/appkit@2.0.0"]],

@@ -248,3 +248,82 @@ test.for([
     expected(await page.locator(`#${anchor}`).count()).toBe(1);
   },
 );
+
+describe.concurrent("the benchmarks page", () => {
+  // The last one is a 640 px window at 200% zoom.
+  test.for([
+    { width: 1280, height: 900, colorScheme: "light" },
+    { width: 1280, height: 900, colorScheme: "dark" },
+    { width: 320, height: 640, colorScheme: "dark" },
+    { width: 320, height: 450, colorScheme: "light", deviceScaleFactor: 2 },
+  ] as const)(
+    "fits $width x $height in $colorScheme, with a strict CSP and every setup in reach",
+    async ({ width, height, ...options }, { expect: expected, onTestFinished }) => {
+      const page = await open("/docs/guides/benchmarks", 20_000, {
+        viewport: { width, height },
+        ...options,
+      });
+      onTestFinished(() => page.close());
+      const sections = page.locator(".bench, .edge-matrix");
+      expected(await sections.count()).toBe(2);
+      expected(
+        await page.locator(":is(.bench, .edge-matrix):is([style], :has([style]))").count(),
+      ).toBe(0);
+      // Fumadocs has inline styles of its own, so the policy only starts once they are there.
+      await page.evaluate(() => {
+        document.addEventListener("securitypolicyviolation", ({ violatedDirective }) => {
+          document.documentElement.dataset.violation = violatedDirective;
+        });
+        const policy = document.createElement("meta");
+        policy.httpEquiv = "Content-Security-Policy";
+        policy.content = "style-src 'self'";
+        document.head.append(policy);
+      });
+      const chart = page.getByRole("region", { name: "Initial JavaScript" });
+      await chart.getByRole("button", { name: "Headless" }).click();
+      const readout = chart.getByRole("status");
+      await expected
+        .poll(() => readout.textContent())
+        .toContain("cropskit headless + WalletConnect");
+      await chart.getByRole("button", { name: "Off" }).click();
+      await expected.poll(() => readout.textContent()).not.toContain("WalletConnect");
+
+      const wide = await page.evaluate(() =>
+        [
+          document.documentElement,
+          ...document.querySelectorAll<HTMLElement>(
+            ":is(.bench, .edge-matrix), :is(.bench, .edge-matrix) *",
+          ),
+        ]
+          .filter((element) => element.closest("svg, thead, .sr-only") === null)
+          .filter(
+            ({ scrollWidth, clientWidth }) => clientWidth > 0 && scrollWidth > clientWidth + 1,
+          )
+          .map(({ tagName, className }) => `${tagName}.${className}`),
+      );
+      expected(wide).toEqual([]);
+      expected(
+        await page.evaluate(() => document.documentElement.dataset.violation),
+      ).toBeUndefined();
+      expected(await auditOf(page, ".bench")).toEqual([]);
+      expected(await auditOf(page, ".edge-matrix")).toEqual([]);
+    },
+  );
+
+  test("leads from a failure mode to its scenario in the lab", async ({
+    expect: expected,
+    onTestFinished,
+  }) => {
+    const page = await open("/docs/guides/benchmarks#edge-cases");
+    onTestFinished(() => page.close());
+    const rows = page.locator(".edge-matrix tbody tr");
+    expected(await rows.count()).toBe(8);
+    // Side by side on a desktop, where the column of the docs is narrow.
+    const cells = await rows.first().locator("td").all();
+    const tops = await Promise.all(cells.map(async (cell) => (await cell.boundingBox())?.y));
+    expected(new Set(tops).size).toBe(1);
+    await rows.first().getByRole("link", { name: "Ghost" }).click();
+    await page.waitForURL("**/lab?scenario=ghost");
+    await page.getByRole("heading", { name: "Ghost reconnect", exact: true }).waitFor();
+  });
+});
