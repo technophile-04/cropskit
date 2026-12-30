@@ -80,9 +80,18 @@ function lastSeen(stored: unknown): number | typeof DISCONNECTED | undefined {
 
 // Registered symbols, so that two installed copies of our packages still agree on them.
 const WARNING: unique symbol = Symbol.for("cropskit.devWalletWarning");
-/** Has `restoreSession` ask the connector on a first visit too. */
+/** Has `restoreSession` ask this on a first visit too, in place of `isAuthorized`. */
 const AUTO_CONNECT: unique symbol = Symbol.for("cropskit.autoConnect");
-type Marks = { [WARNING]?: DevWalletWarning | undefined; [AUTO_CONNECT]?: boolean };
+type Marks = {
+  [WARNING]?: DevWalletWarning | undefined;
+  [AUTO_CONNECT]?: false | ((isFirstVisit: boolean) => Promise<boolean>);
+};
+
+/**
+ * What `restoreSession` knows about the visit while it asks a wallet that may connect by itself.
+ * `undefined` when anyone else asks, such as a user who connects by hand.
+ */
+type Asked = { isFirstVisit: boolean | undefined };
 
 /** Why a connector should not be trusted with real funds, or `undefined` if there is no reason. */
 export function getDevWalletWarning(connector: Connector & Marks): DevWalletWarning | undefined {
@@ -116,15 +125,23 @@ export function devWallet(options: DevWalletOptions = {}): CreateConnectorFn {
   return (config) => {
     const chains = config.chains.filter((chain) => allowLiveNetworks || isLocal(chain));
     const warning = warningFor(chains);
+    const asked: Asked = { isFirstVisit: undefined };
     const connector: ReturnType<CreateConnectorFn> & Marks = sessionConnector({
       id: ID,
       name: warning ? `${name} (live networks)` : name,
       ...(icon !== undefined && { icon }),
       meta: { group: "dev", presents: "inline", listed: chains.length > 0 },
-      session: createSession(config, chains, options),
+      session: createSession(config, chains, options, asked),
     })(config);
     connector[WARNING] = warning;
-    connector[AUTO_CONNECT] = autoConnect;
+    connector[AUTO_CONNECT] =
+      autoConnect &&
+      ((isFirstVisit) => {
+        asked.isFirstVisit = isFirstVisit;
+        const isAuthorized = connector.isAuthorized();
+        asked.isFirstVisit = undefined;
+        return isAuthorized;
+      });
     return connector;
   };
 }
@@ -133,6 +150,7 @@ function createSession(
   config: AppConfig,
   chains: readonly Chain[],
   options: DevWalletOptions,
+  asked: Asked,
 ): Parameters<typeof sessionConnector>[0]["session"] {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `wagmi` types only its own keys.
   const storage = config.storage as {
@@ -199,21 +217,15 @@ function createSession(
     return provider;
   }
 
-  /** The id of the last-used wallet. One that cannot be read counts as none, as in `restoreSession`. */
-  async function readRecent(): Promise<unknown> {
-    try {
-      return await storage?.getItem("recentConnectorId");
-    } catch {
-      return undefined;
-    }
-  }
-
-  /** Whether to connect without being asked, given what `CONNECTED` said and the last-used wallet. */
-  function isWelcome(last: ReturnType<typeof lastSeen>, recent: unknown): boolean {
+  /** Whether to connect without being asked, given what `CONNECTED` said. */
+  function isWelcome(
+    last: ReturnType<typeof lastSeen>,
+    isFirstVisit: boolean | undefined,
+  ): boolean {
     // Without storage, nothing would remember that the user disconnected.
-    if (!options.autoConnect || !storage || last === DISCONNECTED) return false;
+    if (isFirstVisit === undefined || !storage || last === DISCONNECTED) return false;
     // The key can be gone with its tab, while the user never disconnected.
-    return recent === ID ? last !== undefined : recent === null || recent === undefined;
+    return isFirstVisit || last !== undefined;
   }
 
   async function forget(): Promise<void> {
@@ -225,15 +237,15 @@ function createSession(
   const local = chains.find(isLocal);
   return {
     async restore() {
+      // Before the first `await`, because it holds for this call alone.
+      const { isFirstVisit } = asked;
       const last = lastSeen(await storage?.getItem(CONNECTED));
-      const recent = await readRecent();
       // An app may have dropped the chain since the last visit.
       const chain = chains.find(({ id }) => id === last);
-      // With `autoConnect` we are asked without a last-used wallet too. That is a first visit, which
-      // must not end up on a live network, whatever we wrote down before.
-      const isSession = chain && (!options.autoConnect || isLocal(chain) || Boolean(recent));
+      // A first visit must not end up on a live network, whatever we wrote down before.
+      const isSession = chain && (!isFirstVisit || isLocal(chain));
       const provider = isSession ? await open(chain.id) : null;
-      if (provider || !local || !isWelcome(last, recent)) return provider;
+      if (provider || !local || !isWelcome(last, isFirstVisit)) return provider;
       return start(local);
     },
     async login() {

@@ -96,7 +96,8 @@ export function createFlow(
         }));
     }
     for (const listener of listeners) listener();
-    if (next.status === "failed") report?.(next.error);
+    // Another caller asked the same wallet for a code, so this attempt was replaced and did not fail.
+    if (next.status === "failed" && next.error.code !== "E_PAIRING_CANCELLED") report?.(next.error);
   };
 
   const isConnected = ({ uid }: Connector): boolean => config.state.connections.has(uid);
@@ -180,19 +181,12 @@ export function createFlow(
   };
 }
 
-/**
- * Connects a wallet and tracks the Connection Attempt: a hint when the wallet is slow, a deadline,
- * the pairing URI to show, and why it failed. Each call to the hook tracks an attempt of its own.
- *
- * An approval that comes after the user cancelled or chose another wallet is turned down.
- */
-export function useConnectFlow({
-  delayedMs,
-  timeoutMs,
-  onError,
-}: ConnectFlowOptions = {}): ConnectFlow {
+/** `useConnectFlow`, with a way to `read` the attempt as it is now and not as it was rendered. */
+export function useFlow({ delayedMs, timeoutMs, onError }: ConnectFlowOptions = {}): ConnectFlow & {
+  read: () => ConnectAttempt;
+} {
   const config = useConfig();
-  const report = useReport(onError);
+  const report = useReport(config, onError);
   const flow = useMemo(() => createFlow(config, report), [config, report]);
   const attempt = useSyncExternalStore(flow.subscribe, flow.read, () => IDLE);
   const actions = useMemo(() => {
@@ -202,7 +196,19 @@ export function useConnectFlow({
       retry: () => flow.retry(options),
       cancel: flow.cancel,
       reset: flow.reset,
+      read: flow.read,
     };
   }, [flow, delayedMs, timeoutMs]);
   return { attempt, ...actions };
+}
+
+/**
+ * Connects a wallet and tracks the Connection Attempt: a hint when the wallet is slow, a deadline,
+ * the pairing URI to show, and why it failed. Each call to the hook tracks an attempt of its own.
+ *
+ * An approval that comes after the user cancelled or chose another wallet is turned down.
+ */
+export function useConnectFlow(options?: ConnectFlowOptions): ConnectFlow {
+  const { attempt, connect: start, cancel, retry, reset } = useFlow(options);
+  return { attempt, connect: start, cancel, retry, reset };
 }

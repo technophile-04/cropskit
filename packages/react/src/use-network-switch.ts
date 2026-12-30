@@ -161,7 +161,7 @@ export function useNetworkSwitch({
   const config = useConfig();
   const wallet = useWallet();
   const chains = useChains();
-  const report = useReport(onError);
+  const report = useReport(config, onError);
   const network = useMemo(() => createSwitch(config, report), [config, report]);
   const state = useSyncExternalStore(network.subscribe, network.read, () => IDLE);
   // Before the layout effects of the component itself, which may already call `switchTo`.

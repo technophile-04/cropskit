@@ -272,6 +272,36 @@ describe("onError", () => {
   });
 });
 
+/** An app that replaces its wagmi config, as one that adds a chain at runtime does. */
+test("onError hears nothing of an attempt that an older config had under way", async () => {
+  const onError = vi.fn();
+  let config = browser().load([lockedWallet()]);
+  const { result, rerender } = renderHook(() => useConnectFlow({ onError, timeoutMs: 1_000 }), {
+    wrapper: ({ children }) => <Providers config={config}>{children}</Providers>,
+  });
+  act(() => result.current.connect(find(config, "locked")));
+  config = browser().load([lockedWallet()]);
+  rerender();
+  expect(result.current.attempt).toEqual({ status: "idle" });
+  await wait(1_000);
+  expect(onError).not.toHaveBeenCalled();
+
+  act(() => result.current.connect(find(config, "locked")));
+  await wait(1_000);
+  expect(onError.mock.calls).toEqual([[expect.objectContaining({ code: "E_CONNECT_TIMEOUT" })]]);
+});
+
+test("onError may be async, and what it rejects with is only logged", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => logged.mockRestore());
+  const bug = new Error("The toaster is on fire.");
+  const flow = start([rejectingWallet()], { onError: () => Promise.reject(bug) });
+  flow.connect("rejecting");
+  await wait();
+  expect(flow.attempt().status).toBe("failed");
+  expect(logged.mock.calls).toEqual([[expect.stringContaining("onError"), bug]]);
+});
+
 describe("an approval that comes too late", () => {
   test("is turned down after the user cancelled", async () => {
     const flow = start([mockWallet({ connectDelayMs: 1_000 })]);

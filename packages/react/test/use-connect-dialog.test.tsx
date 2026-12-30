@@ -29,12 +29,13 @@ async function start(
   options?: ConnectDialogOptions,
 ) {
   const config = browser().load(connectors);
-  const { result, unmount } = renderHook(
-    () => ({
-      ...useConnectDialog({ ...options, mobileWallets }),
+  const { result, rerender, unmount } = renderHook(
+    (props) => ({
+      ...useConnectDialog({ ...options, ...props }),
       disconnect: useDisconnectWallet(),
     }),
     {
+      initialProps: { mobileWallets },
       wrapper: ({ children }) => (
         <StrictMode>
           <Providers config={config}>{children}</Providers>
@@ -46,6 +47,7 @@ async function start(
   return {
     config,
     unmount,
+    offer: (apps: readonly MobileWallet[]) => rerender({ mobileWallets: apps }),
     dialog: () => result.current,
     view: () => result.current.view,
     act: (run: (dialog: typeof result.current) => unknown) => act(() => void run(result.current)),
@@ -383,8 +385,9 @@ describe("two dialogs in one app", () => {
   test("have one phone between them: the last one that asks gets the code, and keeps it", async () => {
     const { connector, active } = phone();
     const config = browser().load([connector]);
+    const onError = vi.fn();
     const { result } = renderHook(
-      () => ({ page: useConnectDialog(), header: useConnectDialog() }),
+      () => ({ page: useConnectDialog({ onError }), header: useConnectDialog({ onError }) }),
       {
         wrapper: ({ children }) => <Providers config={config}>{children}</Providers>,
       },
@@ -396,6 +399,9 @@ describe("two dialogs in one app", () => {
     await wait();
     expect(result.current.header.view).toMatchObject({ name: "qr", uri: uri(2) });
     expect(active()).toHaveLength(1);
+    // The first one made way, which is no failure.
+    expect(result.current.page.view).toMatchObject({ error: { code: "E_PAIRING_CANCELLED" } });
+    expect(onError).not.toHaveBeenCalled();
     // Leaving the first one does not call off the code of the other.
     act(() => result.current.page.setOpen(false));
     await wait();
@@ -483,6 +489,77 @@ describe("wallet apps on a computer", () => {
     app.act((dialog) => dialog.back());
     expect(app.view()).toMatchObject(idle);
     expect(pairings).toHaveLength(0);
+  });
+
+  type Dialog = ReturnType<typeof useConnectDialog>;
+  const moves: [string, (dialog: Dialog, app: Awaited<ReturnType<typeof start>>) => void][] = [
+    ["chose another wallet", (dialog, app) => dialog.choose(find(app.config, "locked"))],
+    ["closed the dialog", (dialog) => dialog.setOpen(false)],
+    ["left the page", (_, app) => app.unmount()],
+  ];
+  test.each(moves)("get no links from an old render once the user %s", async (_, move) => {
+    const { connector, pairings } = phone();
+    const app = await start([connector, lockedWallet()], [desk]);
+    app.open();
+    const before = app.dialog();
+    app.act(() => move(before, app));
+    const { view, isOpen } = app.dialog();
+    app.act(() => before.prepareLinks());
+    expect(app.dialog()).toMatchObject({ isOpen, view });
+    expect(pairings).toHaveLength(0);
+  });
+
+  test.each(moves.slice(0, 2))(
+    "get no links in the same moment that the user %s",
+    async (_, move) => {
+      const { connector, pairings } = phone();
+      const app = await start([connector, lockedWallet()], [desk]);
+      app.open();
+      app.act((dialog) => {
+        move(dialog, app);
+        dialog.prepareLinks();
+      });
+      expect(pairings).toHaveLength(0);
+    },
+  );
+
+  test("are still there to ask for in a picker that closed and opened again at once", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [desk]);
+    app.act((dialog) => dialog.browse());
+    app.act((dialog) => {
+      dialog.setOpen(false);
+      dialog.browse();
+    });
+    expect(app.view()).toMatchObject(idle);
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
+    expect(pairings).toHaveLength(1);
+  });
+
+  test("get one code when they are asked for twice at once", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [desk]);
+    app.open();
+    app.act((dialog) => {
+      dialog.prepareLinks();
+      dialog.prepareLinks();
+    });
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
+    expect(pairings).toHaveLength(1);
+  });
+
+  test("wait for the user again if there were none when they were asked for", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [pocket]);
+    app.open();
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.view()).toMatchObject({ linksStatus: "idle", links: [] });
+    app.offer([desk]);
+    expect(app.view()).toMatchObject(idle);
+    app.act((dialog) => dialog.prepareLinks());
+    expect(app.view()).toMatchObject({ name: "picker", linksStatus: "ready" });
+    expect(pairings).toHaveLength(1);
   });
 
   test("leave the QR code one click away", async () => {

@@ -355,6 +355,33 @@ describe("autoConnect", () => {
     expect(await reload()).toMatchObject({ status: "connected", chain: { id: localhost.id } });
   });
 
+  test("takes no live network from a last-used wallet that can be read only the second time", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const wallet = mockWallet({ id: "other" });
+    const args = [allowed, [foundry, mainnet], [wallet]] satisfies Parameters<typeof open>;
+    const { config } = await visit(...args);
+    await switchChain(config, { chainId: mainnet.id });
+    const other = config.connectors.find(({ id }) => id === "other");
+    if (!other) throw new Error("The app has no other wallet.");
+    await connect(config, { connector: other });
+
+    // oxlint-disable-next-line typescript/unbound-method -- It gets its `this` back below.
+    const read = Storage.prototype.getItem;
+    let failures = 1;
+    const flaky = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (
+      this: Storage,
+      key,
+    ) {
+      if (key === "wagmi.recentConnectorId" && failures-- > 0) throw new Error("Busy.");
+      return read.call(this, key);
+    });
+    const next = await visit(...args);
+    flaky.mockRestore();
+    // As on a first visit: on a local chain. The user's own choice is still there after a reload.
+    expect(next.state()).toMatchObject({ connector: { id: "devWallet" }, chain: foundry });
+    expect((await visit(...args)).state()).toMatchObject({ connector: { id: "other" } });
+  });
+
   /** Page loads of an app whose chains are all at one local node, which keeps what it is asked. */
   async function onNode(options: DevWalletOptions, chains: readonly [Chain, ...Chain[]]) {
     const node = await startStandIn("anvil");

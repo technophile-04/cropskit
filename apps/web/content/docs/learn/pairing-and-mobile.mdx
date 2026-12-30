@@ -113,7 +113,7 @@ export function Header() {
 }
 ```
 
-On mobile viewports, the dialog renders deep links for the selected apps; on desktop viewports, it displays the QR code. Apps with a `desktopLink`, such as Ledger Live and Safe, stay behind an "Open a wallet app" button on desktop, so opening the dialog there contacts no relay. Deep links require a Wallet backed by a [Pairing Transport](#pairing-transport) such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
+On mobile viewports, the dialog renders deep links for the selected apps; on desktop viewports, it displays the QR code. Apps with a `desktopLink`, such as Ledger Live and Safe, stay behind an "Open a wallet app" button on desktop, so opening the dialog there contacts no relay. A custom dialog draws that button itself and calls `prepareLinks()` from [`useConnectDialog`](/docs/reference/react#useConnectDialog), which requests the pairing URI. Deep links require a Wallet backed by a [Pairing Transport](#pairing-transport) such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
 
 Use [`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLinkWallet) to add apps that are not included in the catalog.
 
@@ -122,7 +122,8 @@ Use [`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLin
   the tap; awaiting a URI inside an `onClick` handler loses the user gesture.
 
   [`useConnectDialog`](/docs/reference/react#useConnectDialog) precomputes links when the dialog
-  opens. In custom UIs, call [`buildDeepLinkHref`](/docs/reference/walletconnect/catalog#buildDeepLinkHref)
+  opens on a phone. A desktop picker, and one that opens with `browse()`, keeps its links `idle`
+  until `prepareLinks()` is called. In custom UIs, call [`buildDeepLinkHref`](/docs/reference/walletconnect/catalog#buildDeepLinkHref)
   as soon as the URI arrives and bind it directly to an `<a href>`.
 </Aside>
 

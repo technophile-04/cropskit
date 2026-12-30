@@ -186,7 +186,7 @@ Deadlines and failure callback for `useConnectFlow`.
 
 - `delayedMs`: Delay in milliseconds before marking a pending attempt `delayed`. Defaults to `4000`.
 - `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
-- `onError`: Called once each time an attempt becomes `failed`, with the same `CropsKitError` as the attempt, for example to report it. A user who declines counts as a failure, with the code `E_USER_REJECTED`. Not called when an attempt is cancelled or superseded, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending attempt. An error that it throws is logged and changes nothing about the attempt.
+- `onError`: Called once each time an attempt becomes `failed`, with the same `CropsKitError` as the attempt, for example to report it. A user who declines counts as a failure, with the code `E_USER_REJECTED`. Not called when an attempt is cancelled or superseded, including when another dialog takes over the same pairing Wallet, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending attempt. An error that it throws, or rejects with if it is `async`, is logged and changes nothing about the attempt.
 
 Concept: [Connection Attempt](/docs/learn/connection-flow#connection-attempt).
 
@@ -260,7 +260,7 @@ type NetworkSwitchOptions = {
 Deadline and failure callback for `useNetworkSwitch`.
 
 - `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
-- `onError`: Called once each time a switch becomes `failed`, with the same `CropsKitError` as the state, for example to show a toast. Not called when a switch is cancelled, when the account or the Wallet changes, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending switch. An error that it throws is logged, so `switchTo` still never rejects.
+- `onError`: Called once each time a switch becomes `failed`, with the same `CropsKitError` as the state, for example to show a toast. Not called when a switch is cancelled, when the account or the Wallet changes, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending switch. An error that it throws, or rejects with if it is `async`, is logged, so `switchTo` still never rejects.
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 
@@ -423,9 +423,9 @@ type ConnectDialog = {
 Controller object returned by `useConnectDialog`.
 
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
-- `setOpen`: Opens or closes the dialog. Closing cancels any active Connection Attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle` until `prepareLinks`.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active Connection Attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle` until `prepareLinks`. Calling `setOpen(true)` again from the open picker prepares them too, as in versions before `prepareLinks`.
 - `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `prepareLinks`.
-- `prepareLinks`: Gives the picker's `idle` links their `href`, which contacts the pairing relay. Call it when the visitor asks for a wallet app. Does nothing for links in any other state, or while the picker is not showing.
+- `prepareLinks`: Gives the picker's `idle` links their `href`, which contacts the pairing relay. Call it when the visitor asks for a wallet app. Does nothing for links in any other state, or while the picker is not showing, also when called from an earlier render.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
 - `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.
 - `follow`: Call inside a mobile deep link's `onClick` handler without calling `preventDefault()`, allowing the browser to navigate to the wallet app.
