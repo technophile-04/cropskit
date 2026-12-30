@@ -358,6 +358,31 @@ export function NativeDialog() {
 }
 ```
 
+On a computer, `view.links` holds the entries of `mobileWallets` that have a `desktopLink`. They stay `idle` without an `href` when the dialog opens, so that opening it contacts no pairing relay. Render one button in place of rows that cannot be clicked, and have it call `setOpen(true)` to prepare the links:
+
+```tsx
+// [!fold]
+import type { ConnectDialog } from "@cropskit/react";
+
+// [!endfold]
+export function WalletAppLinks({ dialog }: { dialog: ConnectDialog }) {
+  const { view, setOpen, follow, retry } = dialog;
+  if (view.name !== "picker" || view.links.length === 0) return null;
+  if (view.linksStatus === "idle")
+    return <button onClick={() => setOpen(true)}>Open a wallet app</button>; // [!code focus]
+  if (view.linksStatus === "failed") return <button onClick={retry}>Try again</button>;
+  return view.links.map(({ wallet, href }) =>
+    href ? (
+      <a key={wallet.id} href={href} onClick={() => follow(wallet.id)}>
+        {wallet.name}
+      </a>
+    ) : (
+      <span key={wallet.id}>Preparing {wallet.name}</span>
+    ),
+  );
+}
+```
+
 The `qr` view holds the pairing `uri`, which these controls do not draw. Add an image of it as in [QR code rendering](/docs/learn/pairing-and-mobile#qr), or a real phone has nothing to scan.
 
 Concept: [Headless connect dialog](/docs/learn/connection-flow#connect-dialog).
