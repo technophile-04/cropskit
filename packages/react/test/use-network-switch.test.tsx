@@ -402,6 +402,12 @@ describe("a switch the user gave up on", () => {
   });
 });
 
+/** Asks for a chain that the app does not have, before the effects of its parent run. */
+const AsksAtOnce = ({ name, switchTo }: { name: string; switchTo: NetworkSwitch["switchTo"] }) => {
+  useLayoutEffect(() => void switchTo(5), [name, switchTo]);
+  return null;
+};
+
 describe("onError", () => {
   test("hears once why the wallet did not switch, and nothing of a switch that works", async () => {
     const { wallet, requests } = scripted();
@@ -522,6 +528,19 @@ describe("onError", () => {
     await act(async () => requests[0]?.fail(declined));
     expect(requests).toHaveLength(2);
     expect(result.current.state).toEqual({ status: "pending", targetChainId: sepolia.id });
+  });
+
+  test("is the latest one for a child that asks in a layout effect", async () => {
+    const config = browser().load([mockWallet()]);
+    const heard: string[] = [];
+    const Parent = ({ name }: { name: string }) => {
+      const { switchTo } = useNetworkSwitch({ onError: () => void heard.push(name) });
+      return <AsksAtOnce name={name} switchTo={switchTo} />;
+    };
+    const { rerender } = render(<Parent name="first" />, { wrapper: inApp(config) });
+    await act(() => connect(config, { connector: find(config, "mock") }));
+    rerender(<Parent name="second" />);
+    expect(heard).toEqual(["second"]);
   });
 
   test("may be a new function on every render, in Strict Mode too", async () => {

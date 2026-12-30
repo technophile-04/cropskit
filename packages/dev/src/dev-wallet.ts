@@ -199,6 +199,15 @@ function createSession(
     return provider;
   }
 
+  /** The id of the last-used wallet. One that cannot be read counts as none, as in `restoreSession`. */
+  async function readRecent(): Promise<unknown> {
+    try {
+      return await storage?.getItem("recentConnectorId");
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Whether to connect without being asked, given what `CONNECTED` said and the last-used wallet. */
   function isWelcome(last: ReturnType<typeof lastSeen>, recent: unknown): boolean {
     // Without storage, nothing would remember that the user disconnected.
@@ -217,7 +226,7 @@ function createSession(
   return {
     async restore() {
       const last = lastSeen(await storage?.getItem(CONNECTED));
-      const recent = await storage?.getItem("recentConnectorId");
+      const recent = await readRecent();
       // An app may have dropped the chain since the last visit.
       const chain = chains.find(({ id }) => id === last);
       // With `autoConnect` we are asked without a last-used wallet too. That is a first visit, which

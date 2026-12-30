@@ -340,6 +340,21 @@ describe("autoConnect", () => {
     ]);
   });
 
+  test("is restored when the record of the last-used wallet cannot be read", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const chains: Parameters<typeof open>[1] = [localhost, foundry, mainnet];
+    const { config } = await visit(allowed, chains);
+    const reload = async () => {
+      window.localStorage.setItem("wagmi.recentConnectorId", "{not JSON");
+      return (await visit(allowed, chains)).state();
+    };
+    await switchChain(config, { chainId: foundry.id });
+    expect(await reload()).toMatchObject({ status: "connected", chain: { id: foundry.id } });
+    // Nothing says that it is still theirs, so this is as good as a first visit.
+    await switchChain(config, { chainId: mainnet.id });
+    expect(await reload()).toMatchObject({ status: "connected", chain: { id: localhost.id } });
+  });
+
   /** Page loads of an app whose chains are all at one local node, which keeps what it is asked. */
   async function onNode(options: DevWalletOptions, chains: readonly [Chain, ...Chain[]]) {
     const node = await startStandIn("anvil");
