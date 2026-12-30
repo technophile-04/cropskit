@@ -1,6 +1,6 @@
 {
   "name": "@cropskit/privy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Privy adapter for cropskit.",
   "keywords": [
     "connector",
