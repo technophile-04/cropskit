@@ -71,6 +71,13 @@ const pocket: MobileWallet = {
   link: "https://pocket.example/wc",
   appStoreId: "42",
 };
+/** One that also has an app for computers. */
+const desk: MobileWallet = {
+  id: "desk",
+  name: "Desk",
+  link: "https://desk.example/wc",
+  desktopLink: "desk://wc",
+};
 const onPlatform = (userAgent: string) =>
   void vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
 const onPhone = () => onPlatform("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
@@ -350,6 +357,69 @@ describe("two dialogs in one app", () => {
     active()[0]?.approve();
     await wait();
     expect(connectedIds(config)).toEqual(["phone"]);
+  });
+});
+
+describe("wallet apps on a computer", () => {
+  beforeEach(() => onPlatform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"));
+  const idle = {
+    name: "picker",
+    links: [{ wallet: { id: "desk" }, href: undefined }],
+    linksStatus: "idle",
+  };
+
+  test("contact no relay when the dialog opens, however often it does", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [desk, pocket]);
+    app.open();
+    expect(app.view()).toMatchObject(idle);
+    app.act((dialog) => dialog.setOpen(false));
+    app.open();
+    await wait();
+    expect(app.view()).toMatchObject(idle);
+    expect(pairings).toHaveLength(0);
+  });
+
+  test("contact no relay on the way back from another wallet", async () => {
+    const { connector, pairings } = phone();
+    const closed = Object.assign(new Error("Closed"), { code: 4001 });
+    const app = await start([connector, lockedWallet(), vendor(closed)], [desk]);
+    // Chosen outside of the dialog, which this opens.
+    app.choose("locked");
+    app.act((dialog) => dialog.back());
+    expect(app.view()).toMatchObject(idle);
+    app.choose("mock");
+    await wait(100);
+    expect(app.view()).toMatchObject(idle);
+    expect(pairings).toHaveLength(0);
+  });
+
+  test("get their links once the user asks for them, and not again after closing", async () => {
+    const { connector, pairings, active } = phone();
+    const app = await start([connector, lockedWallet()], [desk]);
+    app.open();
+    app.open();
+    expect(app.view()).toMatchObject({
+      name: "picker",
+      linksStatus: "ready",
+      links: [{ href: `desk://wc?uri=${encodeURIComponent(uri(1))}` }],
+    });
+    app.act((dialog) => dialog.setOpen(false));
+    await wait();
+    expect(active()).toHaveLength(0);
+    app.choose("locked");
+    app.act((dialog) => dialog.back());
+    expect(app.view()).toMatchObject(idle);
+    expect(pairings).toHaveLength(1);
+  });
+
+  test("leave the QR code one click away", async () => {
+    const { connector, pairings } = phone();
+    const app = await start([connector], [desk]);
+    app.open();
+    app.choose("phone");
+    expect(app.view()).toMatchObject({ name: "qr", uri: uri(1) });
+    expect(pairings).toHaveLength(1);
   });
 });
 
