@@ -321,21 +321,46 @@ describe("autoConnect", () => {
     });
   });
 
+  test("goes back to a live network next to the wallet used last, for an app that restores all", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const wallet = mockWallet({ id: "other" });
+    const args = [allowed, [foundry, mainnet], [wallet]] satisfies Parameters<typeof open>;
+    const { config } = await visit(...args);
+    await switchChain(config, { chainId: mainnet.id });
+    const other = config.connectors.find(({ id }) => id === "other");
+    if (!other) throw new Error("The app has no other wallet.");
+    await connect(config, { connector: other });
+
+    const next = open(...args);
+    await restoreSession(next.config, { multiConnection: true });
+    const sessions = [...next.config.state.connections.values()];
+    expect(sessions.map(({ connector, chainId }) => [connector.id, chainId])).toEqual([
+      ["other", mainnet.id],
+      ["devWallet", mainnet.id],
+    ]);
+  });
+
+  /** Page loads of an app whose chains are all at one local node, which keeps what it is asked. */
+  async function onNode(options: DevWalletOptions, chains: readonly [Chain, ...Chain[]]) {
+    const node = await startStandIn("anvil");
+    onTestFinished(node.stop);
+    const load = async () => {
+      const config = createConfig({
+        chains,
+        connectors: [devWallet({ ...auto, ...options })],
+        transports: Object.fromEntries(chains.map(({ id }) => [id, http(node.url)])),
+        storage: createStorage({ storage: window.localStorage }),
+      });
+      await restoreSession(config);
+      return config;
+    };
+    return { node, load };
+  }
+
   test.each([{}, { impersonateAddress: BOB.address }])(
     "asks the chain nothing until the app does, with %o",
     async (account) => {
-      const node = await startStandIn("anvil");
-      onTestFinished(node.stop);
-      const load = async () => {
-        const config = createConfig({
-          chains: [foundry],
-          connectors: [devWallet({ ...auto, ...account })],
-          transports: { [foundry.id]: http(node.url) },
-          storage: createStorage({ storage: window.localStorage }),
-        });
-        await restoreSession(config);
-        return config;
-      };
+      const { node, load } = await onNode(account, [foundry]);
       await load();
       const config = await load();
       expect(projectWalletState(config)).toMatchObject({ status: "connected", chain: foundry });
@@ -350,18 +375,7 @@ describe("autoConnect", () => {
   );
 
   test("asks a live network nothing either when it goes back there", async () => {
-    const node = await startStandIn("anvil");
-    onTestFinished(node.stop);
-    const load = async () => {
-      const config = createConfig({
-        chains: [foundry, mainnet],
-        connectors: [devWallet({ ...auto, allowLiveNetworks: true })],
-        transports: { [foundry.id]: http(node.url), [mainnet.id]: http(node.url) },
-        storage: createStorage({ storage: window.localStorage }),
-      });
-      await restoreSession(config);
-      return config;
-    };
+    const { node, load } = await onNode({ allowLiveNetworks: true }, [foundry, mainnet]);
     await switchChain(await load(), { chainId: mainnet.id });
     expect(projectWalletState(await load())).toMatchObject({ chain: { id: mainnet.id } });
     expect(node.calls).toEqual([]);

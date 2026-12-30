@@ -222,7 +222,7 @@ function createSession(
       const chain = chains.find(({ id }) => id === last);
       // With `autoConnect` we are asked without a last-used wallet too. That is a first visit, which
       // must not end up on a live network, whatever we wrote down before.
-      const isSession = chain && (!options.autoConnect || isLocal(chain) || recent === ID);
+      const isSession = chain && (!options.autoConnect || isLocal(chain) || Boolean(recent));
       const provider = isSession ? await open(chain.id) : null;
       if (provider || !local || !isWelcome(last, recent)) return provider;
       return start(local);
