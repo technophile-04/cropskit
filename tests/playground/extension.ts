@@ -6,6 +6,8 @@ export type FakeExtension = {
   answers: ("approve" | "reject")[];
   /** The user picks another account in the wallet. */
   changeAccount: (address: string) => void;
+  /** How long the wallet takes to say which accounts it shares, as one does that is waking up. */
+  accountsDelayMs: number;
 };
 declare global {
   interface Window {
@@ -35,6 +37,7 @@ export function installExtension({ name, rdns, allFrames }: Options): void {
       account = address;
       for (const listener of listeners) listener([address]);
     },
+    accountsDelayMs: 0,
   };
   let isConnected = false;
   const provider = {
@@ -46,7 +49,11 @@ export function installExtension({ name, rdns, allFrames }: Options): void {
     },
     async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
       if (method === "eth_chainId") return "0x1";
-      if (method === "eth_accounts") return isConnected ? [account] : [];
+      if (method === "eth_accounts") {
+        if (state.accountsDelayMs > 0)
+          await new Promise((resolve) => setTimeout(resolve, state.accountsDelayMs));
+        return isConnected ? [account] : [];
+      }
       if (method === "eth_requestAccounts" || method === "wallet_requestPermissions") {
         isConnected = true;
         return method === "eth_requestAccounts"

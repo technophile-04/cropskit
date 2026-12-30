@@ -5,10 +5,16 @@ import { Choice } from "@/components/choice";
 import { ACCENTS, CORNERS, type Scheme, SCHEMES } from "@/lib/sandbox/themes";
 import { usePageScheme } from "@/lib/sandbox/use-page-scheme";
 import { useStage } from "@/lib/sandbox/use-slot";
-import type { Staging } from "./live-stage";
-import { type StageRequest, stateOn, type Surface, surfaceOn } from "./on-stage";
+import {
+  appOf,
+  type StagedState,
+  type Staging,
+  stateOn,
+  type Surface,
+  surfaceOn,
+} from "./on-stage";
 import type { Source } from "./setups";
-import { isEdgeCase, type StateId } from "./state-ids";
+import type { StateId } from "./state-ids";
 import { States } from "./states";
 import { FIRST_LOOK, isFixed, type Look, lookOf, STYLES, variablesOf } from "./themes";
 import { useHasInstalledWallet } from "./use-installed-wallets";
@@ -26,36 +32,33 @@ export function Playground(): ReactNode {
   /** Up to the visitor from the first thing that they do. Until then, a late extension may announce itself. */
   const [source = detected, setSource] = useState<Source>();
   const [found, setFound] = useState<readonly Surface[]>([]);
-  const [request, setRequest] = useState<StageRequest>();
-  /** States run on wallets of the sandbox alone. The visitor's own stays as it is, and out of sight. */
-  const isBorrowed = source === "yours" && request !== undefined;
-  const app = request && isEdgeCase(request.id) ? request.id : isBorrowed ? "sandbox" : source;
+  const [state, setState] = useState<StagedState>();
+  const states = useRef(0);
+  const asked: Staging = state ?? { view: "button", source };
   const [look, setLook] = useState<Look>(FIRST_LOOK);
   /** The stage follows the page until the visitor chooses. */
   const [chosen, setChosen] = useState<Scheme>();
   const pageScheme = usePageScheme();
   const scheme = chosen ?? pageScheme;
   const stage = useRef<HTMLDivElement>(null);
-  const portal = useRef<HTMLDivElement>(null);
-  const states = useRef<HTMLDivElement>(null);
+  const pills = useRef<HTMLDivElement>(null);
   const open = useStage(stage, surfaceOn);
   if (open && !found.includes(open)) {
     setSource(source);
     setFound([...found, open]);
   }
-  /** What was ready last. The stage goes on with it until there is something else to show. */
-  const [staged, setStaged] = useState<Staging>();
-  const current = useStage(stage, (element) => request && stateOn(element, request));
+  const current = useStage(stage, (element) => state && stateOn(element, state));
 
   const show = (id: StateId): void => {
     setSource(source);
     setFound(["modal", "popover"]);
-    setRequest({ id, count: (request?.count ?? 0) + 1 });
+    states.current += 1;
+    setState({ view: "state", id, count: states.current });
   };
-  const clear = (): void => setRequest(undefined);
+  const clear = (): void => setState(undefined);
   const close = (): void => {
     // The panel had the focus, and is about to go.
-    states.current
+    pills.current
       ?.querySelector<HTMLElement>('[aria-pressed="true"]')
       ?.focus({ preventScroll: true });
     clear();
@@ -73,7 +76,7 @@ export function Playground(): ReactNode {
           <Choice
             label="Wallet source"
             options={SOURCES}
-            value={app === "yours" ? "yours" : "sandbox"}
+            value={appOf(asked) === "yours" ? "yours" : "sandbox"}
             onChange={(next) => {
               setSource(next);
               clear();
@@ -113,25 +116,21 @@ export function Playground(): ReactNode {
             <ClientOnly>
               <Suspense>
                 <LiveStage
-                  app={app}
-                  request={request}
-                  staged={staged}
-                  onReady={setStaged}
+                  asked={asked}
                   isHeadless={look.style === "command"}
                   stage={stage}
-                  portal={portal}
                   found={found}
                   open={open}
                   onClose={close}
                 />
               </Suspense>
             </ClientOnly>
-            <div ref={portal} />
           </div>
           <States
-            ref={states}
+            ref={pills}
             current={current}
-            isBorrowed={isBorrowed}
+            // The visitor's own wallet stays as it is, and out of sight.
+            isBorrowed={source === "yours" && state !== undefined}
             onPress={(id) => (id === current ? close() : show(id))}
           />
         </div>

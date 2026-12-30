@@ -264,7 +264,8 @@ export function CommandButton(): ReactNode {
   };
   const onKeyDown = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.key !== "k" || !(event.metaKey || event.ctrlKey)) return;
-    // Out of sight, the keys belong to the page.
+    // Out of sight or out of use, the keys belong to the page.
+    if (trigger.current?.closest("[inert]")) return;
     const { top = 0, bottom = 0 } = trigger.current?.getBoundingClientRect() ?? {};
     if (bottom <= 0 || top >= innerHeight) return;
     event.preventDefault();

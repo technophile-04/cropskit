@@ -11,29 +11,28 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { Sandbox } from "@/lib/sandbox/sandbox";
 import { KIT_CODE, ScanButton } from "@/lib/sandbox/scan-button";
-import type { StageRequest, Surface } from "./on-stage";
+import { appOf, keyOf, type Staging, type Surface } from "./on-stage";
 import { Preview } from "./preview";
 import { type AppId, type Setup, SETUPS } from "./setups";
 import { CommandButton } from "./styles/command";
 
 const PHONE_WALLETS = [metaMask, rainbow, rabby, baseWallet];
 
-/** An app, and the state that it goes to. */
-export type Staging = { app: AppId; request: StageRequest | undefined };
+/**
+ * How far an app is on its way to what the visitor asked for. It is `hidden` while another one is on
+ * the stage. If it is there itself, it is `arriving`, and goes on with what it showed last.
+ */
+export type Phase = "hidden" | "arriving" | "ready";
 
-type Props = Staging & {
-  /** What was ready last. It stays in sight until this one is ready too. */
-  staged: Staging | undefined;
-  onReady: (staging: Staging) => void;
+type StageProps = {
   /** Draws the wallet with components of its own, on the same hooks. */
   isHeadless: boolean;
   /** The themed part of the page. */
   stage: RefObject<HTMLElement | null>;
-  /** Inside the stage, so that dialogs get the theme too. */
-  portal: RefObject<HTMLElement | null>;
   /** The surfaces that the visitor has found already. */
   found: readonly Surface[];
   /** The one that is open now. */
@@ -42,54 +41,95 @@ type Props = Staging & {
 };
 
 /** An app that is all wallet. A config cannot change its wallets, so another app takes its place. */
-export default function LiveStage(props: Props): ReactNode {
-  const { app, staged } = props;
-  const scene = useRef<HTMLDivElement>(null);
-  // Another app is all new elements, and those of the kit fade in. A button that says the same as the
-  // last one would blink.
-  useLayoutEffect(() => {
-    for (const animation of scene.current?.getAnimations({ subtree: true }) ?? [])
-      if (animation instanceof CSSTransition) animation.finish();
-  }, [staged?.app]);
+export default function LiveStage({ asked, ...props }: StageProps & { asked: Staging }): ReactNode {
+  /** What is in sight, until the next one is ready too. A state is never the first, but follows on a button. */
+  const [shown, setShown] = useState<Staging>(
+    asked.view === "button" ? asked : { view: "button", source: "sandbox" },
+  );
+  /** Inside the stage, so that dialogs get the theme too. */
+  const portal = useRef<HTMLDivElement>(null);
+  const app = appOf(asked);
+  const isReady = keyOf(shown) === keyOf(asked);
+  const isReplaced = appOf(shown) !== app;
+  const scene = useScene(appOf(shown), isReady);
+  const common = { ...props, portal, shown, onReady: () => setShown(asked) };
   return (
-    <div ref={scene} className="pg-scene" data-request={staged?.request?.count}>
-      {staged && staged.app !== app && <App key={staged.app} {...props} {...staged} />}
-      <App key={app} {...props} />
-    </div>
+    <>
+      {/* Nobody can use what is about to go. */}
+      <div ref={scene} className="pg-scene" data-staged={keyOf(shown)} inert={!isReady}>
+        {isReplaced && <App key={appOf(shown)} {...common} staging={shown} phase="ready" />}
+        <App
+          key={app}
+          {...common}
+          staging={asked}
+          phase={isReady ? "ready" : isReplaced ? "hidden" : "arriving"}
+        />
+      </div>
+      <div ref={portal} inert={!isReady} />
+    </>
   );
 }
 
-const App = (props: Props): ReactNode => (
-  <Sandbox create={SETUPS[props.app]}>{(setup) => <Scene {...props} setup={setup} />}</Sandbox>
+/** Makes one app take the place of another as if it had been there all along. */
+function useScene(app: AppId, isReady: boolean): RefObject<HTMLDivElement | null> {
+  const scene = useRef<HTMLDivElement>(null);
+  // It is all new elements, and those of the kit fade in. A button that says the same as the last one
+  // would blink.
+  useLayoutEffect(() => {
+    for (const animation of scene.current?.getAnimations({ subtree: true }) ?? [])
+      if (animation instanceof CSSTransition) animation.finish();
+  }, [app]);
+
+  const hadFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!isReady) hadFocus.current = scene.current?.contains(document.activeElement) ?? false;
+    // The visitor may have gone elsewhere in the meantime.
+    else if (hadFocus.current && document.activeElement === document.body)
+      scene.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [isReady]);
+  return scene;
+}
+
+type AppProps = StageProps & {
+  staging: Staging;
+  phase: Phase;
+  shown: Staging;
+  portal: RefObject<HTMLElement | null>;
+  onReady: () => void;
+};
+
+const App = (props: AppProps): ReactNode => (
+  <Sandbox create={SETUPS[appOf(props.staging)]}>
+    {(setup) => <Scene {...props} setup={setup} />}
+  </Sandbox>
 );
 
-/** How long the last app may cover for one that is slow. Then the visitor sees how far that one is. */
+/** How long the last one may cover for one that is slow. Then the visitor sees how far that one is. */
 const PATIENCE_MS = 1_000;
 
-/** Whether an app is on the stage, and whether it got to where it goes. */
-function useTurn({ app, request, staged, ...props }: Props) {
-  const isShown = !staged || staged.app === app;
-  const isReady = staged?.app === app && staged.request === request;
+/** Ends the wait for an app. A state says by itself when it is there. */
+function useDeadline({ staging, phase, onReady }: AppProps): void {
   const { status } = useWallet();
-  // A preview knows by itself when it is ready.
-  const isSettled = !request && status !== "loading";
-  const onReady = (): void => props.onReady({ app, request });
+  const isSettled = staging.view === "button" && status !== "loading";
+  const isReady = phase === "ready";
+  const key = keyOf(staging);
   const show = useEffectEvent(onReady);
   useEffect(() => {
     if (isReady) return undefined;
     const timer = setTimeout(show, isSettled ? 0 : PATIENCE_MS);
     return () => clearTimeout(timer);
-  }, [isReady, isSettled, request]);
-  return { isShown, isReady, onReady };
+  }, [isReady, isSettled, key]);
 }
 
 /** One app, which draws nothing until it is its turn. */
-function Scene(props: Props & { setup: Setup }): ReactNode {
-  const { app, request, staged, setup, isHeadless, stage, portal, found, open } = props;
+function Scene(props: AppProps & { setup: Setup }): ReactNode {
+  const { staging, phase, shown, setup, isHeadless, stage, portal, found, open } = props;
   const { scan, approve } = setup;
-  const { isShown, isReady, onReady } = useTurn(props);
+  useDeadline(props);
+  const app = appOf(staging);
+  const isShown = phase !== "hidden";
   /** Whether there is a state on the stage, be it this one or the last. */
-  const hasPreview = request !== undefined && staged?.request !== undefined;
+  const hasState = staging.view === "state" && shown.view === "state";
   return (
     <>
       {isShown &&
@@ -103,22 +143,20 @@ function Scene(props: Props & { setup: Setup }): ReactNode {
             portalContainer={portal}
           />
         ))}
-      {/* It disconnects whoever is in its way, which must never be a wallet of the visitor. */}
-      {request && app !== "yours" && (
+      {staging.view === "state" && (
         <Preview
-          request={request}
-          isShown={isShown && hasPreview}
-          isReady={isReady}
+          state={staging}
+          phase={hasState ? phase : "hidden"}
           isHeadless={isHeadless}
           stage={stage}
           // Nobody presses a button to see it wait.
           delayedMs={app === "locked" ? 1_500 : undefined}
           approve={approve}
-          onReady={onReady}
+          onReady={props.onReady}
           onClose={props.onClose}
         />
       )}
-      {isShown && !hasPreview && <Cue isHeadless={isHeadless} found={found} open={open} />}
+      {isShown && !hasState && <Cue isHeadless={isHeadless} found={found} open={open} />}
       {isShown && scan && (
         <ScanButton stage={stage} selector={`${KIT_CODE}, .command-code`} onScan={scan}>
           Simulate scan
@@ -137,7 +175,7 @@ const HEADLESS_CUES: Record<Surface, string> = {
   popover: "Click to switch network, copy the address or disconnect",
 };
 
-type CueProps = Pick<Props, "isHeadless" | "found" | "open">;
+type CueProps = Pick<StageProps, "isHeadless" | "found" | "open">;
 
 /** Says what the button opens, until the visitor has seen that. */
 function Cue({ isHeadless, found, open }: CueProps): ReactNode {
