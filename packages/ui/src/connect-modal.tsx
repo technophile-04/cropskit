@@ -415,8 +415,8 @@ function Attempt({ view, isConnected, dialog }: StepProps<"pending" | "error">):
     >
       {error ? (
         <div key="failed" role="alert">
+          {/* Not `remediation`, which tells the developer of the app what to do. */}
           <p data-slot="status">{advice ?? error.message}</p>
-          {!advice && <p data-slot="remediation">{error.remediation}</p>}
         </div>
       ) : (
         <p key={isConnected ? "connected" : "waiting"} data-slot="status" role="status">

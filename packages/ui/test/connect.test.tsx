@@ -8,7 +8,14 @@ import {
   rejectingWallet,
 } from "@cropskit/testing";
 import { ConnectButton, ConnectModal } from "@cropskit/ui";
-import { buildDeepLinkHref, metaMask, rabby, rainbow } from "@cropskit/walletconnect/catalog";
+import {
+  buildDeepLinkHref,
+  ledger,
+  metaMask,
+  rabby,
+  rainbow,
+  safe,
+} from "@cropskit/walletconnect/catalog";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import {
@@ -55,9 +62,13 @@ describe("the button", () => {
     await expect.element(placeholder).toHaveAttribute("aria-busy", "true");
     const { width, height } = slot("connect-button").getBoundingClientRect();
     expect(height).toBe(44);
+    expect(slot("connect-button").dataset).toMatchObject({ state: "loading" });
+    expect(slot("connect-button").dataset).not.toHaveProperty("address");
     await expectAccessible();
     await expect.element(connectButton).toBeEnabled();
     expect(slot("connect-button").getBoundingClientRect()).toMatchObject({ width, height });
+    expect(slot("connect-button").dataset).toMatchObject({ state: "disconnected" });
+    expect(slot("connect-button").dataset).not.toHaveProperty("address");
   });
 });
 
@@ -174,7 +185,7 @@ describe("a wallet that is slow or says no", () => {
     await expect.element(row("Rejecting Wallet")).toHaveFocus();
   });
 
-  test("says what to do about anything else", async () => {
+  test("says what happened with anything else, and leaves advice for developers out", async () => {
     const failOnConnect = Object.assign(new Error("0xdeadbeef internal"), { code: 4900 });
     render(<ConnectButton />, [mockWallet({ failOnConnect })]);
     await connectButton.click();
@@ -184,6 +195,8 @@ describe("a wallet that is slow or says no", () => {
     expect(getComputedStyle(slot("status")).fontWeight).toBe("400");
     await expect.element(page.getByRole("alert")).toMatchTextContent(/lost its connection/);
     await expect.element(page.getByRole("alert")).not.toMatchTextContent(/deadbeef/);
+    // That is what the app's developer should do, and the user is already here.
+    await expect.element(page.getByRole("alert")).not.toMatchTextContent(/ask the user/i);
   });
 });
 
@@ -436,6 +449,21 @@ describe("a wallet on a phone", () => {
     await row("Get a new code").click();
     await expect.element(dialog).toHaveAccessibleName("Pair with your phone");
     expect(mobile.count()).toBe(2);
+  });
+
+  test("contacts no relay for the wallet apps of a computer until the user asks", async () => {
+    const mobile = mockPairingWallet();
+    render(<ConnectButton mobileWallets={[ledger, safe, rainbow]} />, [mobile]);
+    await connectButton.click();
+    await expect.element(row("Open a wallet app")).toBeVisible();
+    await settled();
+    expect(mobile.count()).toBe(0);
+    await row("Open a wallet app").click();
+    await expect.poll(() => mobile.uri()).not.toBe("");
+    await expect
+      .element(page.getByRole("link", { name: "Ledger Live" }))
+      .toHaveAttribute("href", buildDeepLinkHref(ledger, mobile.uri(), "desktop") ?? "");
+    expect(mobile.count()).toBe(1);
   });
 
   test("opens from a real link that was ready before the tap", async () => {

@@ -38,6 +38,7 @@ export function ConnectButton({ mobileWallets, ...options }: ConnectButtonProps)
             data-slot="connect-button"
             data-state={wallet.status}
             data-network-status={NETWORK_STATUS[wallet.status]}
+            data-address={"address" in wallet ? wallet.address : undefined}
           >
             {/* A new element for each state, which then fades in. */}
             <span key={wallet.status} data-slot="label">

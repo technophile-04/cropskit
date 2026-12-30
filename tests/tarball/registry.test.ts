@@ -23,6 +23,8 @@ for (const wallet of [
   mockWallet({ name: "Lost Wallet", rdns: "org.example.lost", chainId: 999_999, connectDelayMs: 300 }),
   lockedWallet({ rdns: "org.example.locked" }),
   rejectingWallet({ rdns: "org.example.rejecting" }),
+  mockWallet({ name: "Broken Wallet", rdns: "org.example.broken",
+    failOnConnect: Object.assign(new Error("Gone"), { code: 4900 }) }),
 ]) wallet.announce();`;
 
 /** Its user never wants another network, and picks the account in it with `pickAccount`. */
@@ -88,7 +90,10 @@ const styleOf = (element: Locator, property: string): Promise<string> =>
  */
 const RECORD_DIALOG = `
 window.moments = [];
+window.addresses = {};
 new MutationObserver(() => {
+  for (const { dataset } of document.querySelectorAll('[data-slot="connect-button"]'))
+    window.addresses[dataset.state] = dataset.address ?? null;
   const modal = document.querySelector('[data-slot="connect-modal"], [data-slot="connect-panel"]');
   if (!modal) return;
   const { view, state, errorCode = "" } = modal.dataset;
@@ -129,6 +134,9 @@ async function walk(page: Page, area?: string): Promise<string[]> {
   await choose("Rejecting Wallet");
   await on("error");
   await slot("back").click();
+  await choose("Broken Wallet");
+  await on("error");
+  await slot("back").click();
   await choose("Lost Wallet");
   await slot(area ? "connect-modal" : "connect-panel").waitFor({ state: "detached" });
   return page.evaluate<string[]>("window.moments");
@@ -155,6 +163,11 @@ describe.concurrent("the shadcn registry", () => {
         expect((await badge.boundingBox())?.width, area).toBeLessThan(30);
         expect(await button.getAttribute("data-state"), area).toBe("unsupported-chain");
         expect(await button.getAttribute("data-network-status"), area).toBe("unsupported");
+        expect(await button.getAttribute("data-address"), area).toBe(EXTENSION.address);
+        expect(await page.evaluate("window.addresses"), area).toMatchObject({
+          loading: null,
+          disconnected: null,
+        });
         expect(await button.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false);
         await button.click();
         await page.locator('[data-slot="switch-network"]').waitFor();
@@ -162,6 +175,9 @@ describe.concurrent("the shadcn registry", () => {
         await page.locator('[data-slot="account-popover"]').waitFor({ state: "detached" });
       }
       expect(seen["main"]).toEqual(seen["header"]);
+      // Advice for the developer of the app is not for the user in front of it.
+      expect(seen["main"]?.join()).toContain("has lost its connection.");
+      expect(seen["main"]?.join()).not.toMatch(/ask the user/i);
       const views = new Set(seen["main"]?.map((moment) => /\w+/.exec(moment)?.[0]));
       expect(views).toEqual(
         new Set("picker handoff fallback qr expired pending error connected".split(" ")),
@@ -234,6 +250,10 @@ describe.concurrent("the shadcn registry", () => {
       await block.getByText("This page needs Base.").waitFor();
       await block.getByRole("button", { name: "Switch to Base" }).click();
       await block.locator("[data-network-status=supported]").getByText("Base").waitFor();
+      await block
+        .locator(`[data-slot=connect-button][data-address="${EXTENSION.address}"]`)
+        .and(page.locator("[data-state=connected]"))
+        .waitFor();
       await slot("network-switcher").waitFor({ state: "detached" });
 
       await account.click();

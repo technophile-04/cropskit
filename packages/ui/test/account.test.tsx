@@ -59,6 +59,7 @@ describe("the connected button", () => {
     expect(slot("connect-button").dataset).toMatchObject({
       state: "connected",
       networkStatus: "supported",
+      address: ALICE,
     });
     await expectAccessible();
   });
@@ -70,6 +71,7 @@ describe("the connected button", () => {
     expect(slot("connect-button").dataset).toMatchObject({
       state: "unsupported-chain",
       networkStatus: "unsupported",
+      address: ALICE,
     });
     await expectAccessible();
   });
