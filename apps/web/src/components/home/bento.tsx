@@ -25,22 +25,22 @@ export function Bento(): ReactNode {
           <h2 className="text-2xl font-semibold tracking-[-0.025em] text-balance">
             Customizable UI you can own
           </h2>
-          <p className="mt-3 text-fd-muted-foreground text-pretty">
-            <code>{"<ConnectButton />"}</code> inherits your shadcn/ui theme. Copy the source into
-            your app or build your own dialog with <code>useConnectDialog</code>.
-          </p>
           <ButtonTheme />
+          <p className="mt-6 text-fd-muted-foreground text-pretty">
+            <code>{"<ConnectButton />"}</code> inherits your shadcn/ui theme tokens. Copy the source
+            into your app or build your own dialog with <code>useConnectDialog</code>.
+          </p>
         </div>
         <div className="border-t px-4 py-10 sm:px-8 md:row-span-3 md:grid md:grid-rows-subgrid md:border-t-0">
           <h2 className="text-2xl font-semibold tracking-[-0.025em] text-balance">
             Reliable on wagmi v3 by default
           </h2>
-          <p className="mt-3 text-fd-muted-foreground text-pretty">
+          <SharedAccount />
+          <p className="mt-6 text-fd-muted-foreground text-pretty">
             Your header and forms read from one wagmi store. Each EIP-6963 wallet appears once, and
             only the last-used wallet gets up to 3 seconds to reconnect. On a first visit, cropskit
             makes no wallet requests.
           </p>
-          <SharedAccount />
         </div>
       </div>
     </section>
@@ -70,12 +70,12 @@ function ButtonTheme(): ReactNode {
       </div>
       <div className="sample-tokens">
         <fieldset>
-          <legend>--primary</legend>
+          <legend>Color</legend>
           {["Purple", "Green", "Neutral"].map((color) => (
             <label key={color}>
               <input
                 type="radio"
-                name="sample-primary"
+                name="sample-color"
                 value={color}
                 defaultChecked={color === "Purple"}
                 aria-label={color}
@@ -85,16 +85,16 @@ function ButtonTheme(): ReactNode {
           ))}
         </fieldset>
         <fieldset>
-          <legend>--radius</legend>
-          {["0rem", "0.5rem", "2rem"].map((radius) => (
-            <label key={radius}>
+          <legend>Shape</legend>
+          {["Sharp", "Soft", "Pill"].map((shape) => (
+            <label key={shape}>
               <input
                 type="radio"
-                name="sample-radius"
-                value={radius}
-                defaultChecked={radius === "0rem"}
+                name="sample-shape"
+                value={shape}
+                defaultChecked={shape === "Sharp"}
               />
-              <span>{radius}</span>
+              <span>{shape}</span>
             </label>
           ))}
         </fieldset>

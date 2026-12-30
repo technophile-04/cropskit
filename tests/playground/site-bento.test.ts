@@ -27,6 +27,10 @@ test("the button illustration inherits the selected radius and color without ope
 }) => {
   const { page, asked } = await visit("/", { onFinished: onTestFinished });
   const section = page.getByRole("region", { name: "What you get" });
+  expect(await section.innerText()).not.toMatch(/--primary|--radius|\drem|#[0-9a-f]{6}/i);
+  expect(await section.getByRole("group", { name: "Color" }).isVisible()).toBe(true);
+  const shape = section.getByRole("group", { name: "Shape" });
+  expect(await shape.getByRole("radio", { name: "Sharp" }).isChecked()).toBe(true);
   const sample = section.getByRole("img", { name: "Connect wallet" });
   const button = page.getByRole("button", { name: "Connect wallet", exact: true });
   const icon = await button.locator("svg path").getAttribute("d");
@@ -39,7 +43,7 @@ test("the button illustration inherits the selected radius and color without ope
   const sharp = await look();
   expect(sharp.borderRadius).toBe("0px");
   expect(sharp.clipPath).toContain("8px");
-  await section.getByRole("radio", { name: "0.5rem" }).check();
+  await shape.getByRole("radio", { name: "Soft" }).check();
   expect(await look()).toMatchObject({ borderRadius: "8px", clipPath: "none" });
   await page.keyboard.press("ArrowRight");
   expect(await look()).toMatchObject({ borderRadius: "32px", clipPath: "none" });
@@ -109,7 +113,7 @@ test.for(screens)(
     await section.scrollIntoViewIfNeeded();
     expect(await auditOf(page, root)).toEqual([]);
     await section.getByRole("radio", { name: "Green" }).check();
-    await section.getByRole("radio", { name: "2rem" }).check();
+    await section.getByRole("radio", { name: "Pill" }).check();
     expect(await section.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
     expect(await section.locator("style, [style]").count()).toBe(0);
     expect(await section.getAttribute("style")).toBeNull();
