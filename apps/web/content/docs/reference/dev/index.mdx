@@ -21,6 +21,7 @@ Creates an auto-approving local development Wallet connector (`id: "devWallet"`,
 - Restricted to local chain IDs `31337` and `1337` by default; switching to any other chain fails with `E_UNSUPPORTED_CHAIN` without dropping the connection.
 - Automatically hides from the wallet picker when the wagmi config includes no local chain.
 - Executes `wallet_sendCalls` sequentially and reports `atomic: "unsupported"`. Use `eip5792Wallet` to test atomic batches.
+- Reaches the chain through the wagmi config's `transports` or [`client`](/docs/reference/core/config#getAppTransport).
 
 Freshly generated accounts start with zero balance, so fund them with [`cropskit dev fund`](/docs/reference/cli#dev-fund).
 
@@ -29,15 +30,24 @@ Concept: [Dev Wallet](/docs/learn/testing-and-dev-wallet#dev-wallet).
 ### `DevWalletOptions` [#DevWalletOptions]
 
 ```ts signature
-type DevWalletOptions = { allowLiveNetworks?: boolean } & (
+type DevWalletOptions = {
+  name?: string;
+  autoConnect?: boolean;
+  allowLiveNetworks?: boolean;
+} & (
   | (DevKeyOptions & { privateKey?: never; impersonateAddress?: never })
   | { privateKey: Hex; impersonateAddress?: never; storage?: never }
   | { impersonateAddress: Address; privateKey?: never; storage?: never }
 );
 ```
 
-Account source and network policy options for `devWallet`.
+Display, account source, and network policy options for `devWallet`.
 
+- `name`: Label in the wallet picker. Defaults to `"Dev Wallet"`; with `allowLiveNetworks` and a non-local chain, it gains the suffix `" (live networks)"`.
+- `autoConnect`: Connects during [passive session restore](/docs/learn/connection-flow#restore), without a click. Defaults to `false`.
+  - Applies only to visitors who last used the Dev Wallet or no Wallet at all, and who have not disconnected it. Disconnecting or calling [`clearDevWallet`](/docs/reference/dev#clearDevWallet) keeps it off until the user connects again.
+  - Always starts on chain `31337` or `1337`, even with `allowLiveNetworks`, and does nothing in a config without either. Any deployment that still lists a local chain would connect its visitors, so leave those chains out of production builds.
+  - Has no effect with `storage: null`, because a reload could not tell that the user had disconnected.
 - `storage`: Browser storage backend for the auto-generated ephemeral key (`"session"` or `"local"`).
 - `privateKey`: Static hex private key (bypasses browser storage). Because this key ships in the client bundle, never supply a key controlling real funds.
 - `impersonateAddress`: Submits unsigned transactions as an arbitrary address on Anvil or Hardhat. Message signing is unavailable unless the node owns the address's key.

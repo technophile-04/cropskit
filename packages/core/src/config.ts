@@ -1,4 +1,5 @@
 /** Node-safe entry: import this from server code and `wagmi` config files. */
+export { getAppTransport } from "./app-transport.ts";
 export { orderWallets } from "./discovery.ts";
 export {
   CropsKitError,

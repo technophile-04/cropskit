@@ -6,21 +6,29 @@ import { describe, expect, test } from "vite-plus/test";
 import { ALICE, BOB, codeOf, createBrowser, createPhone, unique } from "./browser.ts";
 
 /** A browser and a phone that are already connected. `reload` loads the page again. */
-async function connected(phone = createPhone(), answer: () => unknown = () => "0x10") {
+async function connected(
+  phone = createPhone(),
+  answer: () => unknown = () => "0x10",
+  via: "transports" | "client" = "transports",
+) {
   const browser = createBrowser(phone);
   browser.use();
   const rpc: string[] = [];
   const load = () =>
-    browser.load(walletConnectWallet({ projectId: unique("project") }), (method) => {
-      rpc.push(method);
-      return answer();
-    });
+    browser.load(
+      walletConnectWallet({ projectId: unique("project") }),
+      (method) => {
+        rpc.push(method);
+        return answer();
+      },
+      via,
+    );
   const reload = async () => {
     const page = load();
     await restoreSession(page.config);
     return page;
   };
-  const page = load();
+  const page = await reload();
   await page.login();
   const send = async (method: string, params: unknown[] = []): Promise<unknown> => {
     const client = await getWalletClient(page.config);
@@ -44,6 +52,12 @@ test("asks the wallet to sign, and the app's own node for everything else", asyn
   expect(phone.requests).toEqual([
     { method: "personal_sign", params: ["0x68", ALICE], chainId: "eip155:1" },
   ]);
+  expect(rpc).toEqual(["eth_blockNumber"]);
+});
+
+test("asks the node of the app's `client`, when the config has that in place of `transports`", async () => {
+  const { rpc, send } = await connected(createPhone(), () => "0x10", "client");
+  await expect(send("eth_blockNumber")).resolves.toBe("0x10");
   expect(rpc).toEqual(["eth_blockNumber"]);
 });
 

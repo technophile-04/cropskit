@@ -60,19 +60,37 @@ const endSessions = (client: Client, keep?: string): Promise<unknown> =>
  * the user connects, or when there is a session to restore.
  */
 export function walletConnectTransport({
+  transports,
+  ...options
+}: WalletConnectTransportOptions): PairingTransport {
+  return createTransport({ ...options, transportOf: (chainId) => transports?.[chainId] });
+}
+
+type TransportOptions = Omit<WalletConnectTransportOptions, "transports"> & {
+  /** Asked on every read, because an app can come up with its transports late. */
+  transportOf: (
+    chainId: number,
+  ) => NonNullable<WalletConnectTransportOptions["transports"]>[number] | undefined;
+};
+
+export function createTransport({
   projectId,
   metadata,
   chains,
-  transports,
-}: WalletConnectTransportOptions): PairingTransport {
+  transportOf,
+}: TransportOptions): PairingTransport {
   let current: { close: () => void } | undefined;
 
   const readFromNode: ReadFromNode = async (chainId, request) => {
-    if (!transports) throw refusal(4200, "Pass `transports` to read from a chain.");
     const chain = chains.find(({ id }) => id === chainId);
-    const node = chain && transports[chainId]?.({ chain });
-    if (!node) throw new CropsKitError("E_UNSUPPORTED_CHAIN");
-    return node.request(request);
+    if (!chain) throw new CropsKitError("E_UNSUPPORTED_CHAIN");
+    const transport = transportOf(chainId);
+    if (!transport)
+      throw refusal(
+        4200,
+        "Pass `transports` to read from a chain. With a `client` in the `wagmi` config, call `restoreSession` or `useWallet` first.",
+      );
+    return transport({ chain }).request(request);
   };
 
   async function open(client: Client, topic: string, signal?: AbortSignal): Promise<Provider> {

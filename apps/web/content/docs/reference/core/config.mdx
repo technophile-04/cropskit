@@ -62,6 +62,23 @@ type ResolvedWalletMeta = WalletMeta & Required<Pick<WalletMeta, "presents" | "l
 
 Concept: [Wallet Metadata](/docs/learn/wallets-and-discovery#wallet-metadata).
 
+## Chain access [#chain-access]
+
+### `getAppTransport` [#getAppTransport]
+
+```ts signature loose
+function getAppTransport(
+  config: Parameters<CreateConnectorFn>[0],
+  chainId: number,
+): Transport | undefined;
+```
+
+Returns the viem transport that the app itself uses for `chainId`, for a custom connector that reads from the chain. `config` is the argument wagmi passes to every connector factory.
+
+wagmi hands connectors the `transports` of `createConfig`, but omits `client`. For an app configured with `createConfig({ client })`, `getAppTransport` wraps the client that wagmi creates for that chain, which it can find only after `restoreSession` or `useWallet` has run. Call it on each read rather than once in the factory; until then, and for a chain missing from `transports`, it returns `undefined`.
+
+Concept: [Wallet](/docs/learn/wallets-and-discovery#wallet).
+
 ## The list [#list]
 
 ### `orderWallets` [#orderWallets]

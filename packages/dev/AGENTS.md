@@ -19,13 +19,21 @@ export const config = createConfig({
 });
 ```
 
-Its connector id is `devWallet`, and its picker group is `dev`. A new account has no ETH: fund it with `cropskit dev fund --address <address>` from `@cropskit/cli`.
+Its connector id is `devWallet`, and its picker group is `dev`. `name` changes what the picker calls it. A new account has no ETH: fund it with `cropskit dev fund --address <address>` from `@cropskit/cli`.
 
 ## Which account it uses
 
 - `devWallet()` makes a key when the user connects, and never before. It stays in `sessionStorage`, so it survives a reload and a disconnect, and is gone with the tab. `storage: "local"` keeps it in `localStorage`.
 - `devWallet({ privateKey })` always uses that key and stores nothing. Take one of the accounts that Anvil and Hardhat print, which are funded. Never use a key that holds real funds, because it ends up in the bundle.
 - `devWallet({ impersonateAddress })` sends transactions as any account, without its key. It cannot sign messages, unless the account is one of the node's own.
+
+## Connect without a click
+
+`devWallet({ autoConnect: true })` connects when the page restores the session, on 31337 or 1337 only. It is off by default.
+
+- It needs `useWallet` or `<CropsKitSession />` from `@cropskit/react` on the page, or a call to `restoreSession` from `@cropskit/core`.
+- It leaves alone a user who disconnected it, called `clearDevWallet`, or used another wallet last.
+- A deployed app that still lists a local chain would connect its visitors too, so leave that chain out of production.
 
 ## The stored key
 
@@ -52,6 +60,8 @@ console.log(copied);
 - It works on chains 31337 and 1337. Switching to any other fails with `E_UNSUPPORTED_CHAIN`, and the user stays connected.
 - In an app without a local chain it stays out of the picker, so it may stay in the config of a production build.
 - `allowLiveNetworks: true` lets it work on every chain of the app. Its name becomes "Dev Wallet (live networks)", and `getDevWalletWarning(connector)` returns what to show. A fork that keeps the chain id of the original needs this too.
+
+- It reaches a chain through the `transports` or the `client` of the `wagmi` config. A `client` counts only once the page has restored the session, as above. Before that, it uses the chain's default RPC.
 
 ## Batches
 

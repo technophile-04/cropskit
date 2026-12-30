@@ -1,4 +1,4 @@
-import { CropsKitError } from "@cropskit/core/config";
+import { CropsKitError, getAppTransport } from "@cropskit/core/config";
 import { sessionConnector } from "@cropskit/core/session";
 import type { Connector, CreateConnectorFn } from "@wagmi/core";
 import {
@@ -22,6 +22,13 @@ import {
 import { type Account, createProvider, impersonate } from "./provider.ts";
 
 export type DevWalletOptions = {
+  /** Shown in the picker. Defaults to "Dev Wallet". */
+  name?: string;
+  /**
+   * Connects by itself when the page restores the session, on a local chain only. It leaves users alone
+   * who disconnected it or used another wallet. Off by default.
+   */
+  autoConnect?: boolean;
   /**
    * Lets the wallet work on every chain of the app, not just on local ones. Browser storage is not a
    * safe place for real funds, so the wallet's name then says that it is on live networks.
@@ -57,22 +64,27 @@ type AppConfig = Parameters<CreateConnectorFn>[0];
 /** What Anvil, Hardhat and Foundry's and Hardhat's chain definitions use. */
 const LOCAL_CHAINS = new Set([31_337, 1_337]);
 
-/** In `wagmi`'s storage while the user is connected, with the chain that the wallet is on. */
-const CONNECTED = "devWallet.connected";
+const isLocal = ({ id }: Chain): boolean => LOCAL_CHAINS.has(id);
 
-// A registered symbol, so that two installed copies of this package still agree on it.
+const ID = "devWallet";
+/** In `wagmi`'s storage while the user is connected, with the chain that the wallet is on. */
+const CONNECTED = `${ID}.connected`;
+/** In its place once the user has disconnected, which tells them from one who was never here. */
+const DISCONNECTED = "no";
+
+// Registered symbols, so that two installed copies of our packages still agree on them.
 const WARNING: unique symbol = Symbol.for("cropskit.devWalletWarning");
-type WithWarning = { [WARNING]?: DevWalletWarning | undefined };
+/** Has `restoreSession` ask the connector on a first visit too. */
+const AUTO_CONNECT: unique symbol = Symbol.for("cropskit.autoConnect");
+type Marks = { [WARNING]?: DevWalletWarning | undefined; [AUTO_CONNECT]?: boolean };
 
 /** Why a connector should not be trusted with real funds, or `undefined` if there is no reason. */
-export function getDevWalletWarning(
-  connector: Connector & WithWarning,
-): DevWalletWarning | undefined {
+export function getDevWalletWarning(connector: Connector & Marks): DevWalletWarning | undefined {
   return connector[WARNING];
 }
 
 function warningFor(chains: readonly Chain[]): DevWalletWarning | undefined {
-  const live = chains.filter(({ id }) => !LOCAL_CHAINS.has(id));
+  const live = chains.filter((chain) => !isLocal(chain));
   if (live.length === 0) return undefined;
   const names = live.map(({ name }) => name).join(", ");
   return {
@@ -94,18 +106,18 @@ const refusal = (): Error =>
  * In an app without local chains it stays out of the picker, so it can be left in for production.
  */
 export function devWallet(options: DevWalletOptions = {}): CreateConnectorFn {
+  const { name = "Dev Wallet", allowLiveNetworks, autoConnect = false } = options;
   return (config) => {
-    const chains = config.chains.filter(
-      ({ id }) => options.allowLiveNetworks || LOCAL_CHAINS.has(id),
-    );
+    const chains = config.chains.filter((chain) => allowLiveNetworks || isLocal(chain));
     const warning = warningFor(chains);
-    const connector: ReturnType<CreateConnectorFn> & WithWarning = sessionConnector({
-      id: "devWallet",
-      name: warning ? "Dev Wallet (live networks)" : "Dev Wallet",
+    const connector: ReturnType<CreateConnectorFn> & Marks = sessionConnector({
+      id: ID,
+      name: warning ? `${name} (live networks)` : name,
       meta: { group: "dev", presents: "inline", listed: chains.length > 0 },
       session: createSession(config, chains, options),
     })(config);
     connector[WARNING] = warning;
+    connector[AUTO_CONNECT] = autoConnect;
     return connector;
   };
 }
@@ -128,7 +140,7 @@ function createSession(
   function clientOf(account: LocalAccount | Address, chainId: number) {
     const chain = chains.find(({ id }) => id === chainId);
     if (!chain) throw new ChainDisconnectedError(refusal());
-    return createClient({ account, chain, transport: config.transports?.[chainId] ?? http() });
+    return createClient({ account, chain, transport: getAppTransport(config, chainId) ?? http() });
   }
 
   function openAccount(): Account | undefined {
@@ -175,25 +187,46 @@ function createSession(
   const getStoredKey = (): Hex | undefined =>
     options.privateKey || options.impersonateAddress ? undefined : getDevPrivateKey(options);
 
+  /** Connects on this chain, with a new key if there is none. */
+  async function start({ id }: Chain): Promise<EIP1193Provider> {
+    if (!openAccount()) createDevPrivateKey(options);
+    const provider = await open(id);
+    if (!provider) throw new CropsKitError("E_STORAGE_UNAVAILABLE");
+    await storage?.setItem(CONNECTED, String(id));
+    return provider;
+  }
+
+  /** Whether to connect without being asked, given what `CONNECTED` said. */
+  async function isWelcome(last: unknown): Promise<boolean> {
+    // Without storage, nothing would remember that the user disconnected.
+    if (!options.autoConnect || !storage || last === DISCONNECTED) return false;
+    const recent = await storage.getItem("recentConnectorId");
+    // The key can be gone with its tab, while the user never disconnected.
+    return recent === ID ? Boolean(last) : recent === null || recent === undefined;
+  }
+
+  async function forget(): Promise<void> {
+    current = undefined;
+    if (options.autoConnect) await storage?.setItem(CONNECTED, DISCONNECTED);
+    else await storage?.removeItem(CONNECTED);
+  }
+
+  const local = chains.find(isLocal);
   return {
     async restore() {
-      const last = Number(await storage?.getItem(CONNECTED));
+      const last = await storage?.getItem(CONNECTED);
       // An app may have dropped the chain since the last visit.
-      return chains.some(({ id }) => id === last) ? open(last) : null;
+      const chain = chains.find(({ id }) => id === Number(last));
+      const provider = chain ? await open(chain.id) : null;
+      if (provider || !local || !(await isWelcome(last))) return provider;
+      return start(local);
     },
     async login() {
-      const start = chains.find(({ id }) => LOCAL_CHAINS.has(id)) ?? chains[0];
-      if (!start) throw new CropsKitError("E_UNSUPPORTED_CHAIN", { cause: refusal() });
-      if (!openAccount()) createDevPrivateKey(options);
-      const provider = await open(start.id);
-      if (!provider) throw new CropsKitError("E_STORAGE_UNAVAILABLE");
-      await storage?.setItem(CONNECTED, String(start.id));
-      return provider;
+      const first = local ?? chains[0];
+      if (!first) throw new CropsKitError("E_UNSUPPORTED_CHAIN", { cause: refusal() });
+      return start(first);
     },
-    async logout() {
-      current = undefined;
-      await storage?.removeItem(CONNECTED);
-    },
+    logout: forget,
     subscribe: (onChange) =>
       watchDevPrivateKey(() => {
         const privateKey = getStoredKey();
@@ -201,8 +234,7 @@ function createSession(
         if (privateKey) {
           void open(current.chainId).then(onChange);
         } else {
-          current = undefined;
-          void storage?.removeItem(CONNECTED);
+          void forget();
           onChange(null);
         }
       }),

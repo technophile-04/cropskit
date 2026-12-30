@@ -49,13 +49,13 @@ export class Batches {
     const { atomicRequired, calls, capabilities } = request;
     if (atomicRequired)
       throw new AtomicityNotSupportedError(
-        new Error("The Dev Wallet sends calls one by one, so a later one can fail by itself."),
+        new Error("This wallet sends calls one by one, so a later one can fail by itself."),
       );
     for (const asked of [capabilities, ...calls.map((call) => call.capabilities)])
       for (const [name, { optional }] of Object.entries(asked ?? {}))
         if (!optional)
           throw new UnsupportedNonOptionalCapabilityError(
-            new Error(`The Dev Wallet does not support "${name}".`),
+            new Error(`This wallet does not support "${name}".`),
           );
     const id = request.id ?? bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
     if (this.#batches.has(id)) throw new DuplicateIdError(new Error(`"${id}" was sent before.`));
