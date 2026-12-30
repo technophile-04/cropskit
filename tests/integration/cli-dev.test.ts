@@ -1,5 +1,6 @@
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { FUND_SAMPLE } from "../../apps/web/src/components/illustrations/fund-sample.ts";
+import { ACCOUNT, short, STEPS, VAULT } from "../../apps/web/src/components/home/loop-steps.ts";
 import CLI from "../../packages/cli/package.json" with { type: "json" };
 import { run, runJson } from "../../packages/cli/test/run.ts";
 import {
@@ -80,6 +81,32 @@ describe("cropskit dev", () => {
       node: { kind: FUND_SAMPLE.node.kind, blockNumber: expect.any(Number) },
       account: { address: STRANGER, balance: FUND_SAMPLE.account.balance },
     });
+  });
+
+  test("prints what the homepage shows of a loop that impersonates an account", async () => {
+    const chain = await standIn("anvil");
+    /** Runs what the homepage shows, and cuts the answer as the homepage does. */
+    const replay = async (command: string): Promise<string[]> => {
+      const args = command.replace(short(ACCOUNT), ACCOUNT).replace(short(VAULT), VAULT).split(" ");
+      const { stdout } = await run([...args.slice(1), "--rpc", chain.url]);
+      return stdout
+        .replace(chain.url, "http://127.0.0.1:8545")
+        .replaceAll(/0x[0-9a-f]{40}/gi, short)
+        .trimEnd()
+        .split("\n");
+    };
+    let block = 1;
+    chain.answers["eth_blockNumber"] = () => `0x${block.toString(16)}`;
+    for (const { name, lines } of [STEPS[0], STEPS[3]]) {
+      if (name === "Verify") {
+        // The stand-in has no EVM, so this is the deposit that the steps between them make.
+        block = 2;
+        await run(["dev", "fund", "--address", VAULT, "--amount", "1.5", "--rpc", chain.url]);
+      }
+      for (const [i, { kind, text }] of lines.entries())
+        if (kind === "shell")
+          expect(await replay(text)).toEqual(lines.slice(i + 1, i + 3).map((line) => line.text));
+    }
   });
 
   test("impersonate lets the node send for an account, until reset --address", async () => {

@@ -1,9 +1,10 @@
 import "@/components/home/home.css";
 import { createFileRoute } from "@tanstack/react-router";
-import { Bento } from "@/components/home/bento";
-import { Ecosystem, Features } from "@/components/home/features";
+import { Ecosystem, Standards } from "@/components/home/ecosystem";
 import { Hero } from "@/components/home/hero";
 import { Install } from "@/components/home/install";
+import { Pillars } from "@/components/home/pillars";
+import { WholeLoop } from "@/components/home/whole-loop";
 import { Playground } from "@/components/playground/playground";
 import { Site } from "@/components/site";
 
@@ -30,8 +31,9 @@ function Home() {
     <Site>
       <Hero description={pageDescription} />
       <Playground />
-      <Bento />
-      <Features />
+      <WholeLoop />
+      <Pillars />
+      <Standards />
       <Ecosystem />
       <Install />
     </Site>
