@@ -11,11 +11,6 @@
     color: var(--color-fd-foreground);
     white-space: nowrap;
   }
-  & a {
-    white-space: nowrap;
-    font-weight: 500;
-    color: var(--color-fd-foreground);
-  }
 }
 .dark .bento {
   --jade: #73e1bf;
@@ -107,19 +102,19 @@
   gap: 2rem;
   padding-block: 2rem 1.25rem;
 
-  &:has([value="Green"]:checked) {
+  &:has([value="green"]:checked) {
     --primary: var(--jade);
   }
-  &:has([value="Neutral"]:checked) {
+  &:has([value="neutral"]:checked) {
     --primary: var(--color-fd-foreground);
   }
-  &:has([value="Soft"]:checked) {
+  &:has([value="soft"]:checked) {
     --radius: 0.5rem;
   }
-  &:has([value="Pill"]:checked) {
+  &:has([value="pill"]:checked) {
     --radius: 2rem;
   }
-  &:has([value="Sharp"]:checked) .button-sample {
+  &:has([value="sharp"]:checked) .button-sample {
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
   }
 }
@@ -145,7 +140,7 @@
 .sample-tokens {
   display: grid;
   gap: 0.25rem;
-  background: var(--paper);
+  background: var(--color-fd-background);
   padding-inline: 0.5rem;
   font-size: 0.875rem;
   font-weight: 500;
@@ -177,10 +172,10 @@
     background: var(--violet);
     border-radius: 50%;
   }
-  & [value="Green"] + i {
+  & [value="green"] + i {
     background: var(--jade);
   }
-  & [value="Neutral"] + i {
+  & [value="neutral"] + i {
     background: var(--color-fd-foreground);
   }
   & :checked + i {

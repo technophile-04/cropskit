@@ -7,7 +7,6 @@
   --ck-rule: #898ca5;
   --ck-violet: #5549e9;
   --ck-green: #007956;
-  --ck-sky: #0076ae;
   --ck-red: #bc3921;
   --ck-tint: color-mix(in srgb, var(--ck-violet) 9%, var(--ck-paper));
   color: var(--ck-ink);
@@ -25,7 +24,6 @@
   --ck-rule: #8386a4;
   --ck-violet: #a9a2ff;
   --ck-green: #52e6bb;
-  --ck-sky: #58cfff;
   --ck-red: #ff957c;
 }
 

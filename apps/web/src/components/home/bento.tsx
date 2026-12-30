@@ -14,7 +14,12 @@ export function Bento(): ReactNode {
           <code>devWallet</code> auto-approves transactions on Anvil and Hardhat without extensions
           or popups. Use the CLI to fund it with ETH or impersonate an address, then send a real
           transaction through your frontend and check the contract state.{" "}
-          <Link to="/docs/$" params={{ _splat: "learn/testing-and-dev-wallet" }} hash="dev-wallet">
+          <Link
+            className="whitespace-nowrap font-medium text-fd-foreground"
+            to="/docs/$"
+            params={{ _splat: "learn/testing-and-dev-wallet" }}
+            hash="dev-wallet"
+          >
             Set up a burner wallet →
           </Link>
         </p>
@@ -51,6 +56,7 @@ function ButtonTheme(): ReactNode {
   return (
     <div className="button-theme">
       <div className="button-guides">
+        {/* Changing a theme here should never start a wallet session or open a second picker. */}
         <span role="img" aria-label="Connect wallet" className="button-sample">
           <svg
             width="18"
@@ -71,30 +77,32 @@ function ButtonTheme(): ReactNode {
       <div className="sample-tokens">
         <fieldset>
           <legend>Color</legend>
-          {["Purple", "Green", "Neutral"].map((color) => (
-            <label key={color}>
-              <input
-                type="radio"
-                name="sample-color"
-                value={color}
-                defaultChecked={color === "Purple"}
-                aria-label={color}
-              />
-              <i />
-            </label>
-          ))}
+          {Object.entries({ purple: "Purple", green: "Green", neutral: "Neutral" }).map(
+            ([color, label]) => (
+              <label key={color}>
+                <input
+                  type="radio"
+                  name="sample-color"
+                  value={color}
+                  defaultChecked={color === "purple"}
+                  aria-label={label}
+                />
+                <i />
+              </label>
+            ),
+          )}
         </fieldset>
         <fieldset>
           <legend>Shape</legend>
-          {["Sharp", "Soft", "Pill"].map((shape) => (
+          {Object.entries({ sharp: "Sharp", soft: "Soft", pill: "Pill" }).map(([shape, label]) => (
             <label key={shape}>
               <input
                 type="radio"
                 name="sample-shape"
                 value={shape}
-                defaultChecked={shape === "Sharp"}
+                defaultChecked={shape === "sharp"}
               />
-              <span>{shape}</span>
+              <span>{label}</span>
             </label>
           ))}
         </fieldset>
@@ -107,7 +115,7 @@ function SharedAccount(): ReactNode {
   return (
     <div className="shared-account">
       <svg
-        viewBox="0 0 394 184"
+        viewBox="0 0 410 184"
         className="w-full max-w-[28rem]"
         role="img"
         aria-label="Rabby, MetaMask and Rainbow share one wagmi store. The header and send form read the same address."
@@ -119,7 +127,10 @@ function SharedAccount(): ReactNode {
           <circle cx="220" cy="92" r="3" fill="var(--paper)" />
         </g>
         {[rabby, metaMask, rainbow].map((wallet, i) => (
-          <image key={wallet.id} x="6" y={16 + i * 60} width="32" height="32" href={wallet.icon} />
+          <g key={wallet.id} transform={`translate(6 ${16 + i * 60})`}>
+            <image width="32" height="32" href={wallet.icon} />
+            <rect width="32" height="32" stroke="var(--color-fd-border)" />
+          </g>
         ))}
         <g stroke="var(--violet)">
           <path d="M122 64h80v62h-80z" fill="var(--violet)" />
@@ -131,13 +142,13 @@ function SharedAccount(): ReactNode {
         </text>
         {["Header", "Send form"].map((view, i) => (
           <g key={view} transform={`translate(270 ${22 + i * 80})`}>
-            <path d="M0 0h118v60H0Z" fill="var(--paper)" stroke="var(--color-fd-border)" />
+            <path d="M0 0h134v60H0Z" fill="var(--paper)" stroke="var(--color-fd-border)" />
             <text x="11" y="21" fill="var(--color-fd-muted-foreground)" fontSize="14">
               {view}
             </text>
             <circle cx="17" cy="40" r="5" fill="var(--jade)" />
             <text x="30" y="45" fill="currentColor" className="font-mono" fontSize="14">
-              0x34…fDF3
+              0x34aA…fDF3
             </text>
           </g>
         ))}

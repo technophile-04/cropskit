@@ -1,3 +1,4 @@
+import type { Locator } from "playwright";
 import { inject, test } from "vite-plus/test";
 import { auditOf, newPage, visit } from "./site.ts";
 
@@ -21,12 +22,19 @@ test("the local mint example goes from a funded burner wallet to a contract read
   expect(asked).toEqual([]);
 });
 
+const lookOf = (sample: Locator) =>
+  sample.evaluate((node) => {
+    const { backgroundColor, borderRadius, clipPath } = getComputedStyle(node);
+    return { backgroundColor, borderRadius, clipPath };
+  });
+
 test("the button illustration inherits the selected radius and color without opening a wallet", async ({
   expect,
   onTestFinished,
 }) => {
   const { page, asked } = await visit("/", { onFinished: onTestFinished });
   const section = page.getByRole("region", { name: "What you get" });
+  // The controls describe the design choices in plain language. CSS syntax belongs in the docs.
   expect(await section.innerText()).not.toMatch(/--primary|--radius|\drem|#[0-9a-f]{6}/i);
   expect(await section.getByRole("group", { name: "Color" }).isVisible()).toBe(true);
   const shape = section.getByRole("group", { name: "Shape" });
@@ -35,20 +43,17 @@ test("the button illustration inherits the selected radius and color without ope
   const button = page.getByRole("button", { name: "Connect wallet", exact: true });
   const icon = await button.locator("svg path").getAttribute("d");
   expect(await sample.locator("svg path").getAttribute("d")).toBe(icon);
-  const look = () =>
-    sample.evaluate((node) => {
-      const { backgroundColor, borderRadius, clipPath } = getComputedStyle(node);
-      return { backgroundColor, borderRadius, clipPath };
-    });
-  const sharp = await look();
+  const sharp = await lookOf(sample);
   expect(sharp.borderRadius).toBe("0px");
   expect(sharp.clipPath).toContain("8px");
   await shape.getByRole("radio", { name: "Soft" }).check();
-  expect(await look()).toMatchObject({ borderRadius: "8px", clipPath: "none" });
+  expect(await lookOf(sample)).toMatchObject({ borderRadius: "8px", clipPath: "none" });
   await page.keyboard.press("ArrowRight");
-  expect(await look()).toMatchObject({ borderRadius: "32px", clipPath: "none" });
+  expect(await lookOf(sample)).toMatchObject({ borderRadius: "32px", clipPath: "none" });
   await section.getByRole("radio", { name: "Green" }).check();
-  await expect.poll(async () => (await look()).backgroundColor).not.toBe(sharp.backgroundColor);
+  await expect
+    .poll(async () => (await lookOf(sample)).backgroundColor)
+    .not.toBe(sharp.backgroundColor);
   expect(await page.getByRole("dialog").count()).toBe(0);
   expect(asked).toEqual([]);
 });
@@ -72,8 +77,26 @@ test("the server sends the illustrations without inline styles", async ({
   });
   await page.goto(url);
   const section = page.locator(root);
-  expect(await section.getByRole("img", { name: "Connect wallet" }).isVisible()).toBe(true);
-  expect(await section.getByRole("img", { name: /one wagmi store/ }).isVisible()).toBe(true);
+  const sample = section.getByRole("img", { name: "Connect wallet" });
+  expect(await sample.isVisible()).toBe(true);
+  const sharp = await lookOf(sample);
+  expect(sharp.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(sharp.clipPath).toContain("8px");
+
+  const store = section.getByRole("img", { name: /one wagmi store/ });
+  expect(await store.isVisible()).toBe(true);
+  const icons = store.locator('image[href^="data:image/svg+xml,"]');
+  expect(await icons.count()).toBe(3);
+  await icons.evaluateAll((items) =>
+    Promise.all(
+      items.map((item) => {
+        const image = new Image();
+        image.src = item.getAttribute("href") ?? "";
+        return image.decode();
+      }),
+    ),
+  );
+  expect(await store.getByText("0x34aA…fDF3", { exact: true }).count()).toBe(2);
   expect(await section.locator("style, [style]").count()).toBe(0);
   expect(await section.getAttribute("style")).toBeNull();
 });
@@ -81,6 +104,7 @@ test("the server sends the illustrations without inline styles", async ({
 const screens = [
   { width: 320, colorScheme: "light" },
   { width: 390, colorScheme: "dark" },
+  { width: 768, colorScheme: "light" },
   { width: 1440, colorScheme: "light" },
   { width: 1440, colorScheme: "dark" },
 ] as const;
@@ -112,12 +136,20 @@ test.for(screens)(
     page.on("request", (request) => requests.push(request.url()));
     await section.scrollIntoViewIfNeeded();
     expect(await auditOf(page, root)).toEqual([]);
-    await section.getByRole("radio", { name: "Green" }).check();
+    const sample = section.getByRole("img", { name: "Connect wallet" });
+    const colors = new Set([(await lookOf(sample)).backgroundColor]);
     await section.getByRole("radio", { name: "Pill" }).check();
-    expect(await section.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(0);
+    for (const name of ["Green", "Neutral"]) {
+      await section.getByRole("radio", { name }).check();
+      expect(await section.evaluate((node) => node.getAnimations({ subtree: true }).length)).toBe(
+        0,
+      );
+      colors.add((await lookOf(sample)).backgroundColor);
+      expect(await auditOf(page, root)).toEqual([]);
+    }
+    expect(colors.size).toBe(3);
     expect(await section.locator("style, [style]").count()).toBe(0);
     expect(await section.getAttribute("style")).toBeNull();
-    expect(await auditOf(page, root)).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
