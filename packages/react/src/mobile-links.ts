@@ -33,6 +33,9 @@ function currentPlatform(): Platform {
   return isApple ? "ios" : "desktop";
 }
 
+/** Needs a browser. */
+export const isComputer = (): boolean => currentPlatform() === "desktop";
+
 function installUrlOf(wallet: MobileWallet, platform: Platform): string | undefined {
   const { appStoreId, playStoreId, website } = wallet;
   if (platform === "ios" && appStoreId) return `https://apps.apple.com/app/id${appStoreId}`;

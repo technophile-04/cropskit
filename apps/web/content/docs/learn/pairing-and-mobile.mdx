@@ -59,7 +59,7 @@ Create a `projectId` at `https://dashboard.reown.com` and allowlist every origin
   `verify.walletconnect.org`, exposing the page origin, `projectId`, and client IP address.
   Telemetry remains disabled.
 
-  Chain reads continue to route through your `wagmi` config's `transports`, never through
+  Chain reads continue to route through your `wagmi` config's `transports` or `client`, never through
   WalletConnect.
 </Aside>
 
@@ -113,7 +113,7 @@ export function Header() {
 }
 ```
 
-On mobile viewports, the dialog renders deep links for the selected apps; on desktop viewports, it displays the QR code. Deep links require a Wallet backed by a [Pairing Transport](#pairing-transport) such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
+On mobile viewports, the dialog renders deep links for the selected apps; on desktop viewports, it displays the QR code. Apps with a `desktopLink`, such as Ledger Live and Safe, stay behind an "Open a wallet app" button on desktop, so opening the dialog there contacts no relay. Deep links require a Wallet backed by a [Pairing Transport](#pairing-transport) such as [`walletConnectWallet`](/docs/reference/walletconnect#walletConnectWallet).
 
 Use [`defineDeepLinkWallet`](/docs/reference/walletconnect/catalog#defineDeepLinkWallet) to add apps that are not included in the catalog.
 

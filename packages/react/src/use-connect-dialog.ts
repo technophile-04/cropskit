@@ -1,7 +1,7 @@
 import { type ConnectAttempt, type CropsKitError, getWalletMeta } from "@cropskit/core";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type Connector, useConfig } from "wagmi";
-import { linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
+import { isComputer, linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
 import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
 import { useWallet } from "./use-wallet.ts";
 import { useWallets, type WalletOption } from "./use-wallets.ts";
@@ -17,8 +17,8 @@ export type ConnectView =
       /** Wallet apps on this device. Empty where links cannot open any. */
       links: readonly MobileLink[];
       /**
-       * The links have no `href` until they are `ready`. `setOpen(true)` prepares `idle` ones, and
-       * `retry` those that `failed`.
+       * The links have no `href` until they are `ready`. `setOpen(true)` prepares those that a picker
+       * shows as `idle`, and `retry` those that `failed`.
        */
       linksStatus: "idle" | "pending" | "ready" | "failed";
     }
@@ -42,14 +42,17 @@ export type ConnectView =
 type WaitingView = Extract<ConnectView, { name: "pending" | "qr" | "handoff" | "fallback" }>;
 
 export type ConnectDialogOptions = ConnectFlowOptions & {
-  /** Wallet apps to link to on a phone. They need a connector that pairs. */
+  /** Wallet apps to link to, mostly on a phone. They need a connector that pairs. */
   mobileWallets?: readonly MobileWallet[] | undefined;
 };
 
 export type ConnectDialog = {
   /** `false` while a wallet that opens its own UI is in front. */
   isOpen: boolean;
-  /** Closing calls off whatever is under way. */
+  /**
+   * Closing calls off whatever is under way. Opening prepares the links on a phone. On a computer they
+   * stay `idle`, and a second `setOpen(true)` from the picker prepares them.
+   */
   setOpen: (isOpen: boolean) => void;
   /**
    * Opens the picker for a part of the page that is there by itself. Nobody asked for the links yet,
@@ -232,8 +235,8 @@ const isWaiting = (view: ConnectView): view is WaitingView =>
  * time, pairing codes, and links to wallet apps. `@cropskit/ui` is built on it.
  *
  * Nothing starts until the dialog opens. On a phone, opening it prepares the links, because Safari
- * only opens an app from a link that was ready before the tap. A picker that is in the page from the
- * start opens with `browse` instead, which waits for the user.
+ * only opens an app from a link that was ready before the tap. A computer waits until the user asks for
+ * them, and so does a picker that is in the page from the start, which opens with `browse` instead.
  */
 export function useConnectDialog({
   mobileWallets = NO_WALLETS,
@@ -304,7 +307,8 @@ export function useConnectDialog({
     view: live ?? shown,
     setOpen(next) {
       if (next) {
-        open(true);
+        // Most people at a computer want something else than a wallet app on it.
+        open(!isComputer() || live?.name === "picker");
         return;
       }
       setWantsOpen(false);
@@ -313,6 +317,8 @@ export function useConnectDialog({
     },
     browse: () => open(false),
     choose(connector) {
+      // The way back leads to a picker that this user has not seen yet.
+      if (!wantsOpen && isComputer()) setWantsLinks(false);
       setWantsOpen(true);
       setConnected(undefined);
       setPath(CHOOSING);
