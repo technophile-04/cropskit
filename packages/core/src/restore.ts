@@ -1,5 +1,5 @@
 import { type Config, type Connection, type Connector, watchConnectors } from "@wagmi/core";
-import { introduceApp } from "./app-transport.ts";
+import { shareClient } from "./app-transport.ts";
 import { EXPIRED, withDeadline } from "./deadline.ts";
 import type { CoreEnv } from "./env.ts";
 import { CropsKitError } from "./errors.ts";
@@ -37,7 +37,7 @@ const connectsItself = (connector: Connector & { [AUTO_CONNECT]?: boolean }): bo
 /** In place of the id of a wallet that is not to be restored. A first visit has no id at all. */
 const FORGOTTEN = "";
 
-const restoring = new WeakMap<Config, Promise<RestoreResult>>();
+const restoring = new WeakMap<Config, { result: Promise<RestoreResult>; callOff: () => void }>();
 
 /**
  * Reopens the wallet the user last connected, without ever opening wallet UI. Never rejects: a
@@ -51,24 +51,32 @@ export function restoreSession(
   options: RestoreOptions = {},
 ): Promise<RestoreResult> {
   const running = restoring.get(config);
-  if (running) return running;
-  const restore = runRestore(config, options).finally(() => restoring.delete(config));
-  restoring.set(config, restore);
-  return restore;
+  if (running) return running.result;
+  const calledOff = new AbortController();
+  const result = runRestore(config, options, calledOff.signal).finally(() =>
+    restoring.delete(config),
+  );
+  restoring.set(config, { result, callOff: () => calledOff.abort() });
+  return result;
 }
 
-async function runRestore(config: Config, options: RestoreOptions): Promise<RestoreResult> {
-  introduceApp(config);
+async function runRestore(
+  config: Config,
+  options: RestoreOptions,
+  signal: AbortSignal,
+): Promise<RestoreResult> {
+  shareClient(config);
   // Writing state before `wagmi` has read its storage would overwrite the stored session.
   await withDeadline(hydrated(config), options);
   const recentId = await withDeadline(readRecentId(config), options);
 
   const { status, connections } = config.state;
-  const isBusy = status === "connecting" || [...connections.values()].some(isLiveConnection);
+  const hasActed =
+    signal.aborted || status === "connecting" || [...connections.values()].some(isLiveConnection);
   const isFirstVisit = recentId === null || recentId === undefined;
   const eager = isFirstVisit ? config.connectors.filter(connectsItself) : [];
   const hasRecent = typeof recentId === "string" && recentId !== FORGOTTEN;
-  if (isBusy || (!hasRecent && eager.length === 0)) {
+  if (hasActed || (!hasRecent && eager.length === 0)) {
     settle(config, []);
     return { restored: [], failures: [] };
   }
@@ -106,10 +114,19 @@ async function runRestore(config: Config, options: RestoreOptions): Promise<Rest
     config,
     unique.flatMap((session) => session?.connection ?? []),
   );
-  // From now on it is the last-used wallet, as if the user had chosen it.
   const [first] = restored;
-  if (isFirstVisit && first) await withDeadline(writeRecentId(config, first.connector.id), options);
+  if (isFirstVisit && first) await withDeadline(remember(config, first.connector, signal), options);
   return { restored: restored.map(({ connector }) => connector), failures };
+}
+
+/** Makes a wallet that connected by itself the last-used one, unless the user moves on meanwhile. */
+async function remember(config: Config, { id, uid }: Connector, signal: AbortSignal) {
+  await writeRecentId(config, id);
+  const { connections, current } = config.state;
+  if (current === uid && !signal.aborted) return;
+  // Storage can be slow enough to have this land on top of what the user did, so that goes again.
+  const chosen = current === null || current === uid ? undefined : connections.get(current);
+  await writeRecentId(config, chosen?.connector.id ?? FORGOTTEN);
 }
 
 type Reopened = { connection: Connection; provider: unknown };
@@ -143,9 +160,11 @@ export async function disconnectWallet(
   options: SessionOptions = {},
 ): Promise<{ failures: readonly SessionFailure[] }> {
   const { connections, status } = config.state;
-  const wasRestoring = status === "reconnecting";
+  const running = restoring.get(config);
+  const wasRestoring = running !== undefined || status === "reconnecting";
   // Calls off the restore now, or it could finish while a slow wallet is still logging out.
-  if (wasRestoring) config.setState((state) => ({ ...state, status: "disconnected" }));
+  running?.callOff();
+  if (status === "reconnecting") config.setState((state) => ({ ...state, status: "disconnected" }));
   const ended = new Set(connections.keys());
   const connectors = [...connections.values()].flatMap(({ connector }) => {
     // A stored connection that is still being restored has only the id of its connector.

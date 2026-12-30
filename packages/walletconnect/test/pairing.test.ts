@@ -1,7 +1,8 @@
 import { getConnection } from "@wagmi/core";
 import { warmUp } from "@cropskit/core/pairing";
 import { walletConnectTransport, walletConnectWallet } from "@cropskit/walletconnect";
-import { base } from "viem/chains";
+import { http } from "viem";
+import { base, mainnet } from "viem/chains";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { codeOf, createBrowser, createPhone, relay, sdkInit, unique } from "./browser.ts";
 
@@ -234,7 +235,11 @@ test("turns down a wallet that shares no account", async () => {
 test("works as a Pairing Transport without wagmi", async () => {
   const { browser, phone } = open();
   browser.use();
-  const transport = walletConnectTransport({ projectId: unique("project"), chains: [base] });
+  const transport = walletConnectTransport({
+    projectId: unique("project"),
+    chains: [base, mainnet],
+    transports: { [mainnet.id]: http() },
+  });
   expect(transport.id).toBe("walletConnect");
   const attempt = new AbortController();
   const provider = await transport.connect({
@@ -246,10 +251,10 @@ test("works as a Pairing Transport without wagmi", async () => {
   await new Promise((resolve) => setTimeout(resolve, 50));
   await expect(phone.sessions()).resolves.toBe(1);
   await expect(provider.request({ method: "eth_chainId" })).resolves.toBe("0x2105");
-  // It was given no way to reach a node, and must not pick one for the app.
+  // It was given no way to reach this chain, and must not pick one for the app.
   await expect(provider.request({ method: "eth_blockNumber" })).rejects.toMatchObject({
     code: 4200,
-    message: expect.stringContaining("transports"),
+    message: expect.stringMatching(/chain 8453.*`transports`/),
   });
   await transport.disconnect?.();
   await expect.poll(() => phone.sessions()).toBe(0);

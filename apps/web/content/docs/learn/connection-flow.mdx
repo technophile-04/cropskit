@@ -63,7 +63,7 @@ Because Wallet State is projected on every read rather than cached in a secondar
 
 On reload, `wagmi`'s built-in `reconnect` probes every extension that ever approved the origin. That causes two regressions: disconnecting one Wallet allows a different previously approved Wallet to silently reconnect, and a single unresponsive extension can stall the app in `reconnecting` indefinitely.
 
-cropskit restores only the single last-used Wallet, bounds the attempt with a three-second deadline, and never opens a user prompt. The first mounted [`useWallet`](/docs/reference/react#useWallet) call triggers restore automatically.
+cropskit restores only the single last-used Wallet, bounds the attempt with a three-second deadline, and never opens a user prompt. The one exception is opt-in and for development: on a first visit, [`devWallet({ autoConnect: true })`](/docs/reference/dev#devWallet) connects by itself on a local chain. The first mounted [`useWallet`](/docs/reference/react#useWallet) call triggers restore automatically.
 
 Every `wagmi` configuration using cropskit therefore sets two options:
 

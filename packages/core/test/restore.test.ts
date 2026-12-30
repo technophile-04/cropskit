@@ -32,6 +32,7 @@ afterEach(() => {
 function browser() {
   const items = new Map<string, string>();
   let writes = 0;
+  let slowWrite: Promise<unknown> | undefined;
   const load = (connectors: CreateConnectorFn[], options: { ssr?: boolean } = {}) =>
     createConfig({
       chains: [mainnet],
@@ -41,8 +42,11 @@ function browser() {
       storage: createStorage({
         storage: {
           getItem: (key) => items.get(key),
-          setItem(key, value) {
+          async setItem(key, value) {
             writes += 1;
+            const delay = key.endsWith(".recentConnectorId") ? slowWrite : undefined;
+            slowWrite = delay ? undefined : slowWrite;
+            if (delay) await delay;
             items.set(key, value);
           },
           removeItem(key) {
@@ -52,7 +56,12 @@ function browser() {
         },
       }),
     });
-  return { load, writes: () => writes };
+  return {
+    load,
+    writes: () => writes,
+    /** Has the next note of the last-used wallet reach storage only once `delay` is over. */
+    slowDown: (delay: Promise<unknown>) => void (slowWrite = delay),
+  };
 }
 type App = ReturnType<ReturnType<typeof browser>["load"]>;
 
@@ -406,6 +415,21 @@ describe("a user who acts while a session is being restored", () => {
     expect(projectWalletState(next)).toEqual({ status: "disconnected" });
   });
 
+  test("stays disconnected if they disconnect before it has begun, and on the next page", async () => {
+    const { load } = browser();
+    const wallets = [mockWallet({ isAuthorized: true })];
+    await use(load(wallets), "mock");
+    const config = load(wallets);
+    const restoring = restoreSession(config);
+    await disconnectWallet(config);
+    await restoring;
+    expect(projectWalletState(config)).toEqual({ status: "disconnected" });
+
+    const next = load(wallets);
+    await restoreSession(next);
+    expect(projectWalletState(next)).toEqual({ status: "disconnected" });
+  });
+
   test("stays disconnected when the wallet logs out slowly and the restore finishes first", async () => {
     const wallet = mockWallet();
     const { load } = browser();
@@ -449,6 +473,75 @@ describe("a user who acts while a session is being restored", () => {
     const next = load([]);
     await restoreSession(next);
     expect(projectWalletState(next)).toEqual({ status: "disconnected" });
+  });
+});
+
+/** A wallet for development, which asks to be connected on a first visit. */
+const eager = (id = "eager"): CreateConnectorFn =>
+  patched(mockWallet({ id, isAuthorized: true }), {
+    [Symbol.for("cropskit.autoConnect")]: true,
+  });
+
+/** A first visit, up to where the wallet is connected but storage has yet to hear of it. */
+async function connectedBeforeStorage() {
+  const { load, slowDown } = browser();
+  const wallets = [eager(), mockWallet({ id: "chosen" })];
+  const written = deferred<void>();
+  slowDown(written.promise);
+  const config = load(wallets);
+  const restoring = restoreSession(config);
+  await expect.poll(() => connectedIds(config)).toEqual(["eager"]);
+  const finish = async () => {
+    written.resolve();
+    await restoring;
+    await vi.advanceTimersByTimeAsync(0);
+    const next = load(wallets);
+    await restoreSession(next);
+    return connectedIds(next);
+  };
+  return { config, restoring, finish };
+}
+
+describe("a wallet that connects on a first visit", () => {
+  test("is the last-used one from then on", async () => {
+    const { finish } = await connectedBeforeStorage();
+    await expect(finish()).resolves.toEqual(["eager"]);
+  });
+
+  test("does not take the place of a wallet that the user connects right after it", async () => {
+    const { config, finish } = await connectedBeforeStorage();
+    await use(config, "chosen");
+    await expect(finish()).resolves.toEqual(["chosen"]);
+  });
+
+  test("does not do so either when storage takes longer than the restore waits for", async () => {
+    const { config, restoring, finish } = await connectedBeforeStorage();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await restoring;
+    await use(config, "chosen");
+    await expect(finish()).resolves.toEqual(["chosen"]);
+  });
+
+  test("does not come back after the user disconnects right after it", async () => {
+    const { config, finish } = await connectedBeforeStorage();
+    await disconnectWallet(config);
+    await expect(finish()).resolves.toEqual([]);
+  });
+
+  test("is not even asked when the user disconnects at once", async () => {
+    const isAuthorized = vi.fn(async () => true);
+    const { load } = browser();
+    const wallets = [patched(eager(), { isAuthorized })];
+    const config = load(wallets);
+    const restoring = restoreSession(config);
+    await disconnectWallet(config);
+    await expect(restoring).resolves.toEqual({ restored: [], failures: [] });
+    expect(projectWalletState(config)).toEqual({ status: "disconnected" });
+
+    const next = load(wallets);
+    await restoreSession(next);
+    expect(projectWalletState(next)).toEqual({ status: "disconnected" });
+    expect(isAuthorized).not.toHaveBeenCalled();
   });
 });
 

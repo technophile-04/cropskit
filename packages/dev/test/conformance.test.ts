@@ -52,6 +52,7 @@ runAdapterConformanceSuite("devWallet", (scenario) => {
 });
 
 runAdapterConformanceSuite("devWallet with an impersonated account", (scenario) => {
+  const items = new Map<string, string>();
   let loads = 0;
   let connector: ReturnType<CreateConnectorFn> | undefined;
   return {
@@ -69,14 +70,24 @@ runAdapterConformanceSuite("devWallet with an impersonated account", (scenario) 
           if (method === "eth_chainId") return "0x1";
           if (method !== "anvil_impersonateAccount") throw rpcError(-32_601, "Method not found");
           if (scenario === "cancels") throw rpcError(4001, "Refused.");
-          if (scenario === "never-restores" && isReload) await later(300);
           return null;
+        },
+      });
+      const storage = createStorage({
+        storage: {
+          // Slower than the app is willing to wait, as above. Restoring asks the node nothing.
+          async getItem(key) {
+            if (scenario === "never-restores" && isReload) await later(300);
+            return items.get(key);
+          },
+          setItem: (key, value) => void items.set(key, value),
+          removeItem: (key) => void items.delete(key),
         },
       });
       connector = devWallet({
         allowLiveNetworks: true,
         impersonateAddress: "0x1111111111111111111111111111111111111111",
-      })({ ...config, transports: { [mainnet.id]: () => node } });
+      })({ ...config, storage, transports: { [mainnet.id]: () => node } });
       return connector;
     },
     promptCount,

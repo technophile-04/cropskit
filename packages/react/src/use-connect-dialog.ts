@@ -1,5 +1,13 @@
 import { type ConnectAttempt, type CropsKitError, getWalletMeta } from "@cropskit/core";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type Connector, useConfig } from "wagmi";
 import { isComputer, linksFor, type MobileLink, type MobileWallet } from "./mobile-links.ts";
 import { type ConnectFlowOptions, useConnectFlow } from "./use-connect-flow.ts";
@@ -88,7 +96,6 @@ const CONNECTED_FOR_MS = 750;
 
 /** Named groups in a fixed order, with an app's own ones between them. Nobody can pay to move up. */
 const FIRST_GROUPS = ["installed", "other", "mobile", "social", "hardware"];
-const isDev = ([group]: [string, unknown]): boolean => group === "dev";
 
 function toGroups(wallets: readonly WalletOption[]): readonly WalletGroup[] {
   const groups = new Map<string, WalletOption[]>(FIRST_GROUPS.map((group) => [group, []]));
@@ -97,7 +104,7 @@ function toGroups(wallets: readonly WalletOption[]): readonly WalletGroup[] {
     groups.set(group, [...(groups.get(group) ?? []), option]);
   }
   return [...groups]
-    .toSorted((a, b) => Number(isDev(a)) - Number(isDev(b)))
+    .toSorted(([a], [b]) => Number(a === "dev") - Number(b === "dev"))
     .filter(([, members]) => members.length > 0)
     .map(([group, members]) => ({ group, wallets: members }));
 }
@@ -105,9 +112,9 @@ function toGroups(wallets: readonly WalletOption[]): readonly WalletGroup[] {
 const pairs = (connector: Connector): boolean => connector.type === "pairing";
 
 /** WalletConnect's URIs say when they expire, in seconds. */
-function expiryOf(uri: string | undefined): number | undefined {
-  const [, seconds] = uri?.match(/[?&]expiryTimestamp=(\d+)/) ?? [];
-  return seconds === undefined ? undefined : Number(seconds) * 1_000;
+function expiryOf(uri = ""): number | undefined {
+  const [, seconds] = /[?&]expiryTimestamp=(\d+)/.exec(uri) ?? [];
+  return seconds ? Number(seconds) * 1_000 : undefined;
 }
 
 /** Whether `uri` has expired. Reads the clock each second, because timers stop while a device sleeps. */
@@ -124,11 +131,13 @@ function useIsExpired(uri: string | undefined): boolean {
   return uri !== undefined && expired === uri;
 }
 
-/** Runs `onStalled` once the page has been in front for two seconds on end. */
-function useStalled(isWaiting: boolean, onStalled: () => void): void {
+/** Marks the path as stalled once the page has been in front for two seconds on end. */
+function useStalled(isWaiting: boolean, setPath: Dispatch<SetStateAction<Path>>): void {
   useEffect(() => {
     if (!isWaiting) return undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const onStalled = (): void =>
+      setPath((path) => (path.by === "link" ? { ...path, stalled: true } : path));
     const restart = (): void => {
       clearTimeout(timer);
       if (document.visibilityState === "visible") timer = setTimeout(onStalled, FALLBACK_AFTER_MS);
@@ -139,7 +148,7 @@ function useStalled(isWaiting: boolean, onStalled: () => void): void {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", restart);
     };
-  }, [isWaiting, onStalled]);
+  }, [isWaiting, setPath]);
 }
 
 /** Calls the pairing off on the relay too, as soon as the attempt ends without a session. */
@@ -156,12 +165,12 @@ function usePairingCleanup(attempt: ConnectAttempt): void {
   useEffect(() => {
     if (!connector) return undefined;
     return () => {
-      if (config.state.connections.has(connector.uid)) return;
       const { current } = latest;
       // Another dialog of this app asked for a code, which is not ours to call off.
-      if (current.status === "failed" && current.error.code === "E_PAIRING_CANCELLED") return;
+      const isTaken = current.status === "failed" && current.error.code === "E_PAIRING_CANCELLED";
       // The user moved on. A relay that cannot be told lets the code expire.
-      connector.disconnect().catch(() => undefined);
+      if (!isTaken && !config.state.connections.has(connector.uid))
+        connector.disconnect().catch(() => undefined);
     };
   }, [config, connector]);
 }
@@ -180,20 +189,20 @@ function toView(
     const canPair = wallets.some(({ connector }) => pairs(connector));
     const links = canPair ? linksFor(mobileWallets, uri) : [];
     const hasFailed = isExpired || attempt.status === "failed";
-    const progress = uri === undefined ? "pending" : "ready";
-    const linksStatus =
-      links.length === 0 || !wantsLinks ? "idle" : hasFailed ? "failed" : progress;
+    const progress = hasFailed ? "failed" : uri === undefined ? "pending" : "ready";
+    const linksStatus = wantsLinks && links.length > 0 ? progress : "idle";
     return { name: "picker", groups: toGroups(wallets), links, linksStatus };
   }
 
   const { connector } = attempt;
+  if (isExpired) return { name: "expired", connector };
   if (attempt.status === "failed") {
     const { error } = attempt;
-    const tookTooLong = error.code === "E_CONNECT_TIMEOUT" && pairs(connector);
-    if (tookTooLong || error.code === "E_PAIRING_EXPIRED") return { name: "expired", connector };
-    return { name: "error", connector, error };
+    const isLate = error.code === "E_CONNECT_TIMEOUT" && pairs(connector);
+    return isLate || error.code === "E_PAIRING_EXPIRED"
+      ? { name: "expired", connector }
+      : { name: "error", connector, error };
   }
-  if (isExpired) return { name: "expired", connector };
   if (path.by === "link") {
     const link = linksFor(mobileWallets, uri).find(({ wallet }) => wallet.id === path.walletId);
     if (link) return { name: path.stalled ? "fallback" : "handoff", link };
@@ -203,15 +212,15 @@ function toView(
   return { name: "pending", connector, delayed: attempt.delayed };
 }
 
-/** State that goes back to `undefined` by itself. */
-function useMoment<Value>(ms: number) {
-  const [value, setValue] = useState<Value>();
+/** The view that says it worked, which goes away by itself. */
+function useConnectedView() {
+  const [view, setView] = useState<ConnectView>();
   useEffect(() => {
-    if (value === undefined) return undefined;
-    const timer = setTimeout(() => setValue(undefined), ms);
+    if (!view) return undefined;
+    const timer = setTimeout(() => setView(undefined), CONNECTED_FOR_MS);
     return () => clearTimeout(timer);
-  }, [value, ms]);
-  return [value, setValue] as const;
+  }, [view]);
+  return [view, setView] as const;
 }
 
 /** What to do about a wallet with its own UI, which hides ours while it shows. */
@@ -252,16 +261,10 @@ export function useConnectDialog({
 
   const isExpired = useIsExpired(attempt.status === "pending" ? attempt.uri : undefined);
   usePairingCleanup(attempt);
-  useStalled(
-    path.by === "link" && attempt.status === "pending",
-    useCallback(
-      () => setPath((current) => (current.by === "link" ? { ...current, stalled: true } : current)),
-      [],
-    ),
-  );
+  useStalled(path.by === "link" && attempt.status === "pending", setPath);
 
   const isConnected = "address" in wallet;
-  const [connected, setConnected] = useMoment<ConnectView>(CONNECTED_FOR_MS);
+  const [connected, setConnected] = useConnectedView();
   if (wantsOpen && isConnected) {
     setWantsOpen(false);
     // Nothing to celebrate if the wallet has shown its own UI, or connected in another way.

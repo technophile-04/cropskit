@@ -29,7 +29,7 @@ Its connector id is `devWallet`, and its picker group is `dev`. `name` changes w
 
 ## Connect without a click
 
-`devWallet({ autoConnect: true })` connects when the page restores the session, on 31337 or 1337 only. It is off by default.
+`devWallet({ autoConnect: true })` connects when the page restores the session, on 31337 or 1337 only, also for a user who had moved to a live network. It is off by default.
 
 - It needs `useWallet` or `<CropsKitSession />` from `@cropskit/react` on the page, or a call to `restoreSession` from `@cropskit/core`.
 - It leaves alone a user who disconnected it, called `clearDevWallet`, or used another wallet last.
@@ -59,8 +59,7 @@ console.log(copied);
 
 - It works on chains 31337 and 1337. Switching to any other fails with `E_UNSUPPORTED_CHAIN`, and the user stays connected.
 - In an app without a local chain it stays out of the picker, so it may stay in the config of a production build.
-- `allowLiveNetworks: true` lets it work on every chain of the app. Its name becomes "Dev Wallet (live networks)", and `getDevWalletWarning(connector)` returns what to show. A fork that keeps the chain id of the original needs this too.
-
+- `allowLiveNetworks: true` lets it work on every chain of the app. Its name, also one of your own, then ends in " (live networks)", and `getDevWalletWarning(connector)` returns what to show. A fork that keeps the chain id of the original needs this too.
 - It reaches a chain through the `transports` or the `client` of the `wagmi` config. A `client` counts only once the page has restored the session, as above. Before that, it uses the chain's default RPC.
 
 ## Batches

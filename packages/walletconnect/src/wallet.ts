@@ -1,7 +1,14 @@
-import { getAppTransport, wallet } from "@cropskit/core/config";
+import { wallet } from "@cropskit/core/config";
 import { pairingConnector } from "@cropskit/core/pairing";
 import type { WalletConnectOptions } from "./options.ts";
-import { createTransport } from "./transport.ts";
+import { createTransport, type TransportOf } from "./transport.ts";
+
+/**
+ * On the emitter, where `restoreSession` leaves the way to a chain in an app that has a `client` in
+ * place of `transports`. A registered symbol, because it is `@cropskit/core` that sets it.
+ */
+const CLIENT_TRANSPORT: unique symbol = Symbol.for("cropskit.clientTransport");
+type WithClient = { [CLIENT_TRANSPORT]?: TransportOf };
 
 /** The official mark, from `@web3icons/core`; see `THIRD-PARTY-NOTICES.md`. */
 const ICON =
@@ -12,16 +19,19 @@ export function walletConnectWallet(
   options: WalletConnectOptions,
 ): ReturnType<typeof pairingConnector> {
   return wallet(
-    (config) =>
-      pairingConnector({
+    (config) => {
+      const emitter: typeof config.emitter & WithClient = config.emitter;
+      return pairingConnector({
         name: "WalletConnect",
         icon: ICON,
         transport: createTransport({
           ...options,
           chains: config.chains,
-          transportOf: (chainId) => getAppTransport(config, chainId),
+          transportOf: (chainId) =>
+            config.transports?.[chainId] ?? emitter[CLIENT_TRANSPORT]?.(chainId),
         }),
-      })(config),
+      })(config);
+    },
     { group: "mobile" },
   );
 }

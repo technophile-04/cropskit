@@ -78,12 +78,12 @@ function createSwitch(config: Config) {
   };
   const cancel = (): void => setState(IDLE);
 
-  const switchTo = (chainId: number, timeoutMs: number): Promise<boolean> => {
+  const switchTo = async (chainId: number, timeoutMs: number): Promise<boolean> => {
     const requester = holderOf(config);
     // While this one is pending, a second request would only stack prompts in the wallet. That does
     // not cover a prompt that is still open after `cancel`, or the switch of another component.
     if (isGone || !requester || requester.chainId === chainId || state.status === "pending")
-      return Promise.resolve(false);
+      return false;
 
     unwatch?.();
     attempts += 1;
@@ -93,7 +93,7 @@ function createSwitch(config: Config) {
     // Some wallets would go there all the same, and leave the app on a chain that it cannot read.
     if (!config.chains.some(({ id }) => id === chainId)) {
       setFailed(new CropsKitError("E_UNSUPPORTED_CHAIN"));
-      return Promise.resolve(false);
+      return false;
     }
 
     const fail = (error: unknown): void => {

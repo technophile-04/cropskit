@@ -330,7 +330,7 @@ A component that takes the controller can drive it with plain buttons, next to [
 
 </ExamplePreview>
 
-`isOpen` also turns `false` while an `external`-presenting Wallet shows its own window. A native `<dialog>` that follows `isOpen` then closes and fires `onClose`, where an unconditional `setOpen(false)` would cancel the connection attempt that is still waiting for that window. Guard the handler:
+`isOpen` also turns `false` while an `external`-presenting Wallet shows its own window. A native `<dialog>` that follows `isOpen` then closes and fires `onClose`, where an unconditional `setOpen(false)` would cancel the Connection Attempt that is still waiting for that window. Guard the handler:
 
 ```tsx
 import { useConnectDialog } from "@cropskit/react";
@@ -393,7 +393,7 @@ type ConnectDialog = {
 Controller object returned by `useConnectDialog`.
 
 - `isOpen`: Dialog visibility flag; automatically yields to `false` while an `external`-presenting Wallet renders its own window.
-- `setOpen`: Opens or closes the dialog. Closing cancels any active connection attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle`, and calling `setOpen(true)` again from the picker prepares them.
+- `setOpen`: Opens or closes the dialog. Closing cancels any active Connection Attempt. On a phone, opening also prepares the mobile links, which contacts the pairing relay. On a computer the links stay `idle`, and calling `setOpen(true)` again from the picker prepares them.
 - `browse`: Opens the picker without preparing the mobile links, for a picker that is part of the page rather than opened by the visitor. The links stay `idle` until `setOpen(true)`.
 - `view`: Active `ConnectView` to render; retains its last value while closing to support exit animations.
 - `choose`: Initiates connection for the selected connector, opening the dialog if it is closed.

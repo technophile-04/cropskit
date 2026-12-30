@@ -52,10 +52,17 @@ export async function createProvider(
   },
 ): Promise<EIP1193Provider> {
   const { address, chainIds, impersonated } = account;
-  const provider = viemClientToEip1193(await account.clientOn(chainId), {
+  let current = await account.clientOn(chainId);
+  /** Has the node accept what the account sends. Each time, because a node that restarts forgets it. */
+  const unlock = async (client: Client): Promise<void> => {
+    if (impersonated) await impersonate(client, address);
+  };
+  const provider = viemClientToEip1193(current, {
     async onSwitchChain(next) {
       const client = await account.clientOn(next);
+      await unlock(client);
       await onChain(next);
+      current = client;
       return client;
     },
   });
@@ -67,6 +74,7 @@ export async function createProvider(
   const answers: Record<string, (first: never, second: never) => unknown> = {
     eth_accounts: () => [address],
     eth_requestAccounts: () => [address],
+    eth_chainId: () => numberToHex(current.chain?.id ?? chainId),
     wallet_getCapabilities(asker: Address | undefined, asked: readonly Hex[] | undefined) {
       assertOwn(asker);
       const ids = chainIds.filter((id) => asked?.some((hex) => Number(hex) === id) ?? true);
@@ -79,6 +87,7 @@ export async function createProvider(
       const client = await account.clientOn(Number(request.chainId)).catch((cause: Error) => {
         throw new UnsupportedChainIdError(cause);
       });
+      await unlock(client);
       return batches.send(client, address, request);
     },
     wallet_getCallsStatus: (id: string) => batches.statusOf(id),
@@ -89,6 +98,8 @@ export async function createProvider(
     const known = answers[args.method];
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the params depend on the method.
     if (known) return known(...((Array.isArray(params) ? params : []) as [never, never]));
+    // Not before, so that a page that only restores the session asks the node nothing.
+    if (args.method === "eth_sendTransaction") await unlock(current);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- viem types `request` per method.
     const work = request(args as never);
     if (!impersonated || !/^(personal_|eth_)sign/.test(args.method)) return work;

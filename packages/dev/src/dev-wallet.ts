@@ -1,4 +1,4 @@
-import { CropsKitError, getAppTransport } from "@cropskit/core/config";
+import { CropsKitError } from "@cropskit/core/config";
 import { sessionConnector } from "@cropskit/core/session";
 import type { Connector, CreateConnectorFn } from "@wagmi/core";
 import {
@@ -8,10 +8,10 @@ import {
   createClient,
   type EIP1193Provider,
   type Hex,
-  http,
   type LocalAccount,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { type AppConfig, appTransport } from "./app-transport.ts";
 import { Batches } from "./batches.ts";
 import {
   createDevPrivateKey,
@@ -59,8 +59,6 @@ export type DevWalletWarning = {
   message: string;
 };
 
-type AppConfig = Parameters<CreateConnectorFn>[0];
-
 /** What Anvil, Hardhat and Foundry's and Hardhat's chain definitions use. */
 const LOCAL_CHAINS = new Set([31_337, 1_337]);
 
@@ -71,6 +69,12 @@ const ID = "devWallet";
 const CONNECTED = `${ID}.connected`;
 /** In its place once the user has disconnected, which tells them from one who was never here. */
 const DISCONNECTED = "no";
+
+/** What `CONNECTED` says. `undefined` if the user was never here, or for what we did not write. */
+function lastSeen(stored: unknown): number | typeof DISCONNECTED | undefined {
+  if (stored === DISCONNECTED) return stored;
+  return typeof stored === "string" && /^\d+$/.test(stored) ? Number(stored) : undefined;
+}
 
 // Registered symbols, so that two installed copies of our packages still agree on them.
 const WARNING: unique symbol = Symbol.for("cropskit.devWalletWarning");
@@ -140,7 +144,7 @@ function createSession(
   function clientOf(account: LocalAccount | Address, chainId: number) {
     const chain = chains.find(({ id }) => id === chainId);
     if (!chain) throw new ChainDisconnectedError(refusal());
-    return createClient({ account, chain, transport: getAppTransport(config, chainId) ?? http() });
+    return createClient({ account, chain, transport: appTransport(config, chainId) });
   }
 
   function openAccount(): Account | undefined {
@@ -151,11 +155,7 @@ function createSession(
         address,
         chainIds,
         impersonated: true,
-        async clientOn(chainId) {
-          const client = clientOf(address, chainId);
-          await impersonate(client, address);
-          return client;
-        },
+        clientOn: async (chainId) => clientOf(address, chainId),
       };
     const privateKey = options.privateKey ?? getDevPrivateKey(options);
     if (!privateKey) return undefined;
@@ -187,7 +187,7 @@ function createSession(
   const getStoredKey = (): Hex | undefined =>
     options.privateKey || options.impersonateAddress ? undefined : getDevPrivateKey(options);
 
-  /** Connects on this chain, with a new key if there is none. */
+  /** Connects on this chain, with a new key if there is none. Asks the chain nothing. */
   async function start({ id }: Chain): Promise<EIP1193Provider> {
     if (!openAccount()) createDevPrivateKey(options);
     const provider = await open(id);
@@ -197,12 +197,12 @@ function createSession(
   }
 
   /** Whether to connect without being asked, given what `CONNECTED` said. */
-  async function isWelcome(last: unknown): Promise<boolean> {
+  async function isWelcome(last: ReturnType<typeof lastSeen>): Promise<boolean> {
     // Without storage, nothing would remember that the user disconnected.
     if (!options.autoConnect || !storage || last === DISCONNECTED) return false;
     const recent = await storage.getItem("recentConnectorId");
     // The key can be gone with its tab, while the user never disconnected.
-    return recent === ID ? Boolean(last) : recent === null || recent === undefined;
+    return recent === ID ? last !== undefined : recent === null || recent === undefined;
   }
 
   async function forget(): Promise<void> {
@@ -212,11 +212,13 @@ function createSession(
   }
 
   const local = chains.find(isLocal);
+  // A wallet that connects by itself does so on a local chain, wherever the user left it.
+  const restorable = options.autoConnect ? chains.filter(isLocal) : chains;
   return {
     async restore() {
-      const last = await storage?.getItem(CONNECTED);
+      const last = lastSeen(await storage?.getItem(CONNECTED));
       // An app may have dropped the chain since the last visit.
-      const chain = chains.find(({ id }) => id === Number(last));
+      const chain = restorable.find(({ id }) => id === last);
       const provider = chain ? await open(chain.id) : null;
       if (provider || !local || !(await isWelcome(last))) return provider;
       return start(local);
@@ -224,6 +226,11 @@ function createSession(
     async login() {
       const first = local ?? chains[0];
       if (!first) throw new CropsKitError("E_UNSUPPORTED_CHAIN", { cause: refusal() });
+      if (options.impersonateAddress)
+        await impersonate(
+          clientOf(options.impersonateAddress, first.id),
+          options.impersonateAddress,
+        );
       return start(first);
     },
     logout: forget,

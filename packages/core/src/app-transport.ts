@@ -1,33 +1,24 @@
-import type { Config, CreateConnectorFn } from "@wagmi/core";
+import type { Config } from "@wagmi/core";
 import type { Transport } from "viem";
 
 /**
- * On the emitter, the one object that a connector and its app both hold. `wagmi` gives a connector the
- * app's `transports`, and nothing in their place when the app has a `client`. This can go once it does.
- * A registered symbol, so that two installed copies of this package still agree on it.
+ * Where a connector finds the app's `client`: on its emitter, the one object that both hold. `wagmi`
+ * gives a connector the app's `transports`, and nothing in their place when the app has a `client`.
+ * This can go once it does. A registered symbol, because the connectors are in other packages.
  */
-const APP: unique symbol = Symbol.for("cropskit.app");
-type WithApp = { [APP]?: Config };
+const CLIENT_TRANSPORT: unique symbol = Symbol.for("cropskit.clientTransport");
 
-/** Lets the connectors of an app reach its `client`. */
-export function introduceApp(config: Config): void {
-  for (const { emitter } of config.connectors) Object.assign(emitter, { [APP]: config });
-}
-
-/**
- * How the app reaches a chain, for a connector that reads from it: the app's own `transports`, or its
- * `client`. Pass what `wagmi` gave the connector, and ask on every read, because a `client` is known
- * only once `restoreSession` or `useWallet` has run. Until then it returns `undefined`.
- */
-export function getAppTransport(
-  config: Parameters<CreateConnectorFn>[0],
-  chainId: number,
-): Transport | undefined {
-  const { [APP]: app }: typeof config.emitter & WithApp = config.emitter;
-  const configured = config.transports?.[chainId];
-  if (configured || !app) return configured;
-  return () => {
-    const { request, transport } = app.getClient({ chainId });
-    return { config: transport, request, value: transport };
+/** Lets the connectors of an app reach its chains through its `client`, if it has one. */
+export function shareClient(config: Config): void {
+  // oxlint-disable-next-line no-underscore-dangle, typescript/no-unnecessary-condition -- `wagmi` types it as always there, and tells nowhere else.
+  if (config._internal.transports) return;
+  const transportOf = (chainId: number): Transport | undefined => {
+    if (!config.chains.some(({ id }) => id === chainId)) return undefined;
+    return () => {
+      const { request, transport } = config.getClient({ chainId });
+      return { config: transport, request, value: transport };
+    };
   };
+  for (const { emitter } of config.connectors)
+    Object.assign(emitter, { [CLIENT_TRANSPORT]: transportOf });
 }
