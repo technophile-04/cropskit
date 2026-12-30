@@ -1,6 +1,6 @@
 {
   "name": "@cropskit/cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Doctor and local-chain CLI for cropskit apps.",
   "keywords": [
     "agents",

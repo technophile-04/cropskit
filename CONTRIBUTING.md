@@ -44,7 +44,7 @@ The [Release workflow](.github/workflows/release.yml) checks the packages, publi
 
 npm accepts the workflow through [Trusted Publishing](https://docs.npmjs.com/trusted-publishers), which each package has to allow for `release.yml`, with direct publishing turned on. Set it up right before a release, because npm drops a new setting that no publish has used within two days.
 
-A package that is not on npm yet has no such setting, which is the case for all of them at `0.1.0`. That one release needs an `NPM_TOKEN` secret: a [granular access token](https://docs.npmjs.com/creating-and-viewing-access-tokens) that can read and write packages of the `@cropskit` scope (publish and stage), and bypasses two-factor authentication. Delete the secret and revoke the token once Trusted Publishing is set up.
+A package that is not on npm yet has no such setting, which is the case for a brand-new package. Its first release needs an `NPM_TOKEN` secret: a [granular access token](https://docs.npmjs.com/creating-and-viewing-access-tokens) that can read and write packages of the `@cropskit` scope (publish and stage), and bypasses two-factor authentication. Delete the secret and revoke the token once Trusted Publishing is set up.
 
 npm stops direct publishing with such tokens in January 2027. After that, publish a new package's first version from your own machine, at the commit you are about to tag. The workflow then skips it:
 
