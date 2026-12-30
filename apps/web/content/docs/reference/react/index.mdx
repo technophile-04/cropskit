@@ -251,12 +251,14 @@ Concept: [Inline network switching](/docs/learn/connection-flow#network).
 ```ts signature
 type NetworkSwitchOptions = {
   timeoutMs?: number | undefined;
+  onError?: ((error: CropsKitError) => void) | undefined;
 };
 ```
 
-Timing options for `useNetworkSwitch`.
+Deadline and failure callback for `useNetworkSwitch`.
 
 - `timeoutMs`: Deadline in milliseconds before failing with `E_CONNECT_TIMEOUT`. Defaults to 5 minutes.
+- `onError`: Called once each time a switch becomes `failed`, with the same `CropsKitError` as the state, for example to show a toast. Not called when a switch is cancelled, when the account or the Wallet changes, or after the component unmounts. An inline function is fine: the latest one is called, and passing a new one does not affect a pending switch.
 
 Concept: [Inline network switching](/docs/learn/connection-flow#network).
 

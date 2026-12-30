@@ -179,6 +179,22 @@ describe("the wallet has the last word", () => {
     expect(result.current.state).toEqual(switched);
   });
 
+  test("follows a wallet that moves before it even returns", async () => {
+    const wallet = mockWallet();
+    const switchChain = async ({ chainId }: { chainId: number }) => {
+      wallet.emitChainChanged(chainId);
+      return sepolia;
+    };
+    const hasty = Object.assign(
+      ((setup) => Object.assign(wallet(setup), { switchChain })) satisfies CreateConnectorFn,
+      wallet,
+    );
+    const { result, use, ask } = await open(hasty);
+    await use("mock");
+    expect(await settled(ask(sepolia.id))).toEqual([true]);
+    expect(result.current.state).toEqual({ status: "switched", chainId: sepolia.id });
+  });
+
   test("keeps waiting while the wallet moves to another chain than the one it was asked for", async () => {
     const wallet = mockWallet({ chainId: 5, onSwitchChain: () => new Promise(() => {}) });
     const { result, use, ask } = await open(wallet);
@@ -305,9 +321,9 @@ const ENDINGS: [string, (page: Page, wallet: MockWallet) => unknown][] = [
 ];
 
 /** A page with a switch under way, in an app with a second wallet. */
-async function asking() {
+async function asking(options?: NetworkSwitchOptions) {
   const { wallet, requests } = scripted();
-  const page = await open(wallet, mockWallet({ id: "other" }));
+  const page = await openWith(options, wallet, mockWallet({ id: "other" }));
   await page.use("mock");
   fakeClock();
   const answers = page.ask(sepolia.id);
@@ -383,6 +399,126 @@ describe("a switch the user gave up on", () => {
       state: { status: "idle" },
       current: { id: sepolia.id },
     });
+  });
+});
+
+describe("onError", () => {
+  test("hears once why the wallet did not switch, and nothing of a switch that works", async () => {
+    const { wallet, requests } = scripted();
+    const onError = vi.fn();
+    const { result, use, ask } = await openWith({ onError }, wallet);
+    await use("mock");
+    ask(sepolia.id);
+    await act(async () => requests[0]?.fail(declined));
+    const { state } = result.current;
+    expect(state).toMatchObject({ status: "failed", error: { code: "E_USER_REJECTED" } });
+    expect(onError.mock.calls).toEqual([["error" in state && state.error]]);
+
+    ask(sepolia.id);
+    await act(async () => requests[1]?.approve());
+    expect(result.current.state.status).toBe("switched");
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  test("hears of a chain that is not in the config", async () => {
+    const onError = vi.fn();
+    const { use, ask } = await openWith({ onError }, mockWallet());
+    await use("mock");
+    ask(5);
+    expect(onError.mock.calls).toEqual([
+      [expect.objectContaining({ code: "E_UNSUPPORTED_CHAIN" })],
+    ]);
+  });
+
+  test("hears of a silent wallet at the deadline, and not again when the user declines later", async () => {
+    const { wallet, requests } = scripted();
+    const onError = vi.fn();
+    const { use, ask } = await openWith({ onError, timeoutMs: 1_000 }, wallet);
+    await use("mock");
+    fakeClock();
+    ask(sepolia.id);
+    await wait(999);
+    expect(onError).not.toHaveBeenCalled();
+    await wait(1);
+    await act(async () => requests[0]?.fail(declined));
+    expect(onError.mock.calls).toEqual([[expect.objectContaining({ code: "E_CONNECT_TIMEOUT" })]]);
+  });
+
+  test("hears of a wallet that approves and stays where it was", async () => {
+    const { wallet, approve } = silent({ moves: false });
+    const onError = vi.fn();
+    const { use, ask } = await openWith({ onError }, wallet);
+    await use("mock");
+    ask(sepolia.id);
+    await approve();
+    await vi.waitFor(() => expect(onError).toHaveBeenCalled());
+    expect(onError.mock.calls).toEqual([[expect.objectContaining({ code: "E_INTERNAL" })]]);
+  });
+
+  test.each<[string, (page: Page, wallet: MockWallet) => unknown]>([
+    ...ENDINGS,
+    ["the component is gone", ({ unmount }) => unmount()],
+  ])("hears nothing once %s, whatever the wallet still says", async (_, end) => {
+    const onError = vi.fn();
+    const { page, wallet, requests } = await asking({ onError });
+    await end(page, wallet);
+    await act(async () => requests[0]?.fail(declined));
+    await wait(5 * 60_000);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  test("hears nothing of a switch that made way for a newer one", async () => {
+    const onError = vi.fn();
+    const { page, requests } = await asking({ onError });
+    act(() => page.result.current.cancel());
+    page.ask(sepolia.id);
+    await act(async () => requests[0]?.fail(declined));
+    expect(onError).not.toHaveBeenCalled();
+    await act(async () => requests[1]?.fail(declined));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  test("may ask again at once", async () => {
+    const { wallet, requests } = scripted();
+    const config = browser().load([wallet]);
+    const { result } = renderHook(
+      () => {
+        const network: NetworkSwitch = useNetworkSwitch({
+          onError: () => void network.switchTo(sepolia.id),
+        });
+        return network;
+      },
+      { wrapper: inApp(config) },
+    );
+    await act(() => connect(config, { connector: find(config, "mock") }));
+    act(() => void result.current.switchTo(sepolia.id));
+    await act(async () => requests[0]?.fail(declined));
+    expect(requests).toHaveLength(2);
+    expect(result.current.state).toEqual({ status: "pending", targetChainId: sepolia.id });
+  });
+
+  test("may be a new function on every render, in Strict Mode too", async () => {
+    const { wallet, requests } = scripted();
+    const config = browser().load([wallet]);
+    const heard: string[] = [];
+    const { result, rerender } = renderHook(
+      ({ name }) =>
+        useNetworkSwitch({ onError: ({ code }) => void heard.push(`${name}: ${code}`) }),
+      {
+        wrapper: inApp(config),
+        initialProps: { name: "first" },
+        reactStrictMode: true,
+      },
+    );
+    await act(() => connect(config, { connector: find(config, "mock") }));
+    const { switchTo } = result.current;
+    act(() => void switchTo(sepolia.id));
+    rerender({ name: "second" });
+    expect(result.current.switchTo).toBe(switchTo);
+    expect(result.current.state).toEqual({ status: "pending", targetChainId: sepolia.id });
+    await act(async () => requests[0]?.fail(declined));
+    rerender({ name: "third" });
+    expect(heard).toEqual(["second: E_USER_REJECTED"]);
   });
 });
 
