@@ -2,6 +2,7 @@ import type { Locator, Page } from "playwright";
 import { describe, test } from "vite-plus/test";
 import { STYLES } from "../../apps/web/src/components/playground/themes.ts";
 import type { Scheme } from "../../apps/web/src/lib/sandbox/themes.ts";
+import { installExtension } from "./extension.ts";
 import { auditOf, visit } from "./site.ts";
 
 const EXTENSION = { name: "Fern", rdns: "org.example.fern", allFrames: true };
@@ -558,6 +559,8 @@ describe.concurrent("the way from one state to the next", () => {
         "QR",
         "Declined",
         "Account",
+        "Connect",
+        "QR",
       ] as const) {
         // All but the last one, which is where this step starts.
         await page.evaluate(() =>
@@ -592,13 +595,156 @@ describe.concurrent("the way from one state to the next", () => {
         ["QR", [wrong, "disconnected, qr"]],
         ["Declined", ["disconnected, qr", ...declined]],
         ["Account", ["disconnected, error", account]],
+        ["Connect", [account, picker]],
+        ["QR", [picker, "disconnected, qr"]],
       ]);
       expect(asked).toEqual([]);
     },
   );
 });
 
+/** Clicks on states faster than a wallet can follow. */
+const hurry = (page: Page, names: readonly string[], gapMs: number): Promise<void> =>
+  page.evaluate(
+    async ([wanted, gap]) => {
+      const pills = Array.from(document.querySelectorAll<HTMLElement>(".pg-states button"));
+      for (const name of wanted) {
+        pills.find(({ textContent }) => textContent === name)?.click();
+        // React renders a click in a microtask, which leaves the wallet no time at all.
+        await new Promise<void>((resolve) => {
+          if (gap === 0) queueMicrotask(resolve);
+          else setTimeout(resolve, gap);
+        });
+      }
+    },
+    [names, gapMs] as const,
+  );
+
+describe.concurrent("a visitor in a hurry", () => {
+  test.for([
+    ["Account", "QR", "Account"],
+    ["Connect", "Account", "QR"],
+    ["Account", "Connect", "Account"],
+    ["Connect", "Account", "Connect"],
+    ["Account", "Locked", "Account", "Connect"],
+    ["Connect", "Account", "Wrong network", "QR"],
+  ] as const)("ends up at the last of %s", async (names, { expect, onTestFinished }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished });
+    await page.locator('[data-slot="connect-button"][data-state="disconnected"]').waitFor();
+    const last = names.at(-1) ?? "Connect";
+    for (const gapMs of [0, 1, 4, 10]) {
+      await pill(page, names[0]).click();
+      await page.locator(`.pg-stage ${STATES[names[0]]}`).first().waitFor();
+      await hurry(page, names.slice(1), gapMs);
+      await page.locator(".pg-stage [inert]").first().waitFor({ state: "detached" });
+      // Whatever a wallet still had to say is in by then.
+      await page.waitForTimeout(250);
+      expect([gapMs, await pressed(page)]).toEqual([gapMs, [last]]);
+      expect(await page.locator(`.pg-scene > ${STATES[last]}`).count()).toBe(1);
+      // Out of the way, for the next round.
+      await pill(page, "Declined").click();
+      await page.locator(`.pg-stage ${STATES.Declined}`).waitFor();
+    }
+  });
+
+  test("does not see the stage start over", async ({ expect, onTestFinished }) => {
+    const { page } = await visit("/", {
+      onFinished: onTestFinished,
+      // As soon as there is a button on the stage, and before its app is done with anything.
+      prepare: async (context) => {
+        await context.addInitScript(`
+          const record = ${String(recordStage)};
+          new MutationObserver((_, observer) => {
+            if (!document.querySelector('.pg-stage [data-slot="connect-button"]')) return;
+            observer.disconnect();
+            record();
+            for (const pill of document.querySelectorAll(".pg-states button"))
+              if (pill.textContent === "Locked") pill.click();
+          }).observe(document, { subtree: true, childList: true });
+        `);
+      },
+    });
+    await page.locator(`.pg-stage ${STATES.Locked}`).waitFor();
+    const [first, ...others] = await page.evaluate(() => window.stageTrace?.views ?? []);
+    expect(first).toBe("loading, no panel");
+    expect(others.filter((view) => !view.startsWith("disconnected, "))).toEqual([]);
+    expect(others.at(-1)).toBe("disconnected, pending");
+  });
+});
+
+/** A visitor whose own wallet is connected, and takes its time from now on. */
+const openSlow = async (
+  styleName: string,
+  onFinished: (cleanUp: () => Promise<void>) => void,
+): Promise<Page> => {
+  const { page } = await visit("/", { onFinished, extensions: [EXTENSION] });
+  await style(page, styleName);
+  const button = page.locator('[data-slot="connect-button"], .command-trigger');
+  await button.click();
+  await page.getByRole("dialog").getByText("Fern").click();
+  await button.getByText("0x7099…79C8").waitFor();
+  // Longer than the stage waits. The kit asks twice, and gives up on a wallet after 3 seconds.
+  await page.evaluate(() => {
+    if (window.fakeExtension) window.fakeExtension.accountsDelayMs = 1_200;
+  });
+  return page;
+};
+const focused = (page: Page): Promise<string | null | undefined> =>
+  page.evaluate(() => document.activeElement?.textContent);
+
+describe.concurrent("a stage that waits for a slow wallet", () => {
+  test("cannot be used, and leaves the focus alone", async ({ expect, onTestFinished }) => {
+    const page = await openSlow("Default", onTestFinished);
+    await pill(page, "QR").click();
+    const scan = page.locator('.pg-stage [data-slot="demo-scan"]');
+    await scan.waitFor();
+    await scan.focus();
+    await page.locator('.pg-stage [data-slot="connect-panel"] [data-slot="close"]').click();
+    expect(await scan.evaluate((node) => node.closest("[inert]") !== null)).toBe(true);
+    expect(await focused(page)).toBe("QR");
+    await scan.waitFor({ state: "detached" });
+    // It shows that it is still waiting, and then who came back.
+    const button = page.locator('[data-slot="connect-button"]');
+    await button.getByText("0x7099…79C8").waitFor();
+    expect(await page.locator(".pg-stage [inert]").count()).toBe(0);
+    expect(await focused(page)).toBe("QR");
+  });
+
+  test("leaves the keys to the page in the Command style", async ({ expect, onTestFinished }) => {
+    const page = await openSlow("Command", onTestFinished);
+    await pill(page, "Declined").click();
+    await page.locator(`.pg-stage ${STATES.Declined}`).waitFor();
+    await pill(page, "Declined").click();
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByRole("dialog").getByPlaceholder("Search").waitFor();
+    expect(await page.locator(".pg-stage dialog").count()).toBe(0);
+  });
+
+  test("does not take the last state for the next one", async ({ expect, onTestFinished }) => {
+    const page = await openSlow("Default", onTestFinished);
+    await pill(page, "Declined").click();
+    await page.locator(`.pg-stage ${STATES.Declined}`).waitFor();
+    await page.evaluate(recordStage);
+    await pill(page, "Declined").click();
+    await pill(page, "Account").click();
+    await page.locator(`.pg-stage ${STATES.Account}`).waitFor();
+    expect(await page.evaluate(() => window.stageTrace?.pressed)).toEqual(["", "Account"]);
+  });
+});
+
 describe.concurrent("another app on the stage", () => {
+  test("takes over the focus of the last one", async ({ expect, onTestFinished }) => {
+    const { page } = await visit("/", { onFinished: onTestFinished });
+    const button = page.locator('[data-slot="connect-button"][data-state="disconnected"]');
+    const hasFocus = () => button.evaluate((node) => node === document.activeElement);
+    await button.focus();
+    // An extension that wakes up late.
+    await page.evaluate(installExtension, EXTENSION);
+    await expect.poll(() => isChosen(page, "Your wallet")).toBe(true);
+    await page.locator(".pg-stage [inert]").first().waitFor({ state: "detached" });
+    expect(await hasFocus()).toBe(true);
+  });
+
   test("does not make a button blink that says the same", async ({ expect, onTestFinished }) => {
     const { page } = await open("Locked", onTestFinished);
     await page.locator(`.pg-stage ${STATES.Locked}`).waitFor();
