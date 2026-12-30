@@ -36,13 +36,13 @@ const STEPS: readonly [Step, Step, Step] = [
   },
 ];
 const [FIRST, , OUTCOME] = STEPS;
-const following = (step: Step): Step => STEPS[STEPS.indexOf(step) + 1] ?? FIRST;
+const following = (step: Step): Step => STEPS[STEPS.indexOf(step) + 1] ?? OUTCOME;
 
 const DWELL_MS = 3200;
 /** How much of the panes has to be in view for the loop to play. */
 const IN_VIEW = 0.35;
 
-/** Steps through the loop while it is in view. Until then, and with reduced motion, it shows the end. */
+/** Plays the loop once it is in view, up to the outcome. Until then, and with reduced motion, it shows that. */
 function useLoop() {
   const stage = useRef<HTMLDivElement>(null);
   const hasStarted = useRef(false);
@@ -77,8 +77,9 @@ function useLoop() {
 
   useEffect(() => {
     if (!isLive) return undefined;
+    const next = following(step);
     const timer = window.setTimeout(
-      () => setPlayback({ step: following(step), isPlaying: true }),
+      () => setPlayback({ step: next, isPlaying: next !== OUTCOME }),
       DWELL_MS,
     );
     return () => window.clearTimeout(timer);

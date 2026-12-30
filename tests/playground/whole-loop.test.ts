@@ -37,9 +37,7 @@ describe.concurrent("the whole loop on the homepage", () => {
     expect(asked).toEqual([]);
   });
 
-  test("starts from the first step once it is in view, and stops when told to", async ({
-    onTestFinished,
-  }) => {
+  test("plays once when it comes into view, and stops when told to", async ({ onTestFinished }) => {
     const { page } = await visit("/", { onFinished: onTestFinished });
     await appOf(page, "Verify").waitFor();
     await page.clock.install();
@@ -56,10 +54,19 @@ describe.concurrent("the whole loop on the homepage", () => {
     await pause.waitFor();
     // Someone who only watches has to be able to follow, so the clock stands still between them.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
-    for (const step of ["Impersonate", "Transact", "Verify", "Impersonate"]) {
+    for (const step of ["Impersonate", "Transact"]) {
       await appOf(page, step).waitFor();
       await page.clock.runFor(3200);
     }
+    // The outcome stays, and nothing moves until someone asks for it again.
+    const play = loopOf(page).getByRole("button", { name: "Play the loop" });
+    await play.waitFor();
+    await page.clock.runFor(20_000);
+    await appOf(page, "Verify").waitFor();
+
+    await play.click();
+    await appOf(page, "Impersonate").waitFor();
+    await page.clock.runFor(3200);
     await appOf(page, "Transact").waitFor();
 
     await pause.click();
@@ -67,7 +74,7 @@ describe.concurrent("the whole loop on the homepage", () => {
     await appOf(page, "Transact").waitFor();
 
     // A step that someone picks stays, also when the loop was playing.
-    await loopOf(page).getByRole("button", { name: "Play the loop" }).click();
+    await play.click();
     await stepOf(page, "Impersonate").click();
     await page.clock.runFor(20_000);
     await appOf(page, "Impersonate").waitFor();
