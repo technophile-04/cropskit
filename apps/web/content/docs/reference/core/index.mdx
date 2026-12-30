@@ -106,7 +106,7 @@ type RestoreResult = {
 };
 ```
 
-Settlement payload returned by `restoreSession`. Both arrays are empty if no persisted session existed or if an explicit connection superseded restore.
+Settlement payload returned by `restoreSession`. Both arrays are empty if there was nothing to restore, or if the user connected or disconnected first. On a first visit there is normally nothing, except for a [`devWallet`](/docs/reference/dev#devWallet) with `autoConnect` in a config with a local chain.
 
 - `restored`: Reconnected connectors, with the active connector first.
 - `failures`: Connectors that failed or timed out during restoration.

@@ -146,6 +146,17 @@ describe("batches of calls (EIP-5792)", () => {
     expect(node.calls.filter(({ method }) => method === "eth_sendTransaction")).toHaveLength(1);
   });
 
+  test("are sent for an impersonated account also after the node has started over", async () => {
+    const { request } = await app(node.url, { impersonateAddress: STRANGER });
+    const send = () => request("eth_sendTransaction", { from: STRANGER, to: BOB, value: "0x1" });
+    await expect(send()).resolves.toMatch(/^0x/);
+    await fetch(node.url, {
+      method: "POST",
+      body: JSON.stringify({ id: 1, method: "anvil_reset", params: [] }),
+    });
+    await expect(send()).resolves.toMatch(/^0x/);
+  });
+
   test("have a status only if this wallet knows them", async () => {
     const { request } = await app(node.url);
     expect(await codeOf(request("wallet_getCallsStatus", "0x1234"))).toBe(5730);

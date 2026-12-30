@@ -25,7 +25,7 @@ function pageOf(config: Config): Page {
   // oxlint-disable-next-line no-underscore-dangle -- `wagmi` has no public way to read this option.
   if (!config._internal.ssr)
     console.warn(
-      "[cropskit] Set `ssr: true` in `createConfig`, even in an app without a server. Without it, `wagmi` drops the connected wallet whenever `WagmiProvider` renders again.",
+      "[cropskit] Set `ssr: true` in `createConfig`, also without a server. If not, `wagmi` drops the wallet when `WagmiProvider` renders again.",
     );
   void restoreSession(config).then(() => {
     page.settled = true;
@@ -53,10 +53,8 @@ export function readWallet(config: Config): WalletState {
   return page.snapshot;
 }
 
-function isSame(a: WalletState, b: WalletState): boolean {
-  const fields = new Map<string, unknown>(Object.entries(a));
-  return Object.entries(b).every(([field, value]) => fields.get(field) === value);
-}
+const isSame = (a: WalletState, b: WalletState): boolean =>
+  Object.entries(b).every(([field, value]) => Reflect.get(a, field) === value);
 
 /**
  * The Wallet State, kept up to date. It is `loading` on the server, while hydrating, and until the

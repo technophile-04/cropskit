@@ -251,16 +251,28 @@ describe("autoConnect", () => {
     expect((await visit(auto)).state()).toEqual({ status: "disconnected" });
   });
 
-  test("leaves a user of another wallet alone, even once that wallet is gone", async () => {
-    const failing = mockWallet({ id: "other" });
-    const others = [failing];
-    const before = open(auto, [foundry], others);
-    const other = before.config.connectors.find(({ id }) => id === "other");
+  test("stays off for a user who disconnects at once", async () => {
+    const { config } = open(auto);
+    const restoring = restoreSession(config);
+    await disconnectWallet(config);
+    await restoring;
+    expect(projectWalletState(config)).toEqual({ status: "disconnected" });
+    expect(getDevPrivateKey()).toBeUndefined();
+    expect((await visit(auto)).state()).toEqual({ status: "disconnected" });
+  });
+
+  test("leaves a user of another wallet alone, whether or not that wallet comes back", async () => {
+    const visitWith = (other: CreateConnectorFn) => visit(auto, [foundry], [other]);
+    const wallet = mockWallet({ id: "other" });
+    const { config } = open(auto, [foundry], [wallet]);
+    const other = config.connectors.find(({ id }) => id === "other");
     if (!other) throw new Error("The app has no other wallet.");
-    await connect(before.config, { connector: other });
-    other.disconnect = () => Promise.reject(new Error("No."));
-    await disconnectWallet(before.config);
-    expect((await visit(auto, [foundry], others)).state()).toEqual({ status: "disconnected" });
+    await connect(config, { connector: other });
+
+    expect((await visitWith(wallet)).state()).toMatchObject({ connector: { id: "other" } });
+    // As if the user had revoked the site in that wallet.
+    const revoked = mockWallet({ id: "other" });
+    expect((await visitWith(revoked)).state()).toEqual({ status: "disconnected" });
     expect(getDevPrivateKey()).toBeUndefined();
   });
 
@@ -275,6 +287,56 @@ describe("autoConnect", () => {
     });
   });
 
+  test("never goes back to a live network that the user moved to", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const { config } = await visit(allowed, [foundry, mainnet]);
+    await switchChain(config, { chainId: mainnet.id });
+    expect(projectWalletState(config)).toMatchObject({ chain: { id: mainnet.id } });
+
+    expect((await visit(allowed, [foundry, mainnet])).state()).toMatchObject({
+      status: "connected",
+      chain: { id: foundry.id },
+    });
+  });
+
+  test("ignores a live network it was on, in an app that has no local chain", async () => {
+    const allowed = { ...auto, allowLiveNetworks: true };
+    const { config } = await visit(allowed, [foundry, mainnet]);
+    await switchChain(config, { chainId: mainnet.id });
+    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
+    // Also once nothing says which wallet the user had last.
+    await config.storage?.removeItem("recentConnectorId");
+    expect((await visit(allowed, [mainnet])).state()).toEqual({ status: "disconnected" });
+  });
+
+  test.each([{}, { impersonateAddress: BOB.address }])(
+    "asks the chain nothing until the app does, with %o",
+    async (account) => {
+      const node = await startStandIn("anvil");
+      onTestFinished(node.stop);
+      const load = async () => {
+        const config = createConfig({
+          chains: [foundry],
+          connectors: [devWallet({ ...auto, ...account })],
+          transports: { [foundry.id]: http(node.url) },
+          storage: createStorage({ storage: window.localStorage }),
+        });
+        await restoreSession(config);
+        return config;
+      };
+      await load();
+      const config = await load();
+      expect(projectWalletState(config)).toMatchObject({ status: "connected", chain: foundry });
+      expect(node.calls).toEqual([]);
+
+      const provider: any = await config.connectors[0]?.getProvider();
+      await expect(provider.request({ method: "eth_chainId" })).resolves.toBe("0x7a69");
+      expect(node.calls).toEqual([]);
+      await provider.request({ method: "eth_blockNumber" });
+      expect(node.calls.map(({ method }) => method)).toEqual(["eth_blockNumber"]);
+    },
+  );
+
   test("needs storage, or it could not remember that the user disconnected", async () => {
     const config = createConfig({
       chains: [foundry],
@@ -287,14 +349,57 @@ describe("autoConnect", () => {
   });
 });
 
+/** An app with a `client` in place of `transports`, connected without a look at the session. */
+async function withClient() {
+  const node = await startStandIn("anvil");
+  onTestFinished(node.stop);
+  const config = createConfig({
+    chains: [foundry],
+    connectors: [devWallet()],
+    client: ({ chain }) => createClient({ chain, transport: http(node.url) }),
+    storage: createStorage({ storage: window.localStorage }),
+  });
+  const [connector]: readonly Connector[] = config.connectors;
+  if (!connector) throw new Error("The app has no connector.");
+  const login = async () => {
+    await connect(config, { connector });
+    const provider: any = await connector.getProvider();
+    return () => provider.request({ method: "eth_blockNumber" });
+  };
+  return { config, node, login };
+}
+
 describe("the app's own way to reach a chain", () => {
   test("is its `client`, when the config has that in place of `transports`", async () => {
-    const node = await startStandIn("anvil");
-    onTestFinished(node.stop);
+    const { config, node, login } = await withClient();
+    await restoreSession(config);
+    const readBlock = await login();
+    await expect(readBlock()).resolves.toBe("0x0");
+    expect(node.calls.map(({ method }) => method)).toEqual(["eth_blockNumber"]);
+  });
+
+  test("is that `client` too when the session is looked at only after connecting", async () => {
+    const { config, node, login } = await withClient();
+    const readBlock = await login();
+    await restoreSession(config);
+    await expect(readBlock()).resolves.toBe("0x0");
+    expect(node.calls.map(({ method }) => method)).toEqual(["eth_blockNumber"]);
+  });
+});
+
+describe("chains", () => {
+  test("are reached at their own address when the app's `transports` leave them out", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL | Request) => {
+      asked.push(url instanceof Request ? url.url : String(url));
+      return Response.json({ jsonrpc: "2.0", id: 1, result: "0x5" });
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
+    const transports: Record<number, ReturnType<typeof http>> = { [foundry.id]: http("http://a") };
     const config = createConfig({
-      chains: [foundry],
+      chains: [localhost, foundry],
       connectors: [devWallet()],
-      client: ({ chain }) => createClient({ chain, transport: http(node.url) }),
+      transports,
       storage: createStorage({ storage: window.localStorage }),
     });
     await restoreSession(config);
@@ -302,12 +407,10 @@ describe("the app's own way to reach a chain", () => {
     if (!connector) throw new Error("The app has no connector.");
     await connect(config, { connector });
     const provider: any = await connector.getProvider();
-    await expect(provider.request({ method: "eth_blockNumber" })).resolves.toBe("0x0");
-    expect(node.calls.map(({ method }) => method)).toContain("eth_blockNumber");
+    await expect(provider.request({ method: "eth_blockNumber" })).resolves.toBe("0x5");
+    expect(asked).toEqual([expect.stringContaining(localhost.rpcUrls.default.http[0])]);
   });
-});
 
-describe("chains", () => {
   test("starts on the first local chain, and keeps to the chain across a reload", async () => {
     const chains: Parameters<typeof open>[1] = [mainnet, localhost, foundry];
     const { config, connector } = open({}, chains);

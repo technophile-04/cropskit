@@ -66,11 +66,13 @@ export function walletConnectTransport({
   return createTransport({ ...options, transportOf: (chainId) => transports?.[chainId] });
 }
 
+export type TransportOf = (
+  chainId: number,
+) => NonNullable<WalletConnectTransportOptions["transports"]>[number] | undefined;
+
 type TransportOptions = Omit<WalletConnectTransportOptions, "transports"> & {
   /** Asked on every read, because an app can come up with its transports late. */
-  transportOf: (
-    chainId: number,
-  ) => NonNullable<WalletConnectTransportOptions["transports"]>[number] | undefined;
+  transportOf: TransportOf;
 };
 
 export function createTransport({
@@ -88,7 +90,7 @@ export function createTransport({
     if (!transport)
       throw refusal(
         4200,
-        "Pass `transports` to read from a chain. With a `client` in the `wagmi` config, call `restoreSession` or `useWallet` first.",
+        `There is no way to read from chain ${chainId}. Add it to \`transports\`. If the \`wagmi\` config has a \`client\` instead, call \`restoreSession\` or \`useWallet\` first.`,
       );
     return transport({ chain }).request(request);
   };
