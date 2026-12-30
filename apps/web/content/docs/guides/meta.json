@@ -5,6 +5,7 @@
     "connect-vendor-wallets",
     "customize-ui",
     "benchmarks",
+    "test-apps-with-dev-wallet",
     "test-wallet-flows"
   ]
 }

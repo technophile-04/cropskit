@@ -112,6 +112,11 @@ describe.concurrent("Markdown on request", () => {
     ["/docs", "/docs.md", "# Introduction (/docs)"],
     ["/docs/learn/architecture", "/docs/learn/architecture.md", "# Architecture"],
     ["/docs/learn/architecture/", "/docs/learn/architecture.md", "# Architecture"],
+    [
+      "/docs/guides/test-apps-with-dev-wallet",
+      "/docs/guides/test-apps-with-dev-wallet.md",
+      "# Test Apps with Dev Wallet",
+    ],
   ])("%s is %s to a client that asks for it", async (path, twin, title) => {
     const markdown = await (await get(twin)).text();
     expect(markdown.startsWith(title)).toBe(true);

@@ -233,3 +233,18 @@ describe.concurrent("a long signature", () => {
     await page.close();
   });
 });
+
+test.for([
+  ["run", "ci", "Run in CI"],
+  ["agent", "agent", "Give your coding agent the loop"],
+] as const)(
+  "an old link to #%s leads to the same task in the Dev Wallet guide",
+  async ([old, anchor, heading], { expect: expected, onTestFinished }) => {
+    const page = await newPage({ viewport: { width: 1280, height: 900 } });
+    onTestFinished(() => page.close());
+    await page.goto(new URL(`/docs/guides/test-wallet-flows#${old}`, site).href);
+    await page.waitForURL(`**/docs/guides/test-apps-with-dev-wallet#${anchor}`);
+    await page.getByRole("heading", { name: heading }).waitFor();
+    expected(await page.locator(`#${anchor}`).count()).toBe(1);
+  },
+);

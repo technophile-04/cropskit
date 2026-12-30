@@ -6,6 +6,8 @@
   "/docs/learn/architecture#pick-what-you-use": "/docs/learn/architecture#layers",
   "/docs/learn/architecture#scope": "/docs/learn/architecture#non-goals",
   "/docs/guides/run-agent-and-hostile-wallet-tests": "/docs/guides/test-wallet-flows",
+  "/docs/guides/test-wallet-flows#run": "/docs/guides/test-apps-with-dev-wallet#ci",
+  "/docs/guides/test-wallet-flows#agent": "/docs/guides/test-apps-with-dev-wallet#agent",
   "/docs/learn/testing-and-dev-wallet#scripted-wallets": "/docs/learn/testing-and-dev-wallet#mock-wallet",
   "/docs/learn/testing-and-dev-wallet#hostile-wallet": "/docs/learn/testing-and-dev-wallet#failure-presets",
   "/docs/reference/testing#hostile-wallets": "/docs/reference/testing#failure-presets",

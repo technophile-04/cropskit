@@ -55,6 +55,14 @@
     "server",
     "session"
   ],
+  "/docs/guides/test-apps-with-dev-wallet": [
+    "agent",
+    "ci",
+    "config",
+    "contract",
+    "install",
+    "test"
+  ],
   "/docs/guides/test-wallet-flows": [
     "agent",
     "config",
