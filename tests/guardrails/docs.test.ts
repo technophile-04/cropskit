@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
+import { SCENARIOS } from "../../apps/web/src/components/lab/scenarios.ts";
 import { isSignature } from "../../scripts/docs/blocks.ts";
 import { readPages } from "../../scripts/docs/site.ts";
 import { type DocsSite, startDocsSite } from "../docs-site.ts";
@@ -719,8 +720,11 @@ describe("links", () => {
   });
 
   test("accepts the lab, and every scenario that it has", () => {
-    const links = "[Lab](/lab) and [Ghost](/lab?scenario=ghost)";
-    const { status, output } = run(site({ [page("guides/greet")]: `${GUIDE}\n${links}\n` }));
+    const links = Object.entries(SCENARIOS).map(
+      ([id, { name }]) => `[${name}](/lab?scenario=${id})`,
+    );
+    const text = [GUIDE, "[Lab](/lab)", ...links].join("\n\n");
+    const { status, output } = run(site({ [page("guides/greet")]: text }));
     expect(output).toContain("✓ links");
     expect(status).toBe(0);
   });
