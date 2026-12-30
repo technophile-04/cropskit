@@ -69,6 +69,7 @@ Select these in tests and CSS. Anything else may change.
 - `data-state`: `loading`, `disconnected`, `connected` or `unsupported-chain` on the button; `idle`, `pending` or `failed` on the dialogs, connect panel and switcher. The connect dialog and panel are also `connected` for a moment, before they close by themselves.
 - `data-view`: what a dialog, popover or panel shows. `data-error-code`: why it failed, an `E_*` code.
 - `data-network-status`: `supported` or `unsupported`; on the switcher also `switching` or `failed`.
+- `data-address`: the whole address, on the button while a wallet is connected.
 - `data-group` on groups of wallets, and `data-availability` on wallets.
 
 To open a dialog of your own after `<ConnectModal />`, wait until that has closed: Base UI gives focus back on close, and would take it from yours.

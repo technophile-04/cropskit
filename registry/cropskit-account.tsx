@@ -108,6 +108,7 @@ export function Account({ buttonRef, onConnect, ...options }: AccountProps) {
         data-network-status={
           connected && (wallet.status === "connected" ? "supported" : "unsupported")
         }
+        data-address={connected?.address}
       >
         {connected ? (
           <>

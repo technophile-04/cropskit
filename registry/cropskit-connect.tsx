@@ -133,7 +133,8 @@ function describe(view: ConnectView): [title: string, text: string] {
       return (
         ADVICE[view.error.code]?.(view.connector.name) ?? [
           "Couldn’t connect",
-          `${view.error.message} ${view.error.remediation}`,
+          // Not `remediation`, which tells you, the developer, what to do.
+          view.error.message,
         ]
       );
     case "connected":

@@ -64,3 +64,13 @@ test("the kit's stylesheet leaves the blocks alone, for apps that replace one su
   );
   expect(styled).toEqual([]);
 });
+
+test("neither the blocks nor the kit's connect views show users the advice for developers", () => {
+  const files = [...globSync("registry/*.tsx", { cwd: repo }), "packages/ui/src/connect-modal.tsx"];
+  expect(files.filter((path) => read(path).includes("error.remediation"))).toEqual([]);
+});
+
+test("the button of the blocks says which account is connected, as the kit's does", () => {
+  for (const path of ["registry/cropskit-account.tsx", "packages/ui/src/connect-button.tsx"])
+    expect(read(path), path).toContain("data-address={");
+});
