@@ -9,8 +9,8 @@
       "title": "Connect wallet",
       "description": "A connect button, dialog, account popover, and connect and account panels for the page, to own and edit, on the cropskit hooks.",
       "dependencies": [
-        "@cropskit/core@^0.1.1",
-        "@cropskit/react@^0.1.1",
+        "@cropskit/core@^0.1.2",
+        "@cropskit/react@^0.1.2",
         "lucide-react",
         "viem@^2",
         "wagmi@^3"
@@ -60,8 +60,8 @@
       "title": "Network switcher",
       "description": "Asks for the network that a form needs, and leaves the form alone.",
       "dependencies": [
-        "@cropskit/core@^0.1.1",
-        "@cropskit/react@^0.1.1",
+        "@cropskit/core@^0.1.2",
+        "@cropskit/react@^0.1.2",
         "lucide-react",
         "viem@^2",
         "wagmi@^3"
